@@ -6,7 +6,7 @@ import { plannerInicial, type Planner } from './datos'
 import { pendientes, sincronizar, type Fila, type Remoto } from './sincronizar'
 
 const nube = supabaseUrl && supabaseClave
-  ? createClient(supabaseUrl, supabaseClave, { auth: { flowType: 'pkce' } })
+  ? createClient(supabaseUrl, supabaseClave, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true } })
   : null
 
 export type EstadoNube = 'al-dia' | 'sincronizando' | 'sin-conexion' | 'error'
@@ -51,6 +51,9 @@ export function useNube(plan: Planner) {
     const { data } = nube.auth.onAuthStateChange((_, s) => setSesion(s))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  // Le pide al navegador que no borre la sesión ni los datos para hacer lugar
+  useEffect(() => { if (usuario) void navigator.storage?.persist?.().catch(() => {}) }, [usuario])
 
   const correr = useCallback((): Promise<boolean> => {
     if (!usuario) return Promise.resolve(false)
@@ -111,7 +114,7 @@ export function useNube(plan: Planner) {
     entrar: async () => {
       const { error } = await nube!.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: location.origin + import.meta.env.BASE_URL, queryParams: { prompt: 'select_account' } },
+        options: { redirectTo: new URL('.', location.href).href, queryParams: { prompt: 'select_account' } },
       })
       return !error
     },

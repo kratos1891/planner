@@ -7,7 +7,7 @@ export default function Entrada({ entrar, sinCuenta }: { entrar: () => Promise<b
   return (
     <main className="grid min-h-dvh place-items-center p-6">
       <div className="entra w-full max-w-sm">
-        <img src={`${import.meta.env.BASE_URL}icono.svg`} alt="" className="size-16" />
+        <img src={`${import.meta.env.BASE_URL}icono-192.png`} alt="" className="size-24 rounded-[22%]" />
         <h1 className="mt-6 text-4xl font-bold tracking-tight">Planner</h1>
         <p className="mt-2 text-lg text-suave">Tu día y tus rutinas, iguales en la PC y en el celular.</p>
         <button onClick={async () => setFallo(!await entrar())} className="boton-fuerte mt-8 w-full py-3.5">Entrar con Google</button>

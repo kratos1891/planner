@@ -76,6 +76,14 @@
 @keyframes latir { 50% { opacity: .45; } }
 @keyframes aurora { to { transform: translate(6%, 5%) scale(1.12); } }
 
+/* Semana: una línea por hora y otra más tenue cada media */
+.horas {
+  background-image: linear-gradient(var(--color-linea) 1px, transparent 1px), linear-gradient(color-mix(in oklab, var(--color-linea) 45%, transparent) 1px, transparent 1px);
+  background-size: 100% 60px, 100% 60px;
+  background-position: 0 -1px, 0 29px;
+}
+.arrastrable { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
 .entra { animation: subir .28s cubic-bezier(.2, .8, .2, 1) backwards; }
 .pantalla { animation: de-lado .3s cubic-bezier(.2, .8, .2, 1); }
 .hoja { animation: hoja .3s cubic-bezier(.2, .9, .25, 1); }

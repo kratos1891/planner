@@ -13,7 +13,7 @@ export type Campos = {
 // Una actividad es de un solo día (sin `dias`) o una rutina que se repite.
 export type Actividad = Campos & {
   id: string
-  desde: string      // su día, o el primero de la rutina (AAAA-MM-DD)
+  desde: string      // su día, o el primero de la rutina (AAAA-MM-DD); vacío = en la bandeja, todavía sin día
   dias?: number[]    // 0 = domingo
   hasta?: string
   orden?: number
@@ -90,6 +90,20 @@ export const sumarDias = (c: string, n: number) => {
 export const nombreDia = (c: string, opciones: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' }) =>
   aFecha(c).toLocaleDateString('es-UY', opciones)
 
+export const textoMinutos = (n: number) =>
+  [n >= 60 && `${Math.floor(n / 60)} h`, n % 60 > 0 && `${n % 60} min`].filter(Boolean).join(' ')
+
+const nombres = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados']
+export function textoDias(dias: number[]) {
+  const d = [1, 2, 3, 4, 5, 6, 0].filter(x => dias.includes(x))
+  if (d.length === 7) return 'todos los días'
+  if (d.join() === '1,2,3,4,5') return 'lunes a viernes'
+  return `los ${d.map(x => nombres[x]).join(', ').replace(/, ([^,]*)$/, ' y $1')}`
+}
+
+export const enMinutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5))
+export const enHora = (min: number) => `${dos(Math.floor(min / 60))}:${dos(min % 60)}`
+
 const llave = (id: string, fecha: string) => `${id}|${fecha}`
 
 const tocaEl = (a: Actividad, fecha: string) =>
@@ -110,6 +124,12 @@ export function delDia(p: Planner, fecha: string): Ocurrencia[] {
     .sort((a, b) => (a.hora ?? '99').localeCompare(b.hora ?? '99') || (a.actividad.orden ?? 0) - (b.actividad.orden ?? 0))
 }
 
+/** Lo que todavía no tiene día, lo más nuevo primero. */
+export const bandeja = (p: Planner): Ocurrencia[] => p.actividades
+  .filter(a => !a.dias && !a.desde)
+  .map(a => ({ ...camposDe(a), actividad: a, fecha: '' }))
+  .sort((a, b) => (b.actividad.orden ?? 0) - (a.actividad.orden ?? 0))
+
 /** Lo que quedó sin respuesta en la última semana. Lo más viejo ya no se pregunta. */
 export const sinResolver = (p: Planner, hoy: string) =>
   [7, 6, 5, 4, 3, 2, 1].flatMap(n => delDia(p, sumarDias(hoy, -n)).filter(o => !o.estado))
@@ -120,6 +140,9 @@ export function marcar(p: Planner, o: Ocurrencia, estado?: Estado): Planner {
 }
 
 export const alternar = (p: Planner, o: Ocurrencia) => marcar(p, o, o.estado === 'hecha' ? undefined : 'hecha')
+
+/** Algo de la bandeja que ya se hizo cuenta para hoy. */
+export const hacerHoy = (p: Planner, o: Ocurrencia, hoy: string) => marcar(pasar(p, o, hoy), { ...o, fecha: hoy }, 'hecha')
 
 export const crear = (p: Planner, { fecha, dias, ...campos }: Datos): Planner => ({
   ...p,

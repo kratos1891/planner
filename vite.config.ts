@@ -15,7 +15,7 @@ const enUnSoloArchivo: Plugin = {
     let texto = String(html.source)
     for (const [ruta, a] of Object.entries(archivos)) {
       const adentro = a.type === 'chunk' ? `<script type="module">${a.code.replace(/<\/(script)/gi, '<\\/$1')}</script>`
-        : ruta.endsWith('.css') ? `<style>${a.source}</style>` : ''
+        : ruta.endsWith('.css') ? `<style>${String(a.source).replace(/url\(\.\//g, 'url(./assets/')}</style>` : ''
       if (!adentro) continue
       const etiqueta = new RegExp(a.type === 'chunk' ? `<script[^>]*${ruta}[^>]*></script>` : `<link[^>]*${ruta}[^>]*>`)
       if (!etiqueta.test(texto)) throw new Error(`index.html no usa ${ruta}`)
@@ -26,8 +26,8 @@ const enUnSoloArchivo: Plugin = {
   },
 }
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/planner/' : '/', // GitHub Pages publica en /planner/
+export default defineConfig({
+  base: './', // relativa: la misma versión sirve en /planner/ de GitHub Pages y en la raíz de otro sitio
   plugins: [
     react(),
     tailwindcss(),
@@ -53,4 +53,4 @@ export default defineConfig(({ command }) => ({
       },
     }),
   ],
-}))
+})

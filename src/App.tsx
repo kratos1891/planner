@@ -3,19 +3,22 @@ import Avatar from './Avatar'
 import Categorias from './Categorias'
 import Cuenta, { textoEstado } from './Cuenta'
 import Entrada from './Entrada'
+import Bandeja from './Bandeja'
+import CargaRapida from './CargaRapida'
 import Calendario from './Calendario'
 import Editor from './Editor'
 import Hoy from './Hoy'
 import Navegacion, { vistas, type Vista } from './Navegacion'
 import PantallaPerfil from './PantallaPerfil'
 import Progreso from './Progreso'
+import Semana, { textoDestino } from './Semana'
 import Temporizador from './Temporizador'
 import { cambiar as guardar, useAlmacen } from './almacen'
 import { conTransicion } from './movimiento'
 import { useAspecto } from './useAspecto'
 import { useGuardado } from './useGuardado'
 import { useNube } from './useNube'
-import { borrar, clave, crear, editar, type Ocurrencia, type Planner } from './datos'
+import { bandeja, borrar, clave, crear, editar, nombreDia, type Datos, type Ocurrencia, type Planner } from './datos'
 
 export default function App() {
   const { guardado, fallo } = useAlmacen()
@@ -25,7 +28,8 @@ export default function App() {
   const [vista, setVista] = useState<Vista>('hoy')
   const [lado, setLado] = useState(1)
   const [dia, setDia] = useState(new Date())
-  const [editando, setEditando] = useState<{ o?: Ocurrencia; fecha: string } | null>(null)
+  const [editando, setEditando] = useState<{ o?: Ocurrencia; inicial?: Datos; fecha: string } | null>(null)
+  const [cargando, setCargando] = useState<{ fecha: string; hora?: string } | null>(null)
   const [enFoco, setEnFoco] = useState<Ocurrencia | null>(null)
   const [aviso, setAviso] = useState<{ texto: string; previo: Planner } | null>(null)
   const [ahora, setAhora] = useState(new Date())
@@ -61,8 +65,15 @@ export default function App() {
     setVista(v)
     scrollTo(0, 0)
   }
-  const fechaNueva = vista === 'calendario' ? clave(dia) : hoy
-  const nueva = (fecha = fechaNueva) => setEditando({ fecha })
+  const fechaNueva = vista === 'calendario' ? clave(dia) : vista === 'hoy' ? hoy : ''
+  const nueva = (fecha = fechaNueva, hora?: string) => setCargando({ fecha, hora })
+  // Lo que tiene hora o se repite necesita un día; si no se dijo cuál, es hoy
+  const conDia = (d: Datos): Datos => ({ ...d, fecha: d.fecha || (d.hora || d.dias?.length ? hoy : '') })
+  const agregar = (d: Datos) => conTransicion(() => {
+    aplicar(p => crear(p, conDia(d)), !d.fecha ? 'Guardada en la bandeja' : d.fecha === hoy ? 'Agregada a hoy' : `Agregada al ${nombreDia(d.fecha)}`)
+    setCargando(null)
+    setEditando(null)
+  })
   const abrir = (o: Ocurrencia) => setEditando({ o, fecha: o.fecha })
 
   useEffect(() => {
@@ -70,7 +81,7 @@ export default function App() {
       const escribiendo = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')
       if (e.key.toLowerCase() !== 'q' || e.ctrlKey || e.metaKey || e.altKey || escribiendo) return
       e.preventDefault()
-      setEditando(x => x ?? { fecha: fechaNueva })
+      setCargando({ fecha: fechaNueva })
     }
     addEventListener('keydown', tecla)
     return () => removeEventListener('keydown', tecla)
@@ -84,9 +95,9 @@ export default function App() {
 
   return (
     <div className="min-h-dvh md:flex">
-      <Navegacion vista={vista} ir={ir} nueva={() => nueva()} pie={nube.sesion ? textoEstado[nube.estado] : undefined} />
+      <Navegacion vista={vista} ir={ir} nueva={() => nueva()} enBandeja={bandeja(plan).length} pie={nube.sesion ? textoEstado[nube.estado] : undefined} />
 
-      <main className="mx-auto w-full max-w-2xl min-w-0 px-4 pt-8 pb-48 md:px-8 md:pb-24">
+      <main className={`mx-auto w-full min-w-0 px-4 ${vista === 'semana' ? 'pt-4 md:px-6 md:pt-8' : 'max-w-2xl pt-8 pb-48 md:px-8 md:pb-24'}`}>
         {fallo && <p role="alert" className="mb-6 rounded-2xl border border-acento p-4">No se puede guardar en este navegador. Lo que cargues se pierde al cerrar.</p>}
         {vencida && (
           <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
@@ -97,6 +108,10 @@ export default function App() {
         <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>
         {vista === 'hoy' && <Hoy plan={plan} ahora={ahora} nombre={nombre} verPerfil={() => ir('perfil')}
           avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} />} cambiar={cambiar} nueva={() => nueva()} abrir={abrir} enfocar={setEnFoco} />}
+        {vista === 'semana' && <Semana plan={plan} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
+          mover={(o, d) => cambiar(p => editar(p, o, { ...o, fecha: d.fecha, hora: d.hora, minutos: d.minutos }, 'dia'),
+            `${o.actividad.dias ? 'Solo esta vez: ' : ''}${textoDestino(d)}`)} />}
+        {vista === 'bandeja' && <Bandeja plan={plan} hoy={hoy} cambiar={cambiar} nueva={() => nueva()} abrir={abrir} />}
         {vista === 'calendario' && <Calendario plan={plan} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
         {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} cambiar={cambiar} />}
         {vista === 'perfil' && <PantallaPerfil plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
@@ -106,7 +121,7 @@ export default function App() {
         </div>
       </main>
 
-      {(vista === 'hoy' || vista === 'calendario') && (
+      {(vista === 'hoy' || vista === 'bandeja' || vista === 'calendario') && (
         <button onClick={() => nueva()} aria-label="Nueva actividad"
           className="fixed right-4 bottom-20 z-10 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full bg-acento text-3xl text-fondo shadow-xl md:hidden">+</button>
       )}
@@ -119,12 +134,17 @@ export default function App() {
       )}
 
       {enFoco && <Temporizador key={enFoco.actividad.id} o={enFoco} cerrar={() => setEnFoco(null)} />}
+      {cargando && (
+        <CargaRapida fecha={cargando.fecha} hora={cargando.hora} hoy={hoy} categorias={plan.categorias} cerrar={() => setCargando(null)}
+          guardar={agregar} masOpciones={inicial => { setCargando(null); setEditando({ inicial, fecha: inicial.fecha }) }} />
+      )}
       {editando && (
-        <Editor o={editando.o} fecha={editando.fecha} categorias={plan.categorias} cerrar={() => setEditando(null)}
+        <Editor o={editando.o} inicial={editando.inicial} fecha={editando.fecha} categorias={plan.categorias} cerrar={() => setEditando(null)}
           guardar={(d, alcance) => {
             const { o } = editando
+            if (!o) return agregar(d)
             conTransicion(() => {
-              aplicar(p => o ? editar(p, o, d, alcance) : crear(p, d), o && 'Cambios guardados')
+              aplicar(p => editar(p, o, conDia(d), alcance), 'Cambios guardados')
               setEditando(null)
             })
           }}

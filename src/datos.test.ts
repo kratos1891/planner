@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { alternar, borrar, borrarCategoria, crear, delDia, editar, marcar, migrar, numeros, pasar, plannerInicial, sinResolver, type Planner } from './datos'
+import { acomodar } from './semana'
+import { alternar, bandeja, borrar, borrarCategoria, crear, delDia, editar, hacerHoy, marcar, migrar, numeros, pasar, plannerInicial, sinResolver, textoDias, textoMinutos, type Planner } from './datos'
 
 const lun = '2026-12-28', mar = '2026-12-29', mie = '2026-12-30', jue = '2026-12-31'
 const todos = [0, 1, 2, 3, 4, 5, 6]
@@ -75,4 +76,40 @@ it('cuenta la racha sin cortarla por hoy', () => {
   expect(numeros(p, mie)).toEqual({ racha: 1, mejor: 2, total: 3 })
   expect(numeros(p, '2027-01-01').racha).toBe(1)
   expect(numeros(p, '2027-01-02').racha).toBe(0)
+})
+
+describe('bandeja', () => {
+  const p = crear(plannerInicial, { titulo: 'Idea', fecha: '' })
+  it('lo que no tiene día espera sin aparecer en ningún día', () => {
+    expect(bandeja(p).map(o => o.titulo)).toEqual(['Idea'])
+    expect(sinResolver(p, mar)).toEqual([])
+    expect(bandeja(suelta)).toEqual([])
+  })
+  it('al darle día sale de la bandeja, y puede volver', () => {
+    const q = pasar(p, bandeja(p)[0], mie)
+    expect([bandeja(q).length, ver(q, mie).length]).toEqual([0, 1])
+    const v = editar(q, delDia(q, mie)[0], { titulo: 'Idea', fecha: '' }, 'dia')
+    expect([bandeja(v).length, ver(v, mie).length]).toEqual([1, 0])
+  })
+  it('completarla cuenta para hoy', () => {
+    const q = hacerHoy(p, bandeja(p)[0], mar)
+    expect(ver(q, mar)).toEqual([['Idea', undefined, 'hecha']])
+    expect(numeros(q, mar).total).toBe(1)
+  })
+  it('un día de una rutina puede ir a la bandeja sin tocar el resto', () => {
+    const q = editar(rutina, delDia(rutina, mar)[0], { titulo: 'Estudiar', fecha: '' }, 'dia')
+    expect([lun, mar, mie].map(f => ver(q, f).length)).toEqual([1, 0, 1])
+    expect(bandeja(q).length).toBe(1)
+  })
+})
+
+it('la semana reparte en columnas solo lo que se superpone', () => {
+  const p = [['A', '09:00', 60], ['B', '09:30', 60], ['C', '10:00', 30], ['D', '12:00', 30]].reduce((q, [titulo, hora, minutos]) =>
+    crear(q, { titulo: String(titulo), hora: String(hora), minutos: Number(minutos), fecha: mar }), plannerInicial)
+  expect(acomodar(delDia(p, mar)).map(l => [l.o.titulo, l.columna, l.columnas])).toEqual([['A', 0, 2], ['B', 1, 2], ['C', 0, 2], ['D', 0, 1]])
+})
+
+it('escribe días y duraciones como se dicen', () => {
+  expect([textoDias([1, 3, 0]), textoDias([1, 2, 3, 4, 5]), textoMinutos(90), textoMinutos(20), textoMinutos(120)])
+    .toEqual(['los lunes, miércoles y domingos', 'lunes a viernes', '1 h 30 min', '20 min', '2 h'])
 })

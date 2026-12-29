@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import Aspecto from './Aspecto'
 import Avatar from './Avatar'
 import { numeros, type Planner } from './datos'
-import { achicarFoto, emojis, type Perfil } from './perfil'
+import EncuadrarFoto from './EncuadrarFoto'
+import { emojis, type Perfil } from './perfil'
 
 const secciones = ['vos', 'aspecto', 'categorías', 'cuenta'] as const
 
@@ -20,27 +21,38 @@ type Props = {
 export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, editar, categorias, cuenta }: Props) {
   const [seccion, setSeccion] = useState<(typeof secciones)[number]>('vos')
   const [fallo, setFallo] = useState(false)
+  const [archivo, setArchivo] = useState<File>()
   const { perfil } = plan
   const { racha, mejor, total } = numeros(plan, hoy)
   const a = perfil.avatar
 
-  const subir = async (archivo?: File) => {
-    if (!archivo) return
-    try {
-      editar({ avatar: { tipo: 'foto', valor: await achicarFoto(archivo) } })
-      setFallo(false)
-    } catch { setFallo(true) }
-  }
+  const elegirFoto = (
+    <input type="file" accept="image/*" className="sr-only"
+      onChange={e => { setFallo(false); setArchivo(e.target.files?.[0]); e.target.value = '' }} />
+  )
 
   return (
     <>
       <header className="flex items-center gap-4">
-        <Avatar perfil={perfil} nombre={nombre} foto={foto} className="size-20 text-4xl" />
+        <label className="group relative shrink-0 cursor-pointer rounded-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-acento">
+          <Avatar perfil={perfil} nombre={nombre} foto={foto} className="size-24 text-5xl transition-opacity group-hover:opacity-80" />
+          <span className="absolute -right-1 -bottom-1 grid size-9 place-items-center rounded-full border-3 border-fondo bg-acento text-fondo">
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l1.8-2.5h6.4L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.3" /></svg>
+          </span>
+          <span className="sr-only">Cambiar foto de perfil</span>
+          {elegirFoto}
+        </label>
         <div className="min-w-0">
           <h1 className="text-3xl font-bold tracking-tight break-words">{nombre || 'Tu perfil'}</h1>
           {perfil.frase && <p className="break-words text-suave">{perfil.frase}</p>}
         </div>
       </header>
+      {fallo && <p role="alert" className="mt-3">No se pudo usar esa imagen. Probá con un JPG o PNG.</p>}
+      {archivo && (
+        <EncuadrarFoto archivo={archivo} cerrar={() => setArchivo(undefined)}
+          fallar={() => { setFallo(true); setArchivo(undefined) }}
+          guardar={valor => { editar({ avatar: { tipo: 'foto', valor } }); setArchivo(undefined) }} />
+      )}
 
       <div role="tablist" aria-label="Secciones del perfil" className="mt-6 grid grid-cols-4 gap-1 rounded-2xl border border-linea bg-panel p-1">
         {secciones.map(s => (
@@ -55,7 +67,7 @@ export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, edi
             <dl className="mt-6 grid grid-cols-3 gap-2 text-center">
               {[[racha, 'días seguidos'], [mejor, 'mejor racha'], [total, 'completadas']].map(([n, t]) => (
                 <div key={t} className="flex flex-col-reverse rounded-2xl border border-linea bg-panel p-3">
-                  <dt className="text-sm text-suave">{t}</dt><dd className="text-3xl font-bold tabular-nums">{n}</dd>
+                  <dt className="text-xs text-suave sm:text-sm">{t}</dt><dd className="text-3xl font-bold tabular-nums">{n}</dd>
                 </div>
               ))}
             </dl>
@@ -75,10 +87,9 @@ export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, edi
                 {conGoogle && <button aria-pressed={a.tipo === 'google'} onClick={() => editar({ avatar: { tipo: 'google' } })} className="elegible">Foto de Google</button>}
                 <button aria-pressed={a.tipo === 'inicial' || (!conGoogle && a.tipo === 'google')} onClick={() => editar({ avatar: { tipo: 'inicial' } })} className="elegible">Inicial</button>
                 <label className={`elegible cursor-pointer focus-within:border-acento ${a.tipo === 'foto' ? 'border-acento bg-acento/15 font-bold text-texto' : ''}`}>Subir foto
-                  <input type="file" accept="image/*" className="sr-only" onChange={e => { void subir(e.target.files?.[0]); e.target.value = '' }} />
+                  {elegirFoto}
                 </label>
               </div>
-              {fallo && <p role="alert" className="mt-2">No se pudo usar esa imagen. Probá con un JPG o PNG.</p>}
               <div className="mt-3 grid grid-cols-8 gap-1.5">
                 {emojis.map(e => (
                   <button key={e} aria-label={`Usar ${e}`} aria-pressed={a.tipo === 'emoji' && a.valor === e} onClick={() => editar({ avatar: { tipo: 'emoji', valor: e } })}

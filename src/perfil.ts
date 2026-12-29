@@ -47,13 +47,16 @@ export const perfilInicial: Perfil = {
   festejo: true,
 }
 
-/** Recorta la foto a un cuadrado chico, para que viaje rápido entre dispositivos. */
-export async function achicarFoto(archivo: File) {
-  const img = await createImageBitmap(archivo)
-  const lado = Math.min(img.width, img.height)
+export type Recorte = { x: number; y: number; lado: number } // en píxeles de la foto original
+
+/** Achica el cuadrado elegido, para que viaje rápido entre dispositivos. */
+export function achicarFoto(img: HTMLImageElement, { x, y, lado }: Recorte) {
   const lienzo = document.createElement('canvas')
   lienzo.width = lienzo.height = 192
-  lienzo.getContext('2d')!.drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 192, 192)
+  const c = lienzo.getContext('2d')!
+  c.fillStyle = '#fff' // las fotos con transparencia no quedan sobre negro
+  c.fillRect(0, 0, 192, 192)
+  c.drawImage(img, x, y, lado, lado, 0, 0, 192, 192)
   for (const calidad of [0.85, 0.7, 0.5, 0.3, 0.1]) {
     const url = lienzo.toDataURL('image/jpeg', calidad)
     if (url.length < 14_000) return url
