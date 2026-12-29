@@ -31,9 +31,10 @@ export type Perfil = {
   esquinas: keyof typeof esquinas
   animaciones: boolean
   festejo: boolean
-  // Si cambian los valores de fábrica, cambiarlos también en privado.avisos_de (supabase/migrations)
+  // Si cambian los valores de fábrica, cambiarlos también en privado.avisos_de y privado.resumen_de (supabase/migrations)
   avisos: number[] // minutos antes
   silencio: { desde: string; hasta: string } | null
+  resumen: string | null // a qué hora contar lo del día; nulo = nunca
   guiaVista: boolean // ya se le ofreció el recorrido
   guiaEdicion: number // hasta qué edición del tutorial conoce (guia.ts)
 }
@@ -52,6 +53,7 @@ export const perfilInicial: Perfil = {
   festejo: true,
   avisos: [1440, 720, 60],
   silencio: { desde: '23:00', hasta: '08:00' },
+  resumen: '08:00',
   guiaVista: false,
   guiaEdicion: 1,
 }

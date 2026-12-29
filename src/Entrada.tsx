@@ -18,8 +18,8 @@ const sinConexion = 'No se pudo conectar. Prueba de nuevo.'
 const paginas: Record<string, string> = {
   'Acerca de': 'Planner es un organizador personal para la semana, las tareas y las rutinas, en la PC y en el celular.',
   Ayuda: 'Al crear una cuenta, o si tocas “¿Has olvidado la contraseña?”, llega un código a tu correo. Escríbelo en la pantalla donde lo pediste. Revisa también el correo no deseado. Si entraste con Google, usa siempre ese botón. Una vez dentro, el planner tiene su propio tutorial en Ayuda.',
-  Privacidad: 'Se guardan tu correo, el nombre y la foto de tu cuenta, y lo que cargas en el planner. Cada cuenta solo puede ver lo suyo. No hay publicidad ni seguimiento. Los datos se guardan en Supabase, y la contraseña queda cifrada: nadie puede leerla. Los códigos por correo los reparte Brevo, que recibe tu dirección. Al elegir una contraseña se revisa si fue robada en otras páginas: a Have I Been Pwned viaja solo el principio de su huella, nunca la contraseña. Si usas el dictado del navegador, Google o Apple pueden procesar ese audio. Si el asistente está conectado a Groq, recibe tus preguntas libres, las actividades cercanas y, sin Voice Studio, tu voz.',
-  Términos: 'Planner es un proyecto personal y gratuito, sin garantías. Puedes descargar una copia de tus datos cuando quieras desde Perfil, Cuenta.',
+  Privacidad: 'Se guardan tu correo, el nombre y la foto de tu cuenta, y lo que cargas en el planner, con una copia de cada noche. Cada cuenta solo puede ver lo suyo. No hay publicidad ni seguimiento. Si borras la cuenta, a los siete días se borra todo, también las copias. Los datos se guardan en Supabase, y la contraseña queda cifrada: nadie puede leerla. Los códigos por correo los reparte Brevo, que recibe tu dirección. Al elegir una contraseña se revisa si fue robada en otras páginas: a Have I Been Pwned viaja solo el principio de su huella, nunca la contraseña. Si usas el dictado del navegador, Google o Apple pueden procesar ese audio. Si el asistente está conectado a Groq, recibe tus preguntas libres, las actividades cercanas y, sin Voice Studio, tu voz.',
+  Términos: 'Planner es un proyecto personal y gratuito, sin garantías. Desde Perfil, Cuenta, puedes descargar una copia de tus datos cuando quieras, o borrar la cuenta.',
   Contacto: 'Para avisar de un problema, abre un aviso en la página del proyecto: github.com/kratos1891/planner/issues',
   Características: 'Vista de hoy, semana con arrastre, bandeja de pendientes, rutinas, carga en una línea, temporizador, racha y temas.',
 }
@@ -86,13 +86,15 @@ export default function Entrada({ nube, volver }: Props) {
 
       <section className="flex min-h-dvh flex-col border-linea bg-[#111622] px-6 py-8 lg:border-l lg:px-9">
         <div className="lg:hidden">{marca}<p className="mt-6 text-3xl leading-tight font-bold tracking-tight">Organiza tu semana, conquista <span className="metas">tus metas</span>.</p></div>
-        <div key={nube.recuperando ? 'clave' : espera ? 'codigo' : paso} className="entra mx-auto my-auto w-full max-w-md py-8 lg:max-w-none">
+        <div key={nube.recuperando ? 'clave' : nube.pasoDos ? 'paso' : espera ? 'codigo' : paso} className="entra mx-auto my-auto w-full max-w-md py-8 lg:max-w-none">
           {nube.recuperando ? (
             <>
               <h2 className="text-2xl font-bold">Elige una contraseña nueva</h2>
-              <p className="mt-1 break-words text-suave">Para {nube.recuperando}</p>
-              <FormClave cambiar={nube.recuperar} listo={() => { setEspera(undefined); ir('entrar'); setAviso('Contraseña guardada. Inicia sesión con ella.') }} />
+              <p className="mt-1 break-words text-suave">Para {nube.recuperando.correo}{nube.recuperando.paso && '. Esa cuenta tiene segundo paso: también hace falta el número de tu app de códigos.'}</p>
+              <FormClave cambiar={nube.recuperar} paso={nube.recuperando.paso} listo={() => { setEspera(undefined); ir('entrar'); setAviso('Contraseña guardada. Inicia sesión con ella.') }} />
             </>
+          ) : nube.pasoDos ? (
+            <PedirPaso nube={nube} enlace={enlace} salir={() => { setEspera(undefined); ir('entrar'); void nube.dejarPaso() }} />
           ) : espera ? (
             <PedirCodigo nube={nube} {...espera} enlace={enlace}
               cambiar={() => { setEspera(undefined); ir(espera.tipo) }}
@@ -139,6 +141,39 @@ export default function Entrada({ nube, volver }: Props) {
       </section>
       {pagina && <Pagina titulo={pagina} cerrar={() => setPagina(undefined)} />}
     </div>
+  )
+}
+
+const casilla = 'campo text-center text-2xl font-bold tracking-[0.35em] tabular-nums placeholder:font-normal placeholder:text-suave/40'
+
+/** El segundo paso, para quien lo activó: el número que muestra su app de códigos. */
+function PedirPaso({ nube, enlace, salir }: { nube: Props['nube']; enlace: string; salir: () => void }) {
+  const [fallo, setFallo] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [perdido, setPerdido] = useState(false)
+  const enviar = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const codigo = String(new FormData(e.currentTarget).get('codigo')).replace(/\D/g, '')
+    setOcupado(true)
+    setFallo(await nube.darPaso(codigo).catch(() => sinConexion))
+    setOcupado(false)
+  }
+  return (
+    <>
+      <h2 className="text-2xl font-bold">Falta un paso</h2>
+      <p className="mt-1 text-suave">Escribe el número de 6 cifras que muestra tu app de códigos.</p>
+      <form onSubmit={e => void enviar(e)} className="mt-5 space-y-3">
+        <input name="codigo" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} title="Son 6 números"
+          aria-label="Número de tu app de códigos" placeholder="000000" className={casilla} />
+        {fallo && <p role="alert" className="rounded-xl border border-[#f08a8a]/50 bg-[#f08a8a]/10 px-3 py-2">{fallo}</p>}
+        <button disabled={ocupado} className="mt-2 w-full rounded-xl bg-[#1a66f5] py-3 font-bold text-white hover:bg-[#2f76ff] disabled:opacity-60">{ocupado ? 'Un momento…' : 'Confirmar'}</button>
+      </form>
+      <p className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2">
+        <button onClick={() => setPerdido(!perdido)} aria-expanded={perdido} className={enlace}>No tengo el teléfono</button>
+        <button onClick={salir} className={enlace}>Entrar con otra cuenta</button>
+      </p>
+      {perdido && <p className="entra mt-4 rounded-xl border border-linea bg-panel px-3 py-2 text-suave">Si guardaste la clave que apareció al activarlo, cárgala en otra app de códigos y sirve igual. Si tu cuenta sigue abierta en otro dispositivo, quita el segundo paso desde ahí, en Perfil, Cuenta. Si no, pídele a quien administra el planner que lo quite.</p>}
+    </>
   )
 }
 
@@ -211,7 +246,7 @@ function PedirCodigo({ nube, tipo, email, clave, enviado: alEntrar, enlace, camb
         : <>Si <b className="text-texto">{email}</b> tiene cuenta, le enviamos un código. Escríbelo aquí.</>}</p>
       <form onSubmit={e => void enviar(e)} className="mt-5 space-y-3">
         <input name="codigo" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,12}" maxLength={12} title="El código tiene solo números"
-          aria-label="Código" placeholder="00000000" className="campo text-center text-2xl font-bold tracking-[0.35em] tabular-nums placeholder:font-normal placeholder:text-suave/40" />
+          aria-label="Código" placeholder="00000000" className={casilla} />
         {fallo && <p role="alert" className="rounded-xl border border-[#f08a8a]/50 bg-[#f08a8a]/10 px-3 py-2">{fallo}</p>}
         {aviso && <p role="status" className="rounded-xl border border-[#5fd6a8]/50 bg-[#5fd6a8]/10 px-3 py-2">{aviso}</p>}
         <button disabled={ocupado} className="mt-2 w-full rounded-xl bg-[#1a66f5] py-3 font-bold text-white hover:bg-[#2f76ff] disabled:opacity-60">{ocupado ? 'Un momento…' : 'Confirmar'}</button>

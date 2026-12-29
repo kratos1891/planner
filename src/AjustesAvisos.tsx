@@ -22,7 +22,7 @@ export default function AjustesAvisos({ perfil, editar }: { perfil: Perfil; edit
     setMensaje(await f() || '')
     setOcupado(false)
   }
-  const { silencio } = perfil
+  const { silencio, resumen } = perfil
 
   return (
     <div className="mt-6 space-y-7">
@@ -57,6 +57,18 @@ export default function AjustesAvisos({ perfil, editar }: { perfil: Perfil; edit
         <p className="mt-1 mb-3 text-sm text-suave">{textoAvisos(perfil.avisos)}. Vale para todo lo que tenga hora, y podés cambiarlo en cada actividad.</p>
         <ElegirAvisos valor={perfil.avisos} elegir={avisos => editar({ avisos })} />
       </fieldset>
+
+      <section data-guia="resumen-dia">
+        <label className="flex items-center justify-between gap-4 font-bold">Resumen del día
+          <input type="checkbox" checked={!!resumen} onChange={e => editar({ resumen: e.target.checked ? '08:00' : null })} className="size-5 accent-acento" />
+        </label>
+        {resumen && (
+          <label className="mt-3 block max-w-40 text-sm text-suave">A qué hora
+            <input type="time" required value={resumen} onChange={e => e.target.value && editar({ resumen: e.target.value })} className="campo mt-1 text-texto" />
+          </label>
+        )}
+        <p className="mt-2 text-sm text-suave">Un solo aviso con todo lo que tenés para hoy. Si no hay nada cargado, no llega.</p>
+      </section>
 
       <section data-guia="silencio">
         <label className="flex items-center justify-between gap-4 font-bold">No molestar de noche

@@ -1,9 +1,9 @@
 // Manda los avisos a los dispositivos.
 //   GET                     → { clave } pública, para suscribir un dispositivo
 //   POST con sesión         → aviso de prueba al dispositivo { destino }
-//   POST con x-secreto      → { avisos }, desde privado.revisar_avisos() en la base
+//   POST con x-secreto      → { avisos }, desde privado.revisar_avisos() en la base; puede traer el resumen del día
 import { crearClaves, enviar, type Claves, type Destino } from './push.ts'
-import { cuando, mensaje, type Aviso } from './texto.ts'
+import { cuando, mensaje, textoResumen, type Aviso, type Resumen } from './texto.ts'
 
 const cabeceras = {
   'Access-Control-Allow-Origin': '*', // el acceso lo decide la sesión, no el sitio
@@ -49,11 +49,18 @@ Deno.serve(async req => {
     if (secreto) {
       const c = await config()
       if (secreto !== c.secreto) return responder({ error: 'sin-permiso' }, 403)
-      const { avisos } = await req.json() as { avisos: Aviso[] }
+      const { avisos } = await req.json() as { avisos: (Aviso | Resumen)[] }
       const usuarios = [...new Set(avisos.map(a => a.usuario))]
       const filas: Fila[] = await base(`dispositivos?select=usuario,destino,p256dh,auth,sitio&usuario=in.(${usuarios.join()})`)
-      const estados = await Promise.all(avisos.flatMap(a => filas.filter(d => d.usuario === a.usuario)
-        .map(d => mandar(d, mensaje(a.titulo, cuando(a), `${a.id}|${a.fecha}`, d.sitio), c.claves, Math.max(300, a.faltan * 60)))))
+      const estados = await Promise.all(avisos.flatMap(a => filas.filter(d => d.usuario === a.usuario).map(async d => {
+        try {
+          if ('total' in a) return await mandar(d, mensaje(a.total === 1 ? 'Hoy tenés 1 actividad' : `Hoy tenés ${a.total} actividades`, textoResumen(a), 'resumen', d.sitio), c.claves, 4 * 3600)
+          return await mandar(d, mensaje(a.titulo, cuando(a), `${a.id}|${a.fecha}`, d.sitio), c.claves, Math.max(300, a.faltan * 60))
+        } catch (e) {
+          console.error('aviso', e) // un dato roto de una cuenta no frena a las demás
+          return 0
+        }
+      })))
       const enviados = estados.filter(salio).length
       console.log(`avisos ${avisos.length}, envíos ${enviados} de ${estados.length}`)
       return responder({ enviados, total: estados.length })

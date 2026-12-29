@@ -1,4 +1,4 @@
-import { completar, type Actividad, type Campos, type Estado, type Planner, type Registro } from './datos'
+import { completar, largoNotas, largoPaso, maximoPasos, repeticionDe, seRepite, sumarDias, type Actividad, type Campos, type Estado, type Planner, type Registro, type Repeticion } from './datos'
 import { acentos, emojis, esquinas, fondos, letras, perfilInicial, tamaños, temas, type Perfil } from './perfil'
 
 // Una copia puede venir rota, editada a mano o armada por otro. De lo que trae pasa solo lo que tiene la
@@ -28,16 +28,29 @@ function campos(c: unknown): Campos | undefined {
   if (!titulo) return
   return limpio({
     titulo, categoria: id(c.categoria), hora: hora(c.hora), minutos: entero(c.minutos, 1, 1440), prioridad: c.prioridad === 'alta' ? 'alta' as const : undefined,
-    enlace: enlace(c.enlace), avisos: avisos(c.avisos),
+    enlace: enlace(c.enlace), avisos: avisos(c.avisos), notas: texto(c.notas, largoNotas), pasos: pasos(c.pasos),
+  })
+}
+
+function pasos(v: unknown) {
+  const bien = lista(v).flatMap(p => { const t = esObjeto(p) && texto(p.texto, largoPaso); return t ? [limpio({ texto: t, hecho: p.hecho === true || undefined })] : [] }).slice(0, maximoPasos)
+  return bien.length ? bien : undefined
+}
+
+function repeticion(a: Suelto): Repeticion {
+  const dias = [...new Set(lista(a.dias))].filter((d): d is number => entero(d, 0, 6) !== undefined)
+  return repeticionDe({
+    dias, cadaSemanas: entero(a.cadaSemanas, 2, 52), cadaDias: entero(a.cadaDias, 1, 366), cadaMeses: entero(a.cadaMeses, 1, 240),
+    puesto: entero(a.puesto, -1, 4) || undefined, delMes: entero(a.delMes, 1, 31),
   })
 }
 
 function actividad(a: unknown): Actividad[] {
   const c = campos(a)
   if (!c || !esObjeto(a) || !id(a.id) || (a.desde !== '' && !dia(a.desde))) return []
-  const dias = [...new Set(lista(a.dias))].filter((d): d is number => entero(d, 0, 6) !== undefined)
-  if (dias.length && !a.desde) return []
-  return [limpio({ ...c, id: a.id as string, desde: a.desde as string, dias: dias.length ? dias : undefined, hasta: dia(a.hasta), orden: numero(a.orden), lugar: numero(a.lugar) })]
+  const repite = repeticion(a)
+  if (seRepite(repite) && !a.desde) return []
+  return [limpio({ ...c, ...repite, id: a.id as string, desde: a.desde as string, hasta: dia(a.hasta), orden: numero(a.orden), lugar: numero(a.lugar) })]
 }
 
 function perfil(p: unknown): Perfil {
@@ -54,6 +67,7 @@ function perfil(p: unknown): Perfil {
     animaciones: si(p.animaciones, f.animaciones), festejo: si(p.festejo, f.festejo),
     avisos: avisos(p.avisos) ?? f.avisos,
     silencio: s === null ? null : esObjeto(s) && hora(s.desde) && hora(s.hasta) ? { desde: s.desde as string, hasta: s.hasta as string } : f.silencio,
+    resumen: p.resumen === null ? null : hora(p.resumen) ?? f.resumen,
     guiaVista: si(p.guiaVista, f.guiaVista), guiaEdicion: entero(p.guiaEdicion, 1, 1000) ?? f.guiaEdicion,
   }
 }
@@ -80,4 +94,42 @@ export function leerCopia(contenido: string): Planner | undefined {
     entrenos: lista(p.entrenos).flatMap(e => esObjeto(e) && numero(e.id) !== undefined && dia(e.fecha) && texto(e.texto, 2000) ? [{ id: e.id as number, fecha: e.fecha as string, texto: e.texto as string }] : []),
     perfil: perfil(p.perfil),
   })
+}
+
+/** Con `dia`, falta solo esa fecha de una rutina. */
+export type Faltante = { actividad: Actividad; dia?: string }
+
+/** Lo que estaba en la copia y se borró después. Lo que se cambió no cuenta: sigue estando, de otra manera. */
+export function faltantes(p: Planner, copia: Planner): Faltante[] {
+  const ahora = new Map(p.actividades.map(a => [a.id, a])), antes = new Set(copia.actividades.map(a => a.id))
+  const borradas = copia.actividades.filter(a => {
+    const x = ahora.get(a.id)
+    if (!x) return true
+    if (!seRepite(a) || !x.hasta || (a.hasta && a.hasta <= x.hasta)) return false
+    // Una rutina cortada: si sigue otra desde el día siguiente, no se borró, se editó
+    const sigue = sumarDias(x.hasta, 1)
+    return !p.actividades.some(n => n.desde === sigue && !antes.has(n.id))
+  })
+  const sueltas = Object.entries(p.registros).flatMap(([k, r]): Faltante[] => {
+    const [id, dia] = k.split('|'), actividad = r.estado === 'borrada' && copia.registros[k]?.estado !== 'borrada' && copia.actividades.find(a => a.id === id)
+    return actividad && ahora.has(id) && !borradas.includes(actividad) ? [{ actividad, dia }] : []
+  })
+  return [...borradas.map(actividad => ({ actividad })), ...sueltas]
+}
+
+/** La trae de la copia como estaba, con lo que se marcó cada día y su categoría si ya no existe. */
+export function recuperar(p: Planner, copia: Planner, { actividad: a, dia }: Faltante): Planner {
+  const suyos = (r: Planner['registros']) => Object.entries(r).filter(([k]) => k.startsWith(`${a.id}|`))
+  if (dia) {
+    const { [`${a.id}|${dia}`]: _, ...registros } = p.registros
+    const previo = copia.registros[`${a.id}|${dia}`]
+    return { ...p, registros: previo ? { ...registros, [`${a.id}|${dia}`]: previo } : registros }
+  }
+  const vuelven = suyos(copia.registros), usa = new Set([a.categoria, ...vuelven.map(([, r]) => r.campos?.categoria)])
+  return {
+    ...p,
+    actividades: [...p.actividades.filter(x => x.id !== a.id), a],
+    registros: { ...Object.fromEntries(vuelven), ...p.registros },
+    categorias: [...p.categorias, ...copia.categorias.filter(c => usa.has(c.id) && !p.categorias.some(x => x.id === c.id))],
+  }
 }

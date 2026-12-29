@@ -123,7 +123,7 @@ export default function App() {
   // se cerró desde otro lado, no: hay que volver a entrar
   const vencida = nube.disponible && !!guardado.nube && nube.sesion === null
   if (nube.recuperando) return <Entrada nube={nube} />
-  if (nube.disponible && !nube.sesion && (entrando || !guardado.nube || nube.cerrada)) {
+  if (nube.disponible && !nube.sesion && (entrando || !guardado.nube || nube.cerrada || nube.pasoDos)) {
     return nube.sesion === undefined ? null : <Entrada nube={nube} volver={guardado.nube && !nube.cerrada ? () => setEntrando(false) : undefined} />
   }
 
@@ -141,6 +141,12 @@ export default function App() {
           <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
             <p className="mr-auto">Tus cambios se guardan acá, pero no se sincronizan.</p>
             <button onClick={() => setEntrando(true)} className="boton">Volver a entrar</button>
+          </div>
+        )}
+        {nube.volvio && (
+          <div role="status" className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
+            <p className="min-w-0 flex-1 basis-64">Volviste a tiempo: tu cuenta ya no se va a borrar. Los avisos y el widget quedaron desconectados; se activan de nuevo en Perfil.</p>
+            <button onClick={nube.cerrarVolvio} className="boton">Entendido</button>
           </div>
         )}
         <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>

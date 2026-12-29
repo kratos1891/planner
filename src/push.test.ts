@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { autorizar, b64, cifrar, crearClaves, enviar } from '../supabase/functions/avisos/push'
-import { cuando } from '../supabase/functions/avisos/texto'
+import { cuando, textoResumen } from '../supabase/functions/avisos/texto'
 
 const de64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
 const destino = async () => {
@@ -48,5 +48,12 @@ describe('avisos', () => {
     expect(t(720, 0)).toBe('Hoy a las 15:00')
     expect(t(1440, 1)).toBe('Mañana a las 15:00')
     expect(t(4320, 3)).toBe('El lunes 4 de enero a las 15:00')
+  })
+
+  it('resume el día', () => {
+    const p = (titulo: string, hora: string | null = null) => ({ titulo, hora })
+    expect(textoResumen({ total: 1, primeras: [p('Dentista', '09:30')] })).toBe('9:30 Dentista')
+    expect(textoResumen({ total: 3, primeras: [p('Dentista', '09:30'), p('Gimnasio', '18:00'), p('Comprar pan, leche')] })).toBe('9:30 Dentista, 18:00 Gimnasio y Comprar pan, leche')
+    expect(textoResumen({ total: 5, primeras: [p('Dentista', '09:30'), p('Gimnasio', '18:00'), p('x'.repeat(90))] })).toBe(`9:30 Dentista, 18:00 Gimnasio, ${'x'.repeat(59)}… y 2 más`)
   })
 })

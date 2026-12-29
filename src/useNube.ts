@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { createClient, type AuthError, type Session } from '@supabase/supabase-js'
+import { createClient, type AuthError, type Session, type User } from '@supabase/supabase-js'
 import { cambiar, leer, vaciar } from './almacen'
 import { supabaseClave, supabaseUrl } from './config'
 import type { Planner } from './datos'
@@ -46,12 +46,13 @@ const explicaciones: Record<string, string> = {
   same_password: 'Esa ya es tu contraseña. Elige otra.',
   user_already_exists: 'Ese correo ya tiene cuenta. Inicia sesión o recupera la contraseña.',
   reauthentication_needed: 'Por seguridad, cierra sesión, vuelve a entrar y prueba otra vez.',
+  mfa_verification_failed: 'Ese número no es el correcto. Cambia cada 30 segundos: usa el que se ve ahora.',
   otp_expired: 'Ese enlace ya se usó o venció. Si era para confirmar tu correo, prueba iniciar sesión. Si era para la contraseña, pide otro.',
   access_denied: 'No se completó el ingreso. Prueba de nuevo.',
 }
 const explicar = (codigo?: string | null) => explicaciones[codigo ?? ''] ?? 'No se pudo completar. Revisa tu conexión y prueba de nuevo.'
 /** Texto del problema, o vacío si salió bien. */
-const problema = (error: AuthError | null) => {
+export const problema = (error: AuthError | null) => {
   if (!error) return ''
   if (/not authorized/i.test(error.message)) return explicar('email_address_not_authorized')
   if (/error sending/i.test(error.message)) return explicar('correo_caido') // Brevo caído o con la clave vencida
@@ -60,11 +61,31 @@ const problema = (error: AuthError | null) => {
 const alVolver = { fallo: vuelta.error ? explicar(vuelta.error) : '', aviso: vuelta.confirmo ? 'Tu correo quedó confirmado. Ya puedes iniciar sesión.' : '' }
 const problemaDeCodigo = (error: AuthError | null) =>
   error?.code === 'otp_expired' ? 'Ese código no es correcto o ya venció. Fíjate que sea el del último correo.' : problema(error)
-let recuperada: string | undefined // correo de la cuenta que está eligiendo otra contraseña
+
+/** Los del segundo paso: apps de códigos que ya se confirmaron. */
+export const pasosDe = (u?: User | null) => (u?.factors ?? []).filter(f => f.status === 'verified')
+/** Quien activó el segundo paso entró a medias hasta escribir el código: la base todavía no le muestra nada. */
+const faltaPaso = (s: Session | null) => {
+  if (!s || !pasosDe(s.user).length) return false
+  try { return JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal !== 'aal2' } catch { return true }
+}
+/** Completa la entrada de esa conexión con el código de la app. */
+async function darPaso(conexion: NonNullable<typeof nube>, code: string) {
+  const { data } = await conexion.auth.getSession()
+  let error: AuthError | null = null
+  for (const f of pasosDe(data.session?.user)) {
+    error = (await conexion.auth.mfa.challengeAndVerify({ factorId: f.id, code })).error
+    if (!error) return ''
+  }
+  return problema(error)
+}
+
+export type Recuperando = { correo: string; paso: boolean } // la cuenta que está eligiendo otra contraseña, y si también hay que pedirle el código de su app
+let recuperada: Recuperando | undefined
 const listo = nubeCorreo && vuelta.llaves
   ? nubeCorreo.auth.setSession(vuelta.llaves).then(({ data, error }) => {
     if (error) alVolver.fallo = explicar('otp_expired')
-    else recuperada = data.user?.email
+    else recuperada = { correo: data.user?.email ?? '', paso: faltaPaso(data.session) }
   })
   : Promise.resolve()
 
@@ -132,7 +153,9 @@ const enTurno = async (f: () => Promise<void>) => {
 export function useNube(plan: Planner, alSalir: () => Promise<void>) {
   const [sesion, setSesion] = useState<Session | null>()
   const [estado, setEstado] = useState<EstadoNube>('sincronizando')
-  const [recuperando, setRecuperando] = useState<string>()
+  const [recuperando, setRecuperando] = useState<Recuperando>()
+  const [pasoDos, setPasoDos] = useState(false) // puso bien la contraseña y falta el código
+  const [volvio, setVolvio] = useState(false) // había pedido borrar la cuenta y entró de nuevo
   const [cerrada, setCerrada] = useState(false) // la terminó el servidor, no es falta de internet
   const usuario = sesion?.user.id
   const enCurso = useRef<Promise<boolean> | null>(null)
@@ -146,9 +169,12 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
     void listo.then(() => {
       if (!vivo) return
       setRecuperando(recuperada)
-      const { data } = auth.onAuthStateChange((_, s) => {
+      const { data } = auth.onAuthStateChange((evento, s) => {
+        if (evento === 'MFA_CHALLENGE_VERIFIED') void nube!.realtime.setAuth() // si no, seguiría con la llave de antes
         if (s) alVolver.fallo = alVolver.aviso = ''
-        setSesion(s)
+        const falta = faltaPaso(s)
+        setPasoDos(falta)
+        setSesion(falta ? null : s)
         setCerrada(!s && !hayLlave())
       })
       cortar = () => data.subscription.unsubscribe()
@@ -158,6 +184,9 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
 
   // Le pide al navegador que no borre la sesión ni los datos para hacer lugar
   useEffect(() => { if (usuario) void navigator.storage?.persist?.().catch(() => {}) }, [usuario])
+
+  // Entrar de nuevo cancela el pedido de borrar la cuenta. La base sabe si esta sesión es de después
+  useEffect(() => { if (usuario) void nube!.rpc('cancelar_baja').then(({ data }) => { if (data === true) setVolvio(true) }) }, [usuario])
 
   const correr = useCallback((): Promise<boolean> => {
     if (!usuario) return Promise.resolve(false)
@@ -228,6 +257,12 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
     },
     alVolver,
     recuperando,
+    pasoDos,
+    darPaso: (codigo: string) => darPaso(nube!, codigo),
+    /** Para entrar con otra cuenta cuando no se tiene el código. */
+    dejarPaso: async () => { await nube!.auth.signOut({ scope: 'local' }) },
+    volvio,
+    cerrarVolvio: () => setVolvio(false),
     cerrada,
     faltaConfirmar: explicaciones.email_not_confirmed,
     entrarConClave: async (email: string, password: string) =>
@@ -257,18 +292,21 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
       problema((await nubeCorreo!.auth.resetPasswordForEmail(email, { redirectTo: aca() })).error),
     /** El código para recuperar la contraseña. Si está bien, deja elegir otra. */
     verificarClave: async (email: string, token: string) => {
-      const p = problemaDeCodigo((await nubeCorreo!.auth.verifyOtp({ email, token, type: 'recovery' })).error)
-      if (!p) setRecuperando(email)
-      return p
+      const { data, error } = await nubeCorreo!.auth.verifyOtp({ email, token, type: 'recovery' })
+      if (!error) setRecuperando({ correo: email, paso: faltaPaso(data.session) })
+      return problemaDeCodigo(error)
     },
     /** Guarda la contraseña elegida al recuperarla y deja lista la conexión para la próxima. */
-    recuperar: async (password: string) => {
+    recuperar: async (password: string, codigo = '') => {
       if (await filtrada(password)) return explicar('filtrada')
-      const p = problema((await nubeCorreo!.auth.updateUser({ password })).error)
+      // Si ya se dio el paso y falló otra cosa, no se vuelve a pedir
+      const paso = faltaPaso((await nubeCorreo!.auth.getSession()).data.session) ? await darPaso(nubeCorreo!, codigo) : ''
+      const p = paso || problema((await nubeCorreo!.auth.updateUser({ password })).error)
       if (p) return p
-      await nubeCorreo!.auth.signOut({ scope: 'local' })
       // Con el código, se escribió el correo acá mismo: puede entrar. Con un enlace, inicia sesión
-      if (!recuperada) await nube!.auth.signInWithPassword({ email: recuperando!, password })
+      const { session } = (await nubeCorreo!.auth.getSession()).data
+      if (recuperada || !session) await nubeCorreo!.auth.signOut({ scope: 'local' })
+      else await nube!.auth.setSession(session)
       recuperada = undefined
       setRecuperando(undefined)
       return ''
@@ -291,6 +329,18 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
         nube!.from('widget_claves').delete().not('creada', 'is', null),
       ])
       return r.every(x => !x.error)
+    },
+    /** Pide borrar la cuenta, que se cumple a los siete días, y sale en todos lados. */
+    pedirBaja: async (): Promise<'listo' | 'sin-salir' | 'fallo'> => {
+      if ((await nube!.rpc('pedir_baja')).error) return 'fallo'
+      await alSalir()
+      alVolver.aviso = 'Tu cuenta se va a borrar en siete días. Si te arrepientes, inicia sesión antes y se cancela.'
+      if ((await nube!.auth.signOut({ scope: 'global' })).error) {
+        alVolver.aviso = ''
+        return 'sin-salir'
+      }
+      vaciar()
+      return 'listo'
     },
     /** Devuelve false, sin salir, si quedan cambios que no se pudieron subir. */
     salir: async () => {

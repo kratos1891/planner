@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import AjustesWidget from './AjustesWidget'
+import Copias from './Copias'
 import FormClave from './FormClave'
+import SegundoPaso from './SegundoPaso'
 import { claseHoja, useHoja } from './useHoja'
 import { esteDispositivo } from './avisos'
 import { leerCopia } from './copia'
 import type { Planner } from './datos'
-import type { EstadoNube, useNube } from './useNube'
+import { pasosDe, type EstadoNube, type useNube } from './useNube'
 
 export const textoEstado: Record<EstadoNube, string> = {
   'al-dia': 'Todo sincronizado',
@@ -37,6 +39,8 @@ export default function Cuenta({ plan, nube, entrar, reemplazar, cambiar }: Prop
   const [cierres, setCierres] = useState(0)
   const [mensaje, setMensaje] = useState('')
   const [falloCopia, setFalloCopia] = useState('')
+  const [copias, setCopias] = useState(false)
+  const [borrando, setBorrando] = useState(false)
 
   const cerrarOtras = async () => {
     const bien = await esteDispositivo().then(nube.cerrarOtras).catch(() => false)
@@ -75,13 +79,20 @@ export default function Cuenta({ plan, nube, entrar, reemplazar, cambiar }: Prop
               </>
             )}
           </div>
+          {nube.sesion && <SegundoPaso inicial={pasosDe(nube.sesion.user).length > 0} avisar={setMensaje} />}
           {mensaje && <p role="alert" className="mt-3">{mensaje}</p>}
         </>
       )}
 
       {nube.sesion && <AjustesWidget key={cierres} plan={plan} cambiar={cambiar} />}
 
-      <h2 className="mt-8 mb-3 text-lg font-bold">Copia de tus datos</h2>
+      <h2 className="mt-8 mb-3 text-lg font-bold">Copias de tus datos</h2>
+      {nube.sesion && (
+        <div data-guia="copias" className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
+          <p className="min-w-0 flex-1 basis-64 text-suave">Cada noche se guarda una copia sola. Si borraste algo sin querer, lo recuperás de ahí.</p>
+          <button onClick={() => setCopias(true)} className="boton">Ver copias guardadas</button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <button onClick={() => exportar(plan)} className="boton">Descargar copia</button>
         <label className="boton cursor-pointer focus-within:border-acento">Restaurar copia
@@ -91,6 +102,9 @@ export default function Cuenta({ plan, nube, entrar, reemplazar, cambiar }: Prop
       </div>
       <p className="mt-2 text-sm text-suave">Restaurar reemplaza todo lo que hay ahora{nube.sesion ? ', también en tus otros dispositivos' : ''}.</p>
       {falloCopia && <p role="alert" className="mt-3">{falloCopia}</p>}
+      {nube.sesion && <p className="mt-10"><button data-guia="borrar-cuenta" onClick={() => setBorrando(true)} className="text-sm text-suave underline underline-offset-4 hover:text-alerta">Borrar mi cuenta</button></p>}
+      {copias && <Copias plan={plan} cambiar={cambiar} reemplazar={reemplazar} cerrar={() => setCopias(false)} />}
+      {borrando && <BorrarCuenta plan={plan} pedir={nube.pedirBaja} cerrar={() => setBorrando(false)} />}
       {otras && <CerrarOtras cerrar={() => setOtras(false)} listo={() => { setOtras(false); void cerrarOtras() }} />}
       {clave && <CambiarClave cambiar={nube.cambiarClave} cerrar={() => setClave(false)} listo={() => { setClave(false); setMensaje('Contraseña guardada. Ya podés entrar con tu correo y esa contraseña.') }} />}
     </>
@@ -116,6 +130,36 @@ function CerrarOtras({ cerrar, listo }: { cerrar: () => void; listo: () => void 
       <h2 className="text-xl font-bold">Cerrar las demás sesiones</h2>
       <p className="mt-2 text-suave">Sirve si perdiste un dispositivo o creés que alguien entró. Tu cuenta queda abierta solo acá: en los demás hay que volver a entrar, dejan de llegar los avisos y el widget del iPhone se desconecta.</p>
       <button onClick={listo} className="boton-fuerte mt-4 w-full">Cerrar las demás</button>
+      <button onClick={() => void salir()} className="boton mt-3 w-full">Cancelar</button>
+    </dialog>
+  )
+}
+
+function BorrarCuenta({ plan, pedir, cerrar }: { plan: Planner; pedir: ReturnType<typeof useNube>['pedirBaja']; cerrar: () => void }) {
+  const { hoja, salir } = useHoja(cerrar)
+  const [escrito, setEscrito] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [fallo, setFallo] = useState('')
+  const borrar = async () => {
+    setOcupado(true)
+    const r = await pedir().catch(() => 'fallo' as const)
+    setOcupado(false)
+    if (r === 'fallo') setFallo('No se pudo pedir. Revisá tu conexión y probá de nuevo.')
+    if (r === 'sin-salir') setFallo('Tu cuenta quedó para borrar, pero no se pudo cerrar la sesión. Cerrá esta ventana y tocá Salir.')
+  }
+  return (
+    <dialog {...hoja} aria-label="Borrar mi cuenta" className={claseHoja}>
+      <h2 className="text-xl font-bold">Borrar mi cuenta</h2>
+      <p className="mt-2">Dentro de siete días se borra todo: tus actividades, tu progreso y las copias guardadas. No se puede recuperar.</p>
+      <p className="mt-2 text-suave">Ahora mismo se cierra tu cuenta en todos los dispositivos, dejan de llegar los avisos y el widget se desconecta. Si te arrepentís, volvé a entrar antes de los siete días y se cancela.</p>
+      <button type="button" onClick={() => exportar(plan)} className="boton mt-4 w-full">Descargar una copia antes</button>
+      <form onSubmit={e => { e.preventDefault(); void borrar() }} className="mt-5">
+        <label className="block">Para confirmar, escribí <b>borrar</b>
+          <input value={escrito} onChange={e => setEscrito(e.target.value)} autoComplete="off" autoCapitalize="none" className="campo mt-2" />
+        </label>
+        {fallo && <p role="alert" className="mt-3">{fallo}</p>}
+        <button disabled={ocupado || escrito.trim().toLowerCase() !== 'borrar'} className="mt-4 min-h-11 w-full rounded-xl border border-alerta font-bold text-alerta disabled:opacity-40">{ocupado ? 'Un momento…' : 'Borrar mi cuenta'}</button>
+      </form>
       <button onClick={() => void salir()} className="boton mt-3 w-full">Cancelar</button>
     </dialog>
   )

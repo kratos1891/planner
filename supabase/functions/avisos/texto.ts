@@ -16,6 +16,16 @@ export function cuando({ fecha, hora, faltan, dias }: Pick<Aviso, 'fecha' | 'hor
   return `El ${dia} ${alas}`
 }
 
+export type Resumen = { usuario: string; total: number; primeras: { titulo: string; hora: string | null }[] }
+
+/** "9:30 Dentista, 18:00 Gimnasio, Comprar pan y 2 más". */
+export function textoResumen({ total, primeras }: Pick<Resumen, 'total' | 'primeras'>) {
+  const partes = primeras.map(p => [p.hora?.replace(/^0/, ''), p.titulo.length > 60 ? `${p.titulo.slice(0, 59)}…` : p.titulo].filter(Boolean).join(' '))
+  if (total > partes.length) partes.push(`${total - partes.length} más`)
+  const ultima = partes.pop()!
+  return partes.length ? `${partes.join(', ')} y ${ultima}` : ultima
+}
+
 /** Formato de Declarative Web Push: Safari lo muestra solo; en los demás lo lee public/avisos.js. */
 export const mensaje = (titulo: string, cuerpo: string, tag: string, sitio: string) => ({
   web_push: 8030,
