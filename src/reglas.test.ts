@@ -9,7 +9,7 @@ const base = [
   { titulo: 'Gimnasio', hora: '08:00', fecha: hoy, dias: [1, 3, 5] },
   { titulo: 'Dentista', hora: '10:30', fecha: '2026-12-31' },
   { titulo: 'Comprar auriculares', fecha: '' },
-].reduce(crear, plannerInicial)
+].reduce((q, d) => crear(q, d), plannerInicial)
 const di = (t: string, p: Planner = base) => responder(t, p, ahora, hoy, 'Kratos')
 const tras = (t: string) => di(t).cambio!(base)
 const ver = (p: Planner, f: string) => delDia(p, f).map(o => [o.titulo, o.hora, o.estado].filter(Boolean).join(' '))
@@ -45,12 +45,46 @@ it('mueve por nombre, conservando lo que no se dijo', () => {
 it('marca, borra y sigue la charla', () => {
   expect(ver(tras('ya pagué la luz'), hoy)).toContain('Pagar la luz hecha')
   expect(ver(tras('marcá pagar la luz como hecha'), hoy)).toContain('Pagar la luz hecha')
+  expect(ver(responder('marcala como hecha', base, ahora, hoy, '', di('qué sigue').ultima).cambio!(base), hoy)).toContain('Estudiar química 15:00 hecha')
   expect(ver(tras('ya hice estudiar química'), hoy)).toContain('Estudiar química 15:00 hecha')
   expect(ver(tras('borrá el dentista'), '2026-12-31')).toEqual([])
   const r = di('¿cuándo es el dentista?')
   const p = responder('pasala para mañana', base, ahora, hoy, '', r.ultima).cambio!(base)
   expect(ver(p, '2026-12-30')).toContain('Dentista 10:30')
   expect(di('borrá la reunión con Marta').cambio).toBeUndefined()
+})
+// Recién anotada, se corrige sin decir otra vez el nombre
+it.each([
+  ['no, a las 5', '2026-12-30', 'Podar 17:00'], ['mejor a las cinco y media', '2026-12-30', 'Podar 17:30'], ['a las 5', '2026-12-30', 'Podar 17:00'], ['que sea el jueves', '2026-12-31', 'Podar 15:00'],
+  ['perdón, el jueves a las 5', '2026-12-31', 'Podar 17:00'], ['no, pasala al jueves', '2026-12-31', 'Podar 15:00'], ['dejala sin hora', '2026-12-30', 'Podar'], ['no, para las 5', '2026-12-30', 'Podar 17:00'],
+])('corrige lo último: %s', (t, f, esperado) => {
+  const r = di('podar mañana a las 3'), p = r.cambio!(base)
+  expect(ver(p, '2026-12-30')).toContain('Podar 15:00')
+  const q = responder(t, p, ahora, hoy, '', r.ultima).cambio!(p)
+  expect(ver(q, f)).toContain(esperado)
+  expect(q.actividades).toHaveLength(p.actividades.length)
+})
+it('sin nada que corregir pregunta, y arrepentirse no anota', () => {
+  for (const t of ['no, a las 5', 'a las 5', 'mejor el jueves', 'todos los lunes a las 5']) expect([di(t).cambio, di(t).texto]).toEqual([undefined, 'No sé de qué actividad hablás. Decime el nombre y la hora, todo junto.'])
+  for (const t of ['no', 'mejor no', 'nada', 'no sé', 'cancelar']) expect([di(t).cambio, di(t).texto]).toEqual([undefined, 'No cambié nada. Para sacar lo último, decime “borrala”.'])
+  const r = di('podar mañana a las 3'), p = r.cambio!(base)
+  expect(responder('¿a las 5?', p, ahora, hoy, '', r.ultima).cambio).toBeUndefined()
+  expect(ver(responder('mejor borrala', p, ahora, hoy, '', r.ultima).cambio!(p), '2026-12-30')).not.toContain('Podar 15:00')
+  expect(ver(responder('no tomar café', p, ahora, hoy, '', r.ultima).cambio!(p), '2026-12-30')).toContain('Podar 15:00')
+  // De una rutina recién anotada no se sabe si es un día o todos
+  expect(di('podar los lunes a las 3').ultima).toBeUndefined()
+})
+it.each([
+  ['hoy', 'Hoy tenés 2 cosas.'], ['¿mañana?', 'Mañana tenés 1 cosa.'], ['mañana qué tengo', 'Mañana tenés 1 cosa.'], ['y el jueves', 'El jueves, 31 de diciembre tenés 1 cosa.'], ['esta semana', 'Hoy: Estudiar química y Pagar la luz. Mañana: Gimnasio. El jueves, 31 de diciembre: Dentista.'],
+  ['el finde', 'No tenés nada anotado para el fin de semana.'], ['la semana que viene', 'El lunes, 4 de enero: Gimnasio.'],
+])('un día o una semana, dichos solos, preguntan: %s', (t, empieza) => {
+  expect(di(t).texto.slice(0, empieza.length)).toBe(empieza)
+  expect(di(t).cambio).toBeUndefined()
+})
+it('el finde: sábado y domingo, lo que quede de este o el que viene', () => {
+  const p = [2, 3, 9, 10].reduce((q, d) => crear(q, { titulo: `Día ${d}`, fecha: `2027-01-${String(d).padStart(2, '0')}` }), plannerInicial)
+  const el = (dia: number, t = 'qué tengo el finde') => [...responder(t, p, new Date(2027, 0, dia, 10), `2027-01-0${dia}`).texto.matchAll(/Día \d+/g)].join()
+  expect([el(1), el(2), el(3), el(4), el(2, 'el finde que viene'), el(1, 'el finde que viene')]).toEqual(['Día 2,Día 3', 'Día 2,Día 3', 'Día 3', 'Día 9,Día 10', 'Día 9,Día 10', 'Día 2,Día 3'])
 })
 it.each([
   ['¿Qué tengo hoy?', 'Hoy tenés 2 cosas. A las 3 de la tarde, Estudiar química. Sin hora: Pagar la luz.'],
@@ -117,7 +151,7 @@ it('a la tarde, "a las 9" es de la noche si es de hoy y de la mañana si es de o
 })
 
 it('“buscá” encuentra también en las notas, y “buscar” sigue siendo algo para hacer', () => {
-  const p = [{ titulo: 'Turno del pediatra', hora: '09:30', fecha: '2027-01-05', notas: 'Llevar la cédula.' }, { titulo: 'Comprar pan', fecha: hoy }, { titulo: 'Comprar pintura', fecha: '' }].reduce(crear, base)
+  const p = [{ titulo: 'Turno del pediatra', hora: '09:30', fecha: '2027-01-05', notas: 'Llevar la cédula.' }, { titulo: 'Comprar pan', fecha: hoy }, { titulo: 'Comprar pintura', fecha: '' }].reduce((q, d) => crear(q, d), base)
   expect(di('buscá la cédula', p).texto).toBe('Turno del pediatra, el martes, 5 de enero a las 9 y media de la mañana. Dice: Llevar la cédula.')
   expect(di('¿dónde anoté lo de la cédula?', p).texto).toMatch(/^Turno del pediatra/)
   expect(di('buscame comprar', p).texto).toBe('Encontré 3 cosas. Comprar pan, hoy. Comprar pintura, en la bandeja, sin día. Comprar auriculares, en la bandeja, sin día.')

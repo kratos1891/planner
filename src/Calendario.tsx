@@ -1,7 +1,6 @@
 import { Icono } from './iconos'
 import { juntar, type Eventos } from './eventos'
-import { alternar, clave, delDia, nombreDia, numeroDeSemana, type Ocurrencia, type Planner } from './datos'
-import { horario } from './Tarjeta'
+import { alternar, clave, delDia, horario, nombreDia, numeroDeSemana, type Ocurrencia, type Planner } from './datos'
 import { TarjetaEvento } from './Evento'
 import { useMovil } from './useMovil'
 import Vistas, { Mover, pasaFiltro, type Filtro, type Modo } from './Vistas'

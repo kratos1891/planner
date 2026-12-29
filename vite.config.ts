@@ -38,16 +38,24 @@ const enUnSoloArchivo: Plugin = {
   },
 }
 
-// El widget del iPhone baja este archivo suelto (src/widget/codigo.ts)
-const widget: Plugin = {
-  name: 'widget',
+// Archivos sueltos que usan las mismas reglas que la app: el widget del iPhone baja el suyo cada vez (src/widget/codigo.ts),
+// y Supabase el de Siri al publicar esa función (supabase/functions/siri/index.ts)
+const sueltos: Plugin = {
+  name: 'sueltos',
   apply: 'build',
   async generateBundle() {
-    const r = await build({ entryPoints: ['src/widget/scriptable.ts'], bundle: true, minify: true, write: false, format: 'cjs', target: 'es2020', charset: 'utf8', banner: { js: '// PLANNER-WIDGET' } })
-    const codigo = r.outputFiles[0].text
-    const version = createHash('sha256').update(codigo).digest('hex').slice(0, 12)
-    this.emitFile({ type: 'asset', fileName: 'widget.js', source: codigo.replace(/__VERSION__/g, () => `'${version}'`) })
-    this.emitFile({ type: 'asset', fileName: 'widget-version.txt', source: version })
+    for (const [nombre, entrada, opciones] of [
+      ['widget', 'src/widget/scriptable.ts', { format: 'cjs', banner: { js: '// PLANNER-WIDGET' } }],
+      ['siri', 'supabase/functions/siri/siri.ts', { format: 'esm' }],
+    ] as const) {
+      const r = await build({ entryPoints: [entrada], bundle: true, minify: true, write: false, target: 'es2020', charset: 'utf8', ...opciones })
+      const codigo = r.outputFiles[0].text
+      const version = createHash('sha256').update(codigo).digest('hex').slice(0, 12)
+      if (nombre === 'siri' && !readFileSync('supabase/functions/siri/index.ts', 'utf8').includes(`siri.js?v=${version}'`))
+        this.error(`Cambió algo de lo que usa Siri. Poné ?v=${version} en supabase/functions/siri/index.ts y, después de publicar, volvé a subir esa función a Supabase.`)
+      this.emitFile({ type: 'asset', fileName: `${nombre}.js`, source: codigo.replace(/__VERSION__/g, () => `'${version}'`) })
+      if (nombre === 'widget') this.emitFile({ type: 'asset', fileName: 'widget-version.txt', source: version })
+    }
   },
 }
 
@@ -57,12 +65,12 @@ export default defineConfig({
     react(),
     tailwindcss(),
     enUnSoloArchivo,
-    widget,
+    sueltos,
     VitePWA({
       // La versión nueva se instala sola; Actualizacion.tsx decide cuándo recargar
       registerType: 'autoUpdate',
       injectRegister: 'script-defer',
-      workbox: { importScripts: ['recargar.js', 'avisos.js'], skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['widget.js', 'recargar.js', 'avisos.js', '**/*-{latin-ext,cyrillic,cyrillic-ext,vietnamese,extra}-wght*'] },
+      workbox: { importScripts: ['recargar.js', 'avisos.js'], skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['widget.js', 'siri.js', 'recargar.js', 'avisos.js', '**/*-{latin-ext,cyrillic,cyrillic-ext,vietnamese,extra}-wght*'] },
       manifest: {
         name: 'Planner',
         short_name: 'Planner',

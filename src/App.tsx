@@ -15,7 +15,7 @@ import Calendario from './Calendario'
 import Editor from './Editor'
 import VerEvento from './Evento'
 import Hoy from './Hoy'
-import Navegacion, { vistas, type Vista } from './Navegacion'
+import Navegacion from './Navegacion'
 import PantallaPerfil, { type Seccion } from './PantallaPerfil'
 import Progreso from './Progreso'
 import Semana, { textoDestino } from './Semana'
@@ -29,7 +29,7 @@ import AjustesAvisos from './AjustesAvisos'
 import { apagarAvisos, revisarAvisos } from './avisos'
 import { useGoogle } from './google'
 import { useNube } from './useNube'
-import { aFecha, alternar, bandeja, borrar, clave, crear, delDia, editar, hacerHoy, nombreDia, semanaDe, seRepite, textoPlan, type Datos, type Ocurrencia, type Planner } from './datos'
+import { aFecha, alternar, bandeja, borrar, clave, crear, delDia, editar, hacerHoy, nombreDia, semanaDe, seRepite, textoPlan, vistas, type Datos, type Ocurrencia, type Planner, type Vista } from './datos'
 
 export default function App() {
   const { guardado, fallo } = useAlmacen()
@@ -159,7 +159,7 @@ export default function App() {
         )}
         {nube.volvio && (
           <div role="status" className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
-            <p className="min-w-0 flex-1 basis-64">Volviste a tiempo: tu cuenta ya no se va a borrar. Los avisos, el widget y el enlace del calendario quedaron desconectados; se activan de nuevo en Perfil.</p>
+            <p className="min-w-0 flex-1 basis-64">Volviste a tiempo: tu cuenta ya no se va a borrar. Los avisos, el widget, Siri y el enlace del calendario quedaron desconectados; se activan de nuevo en Perfil.</p>
             <button onClick={nube.cerrarVolvio} className="boton">Entendido</button>
           </div>
         )}

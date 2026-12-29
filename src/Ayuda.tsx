@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useMovil } from './useMovil'
 import { edicion, pasosDe, temas } from './guia'
-import type { Vista } from './Navegacion'
+import type { Vista } from './datos'
 import { claseHoja, useHoja } from './useHoja'
 
 const atajos = [['N', 'Agregar algo'], ['Ctrl K', 'Buscar'], ['V', 'Hablarle al planner'], ['?', 'Abrir esta ayuda'], ['Esc', 'Cerrar lo que esté abierto']]

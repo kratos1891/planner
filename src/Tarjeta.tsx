@@ -1,9 +1,7 @@
 import { emojiDe, Icono } from './iconos'
-import { enHora, enMinutos, esHabito, seRepite, type Categoria, type Ocurrencia } from './datos'
+import { esHabito, horario, seRepite, type Categoria, type Ocurrencia } from './datos'
 
 const trazo = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
-
-export const horario = (o: Ocurrencia) => o.hora && (o.minutos ? `${o.hora} - ${enHora(Math.min(1439, enMinutos(o.hora) + o.minutos))}` : o.hora)
 
 function sitio(enlace?: string) {
   if (!enlace || !/^https?:\/\//i.test(enlace)) return

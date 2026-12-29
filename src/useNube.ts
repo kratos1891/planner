@@ -103,6 +103,9 @@ async function filtrada(clave: string) {
   } catch { return false }
 }
 
+/** El enlace de Siri es una fila más de la cuenta, y las filas no se borran: queda sin datos y deja de valer. */
+export const anularSiri = () => nube!.from('elementos').update({ datos: null }).like('clave', 'siri|%').not('datos', 'is', null)
+
 export type EstadoNube = 'al-dia' | 'sincronizando' | 'sin-conexion' | 'error'
 
 /** Llama a una de las funciones de Supabase. Devuelve null si no hay sesión. */
@@ -321,7 +324,7 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
       return p
     },
     /**
-     * Deja la cuenta abierta solo acá: cierra las demás sesiones, apaga sus avisos y desconecta el widget y el enlace del calendario.
+     * Deja la cuenta abierta solo acá: cierra las demás sesiones, apaga sus avisos y desconecta el widget, Siri y el enlace del calendario.
      * `avisosDeAca` es la dirección de avisos de este dispositivo, que se conserva. Devuelve si salió bien.
      */
     cerrarOtras: async (avisosDeAca = '') => {
@@ -330,13 +333,14 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
         nube!.from('dispositivos').delete().neq('destino', avisosDeAca),
         nube!.from('widget_claves').delete().not('creada', 'is', null),
         nube!.from('calendario_claves').delete().not('creada', 'is', null),
+        anularSiri(),
       ])
       return r.every(x => !x.error)
     },
     /** Pide borrar la cuenta, que se cumple a los siete días, y sale en todos lados. */
     pedirBaja: async (): Promise<'listo' | 'sin-salir' | 'fallo'> => {
       if ((await nube!.rpc('pedir_baja')).error) return 'fallo'
-      await nube!.from('calendario_claves').delete().not('creada', 'is', null)
+      await Promise.all([nube!.from('calendario_claves').delete().not('creada', 'is', null), anularSiri()])
       await alSalir()
       alVolver.aviso = 'Tu cuenta se va a borrar en siete días. Si te arrepientes, inicia sesión antes y se cancela.'
       if ((await nube!.auth.signOut({ scope: 'global' })).error) {

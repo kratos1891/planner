@@ -1,5 +1,5 @@
 import type { Evento } from '../supabase/functions/calendario/leer'
-import { clave, enHora, porHora, sumarDias, type Ocurrencia } from './datos'
+import { clave, enHora, enMinutos, horario, nombreDia, porHora, sumarDias, type Ocurrencia } from './datos'
 import { simple } from './frase'
 
 /** Un calendario de Google conectado. `fallo`: por qué no se pudo leer la última vez. */
@@ -39,9 +39,29 @@ export function repartir(calendarios: Leido[]) {
 export const conLoDeAntes = (nuevos: Leido[], antes: Leido[] = []) =>
   nuevos.map(c => c.fallo ? { ...c, eventos: antes.find(x => x.id === c.id)?.eventos } : c)
 
-/** Lo tuyo y lo de Google de un mismo día, en orden. Lo que ya copiaste a tu planner no aparece dos veces. */
+/** Si ya copiaste ese evento a tu planner, no hace falta verlo dos veces. */
+export const copiado = (propias: Ocurrencia[], e: Ocurrencia) => propias.some(o => o.hora === e.hora && simple(o.titulo) === simple(e.titulo))
+/** Lo tuyo y lo de Google de un mismo día, en orden. */
 export const juntar = (propias: Ocurrencia[], ajenas: Ocurrencia[]) => !ajenas.length ? propias
-  : [...propias, ...ajenas.filter(e => !propias.some(o => o.hora === e.hora && simple(o.titulo) === simple(e.titulo)))].sort(porHora)
+  : [...propias, ...ajenas.filter(e => !copiado(propias, e))].sort(porHora)
+
+/** De qué serie es una vez de un evento: su identificador, sin el momento. */
+export const serieDe = (o: Ocurrencia) => o.actividad.id.replace(/\|[^|]*$/, '')
+/** Los de hoy que ya terminaron no cuentan: no hay forma de marcarlos como hechos. */
+export const queSiguen = (eventos: Eventos, ahora: Date): Eventos => {
+  const hoy = clave(ahora), minuto = ahora.getHours() * 60 + ahora.getMinutes()
+  return f => eventos(f).filter(o => f !== hoy || !o.hora || termina(o) > minuto)
+}
+export const termina = (o: Ocurrencia) => enMinutos(o.hora!) + (o.minutos ?? 30)
+/** Cuándo es, dicho completo. El que dura varios días lleva el primero y el último. */
+export function cuandoDe(o: Ocurrencia) {
+  const { desde, hasta } = o.evento!, corto = (f: string) => nombreDia(f, { day: 'numeric', month: 'long' })
+  return desde === hasta ? `${nombreDia(o.fecha)} · ${horario(o) ?? 'Todo el día'}` : `${corto(desde)} al ${corto(hasta)}${o.hora ? ` · Este día, ${horario(o)}` : ''}`
+}
+/** El enlace de la reunión, si trae uno. */
+export const reunion = (o: Ocurrencia) => /^https:\/\//.test(o.enlace ?? '') ? o.enlace : undefined
+/** Para abrir ese día en Google Calendar. */
+export const enGoogle = (o: Ocurrencia) => `https://calendar.google.com/calendar/r/day/${o.fecha.split('-').map(Number).join('/')}`
 
 /** Los de esos días, cada uno una sola vez aunque dure varios. */
 export function seguidos(eventos: Eventos, desde: string, dias: number) {

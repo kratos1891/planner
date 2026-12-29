@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMovil } from './useMovil'
 import { pasosDe } from './guia'
-import type { Vista } from './Navegacion'
+import type { Vista } from './datos'
 import type { Seccion } from './PantallaPerfil'
 
 type Caja = { x: number; y: number; ancho: number; alto: number }

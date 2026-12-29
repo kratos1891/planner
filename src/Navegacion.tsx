@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react'
+import { vistas, type Vista } from './datos'
 import { Icono } from './iconos'
-
-export const vistas = ['hoy', 'semana', 'bandeja', 'calendario', 'progreso', 'perfil'] as const
-export type Vista = (typeof vistas)[number]
 
 const iconos: Record<Vista, ReactNode> = {
   hoy: <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="m9 15 2 2 4-4" /></>,

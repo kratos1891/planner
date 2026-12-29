@@ -15,6 +15,11 @@ Un cambio que se nota al usar la app no está terminado hasta que `src/guia.ts` 
 
 `src/guia.test.ts` corta la publicación si hay una pantalla, una marca o un servicio externo sin explicar.
 
+## Lo que corre fuera de la página
+
+`src/widget/scriptable.ts` (el iPhone lo baja solo) y `supabase/functions/siri` usan las mismas reglas que la app.
+Supabase guarda su copia al subir la función. Si cambia algo de lo que usa, `npm run build` se corta y dice qué versión poner en `supabase/functions/siri/index.ts`; después de publicar hay que volver a subir esa función, o Siri sigue con las reglas viejas.
+
 ## Seguridad
 
 - La página publicada lleva una política (`src/politica.ts`) que solo deja hablar con los servicios anotados ahí. En desarrollo no se aplica: un servicio, imagen o audio de afuera que falte funciona en `npm run dev` y falla publicado.

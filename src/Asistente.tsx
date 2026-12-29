@@ -1,10 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { pideTutorial, responder, saludo, type Ultima } from './reglas'
-import type { Planner } from './datos'
+import type { Planner, Vista } from './datos'
 import type { Eventos } from './eventos'
 import { agenda, preparar } from './libre'
-import { Microfono, type Vista } from './Navegacion'
+import { Microfono } from './Navegacion'
 import { pedirAsistente } from './useNube'
 import { callar, conGroq, decir, escuchar, habilitarSonido, leerAjustes, puedeEscuchar, revisarGroq, type Escucha } from './voz'
 

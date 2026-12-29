@@ -1,5 +1,9 @@
 import { perfilInicial, type Perfil } from './perfil'
 
+/** Las pantallas, en el orden del menú. */
+export const vistas = ['hoy', 'semana', 'bandeja', 'calendario', 'progreso', 'perfil'] as const
+export type Vista = (typeof vistas)[number]
+
 export type Categoria = { id: string; nombre: string; color: string; orden?: number }
 export type Sesion = { id: number; fecha: string; texto: string }
 
@@ -172,6 +176,8 @@ export function textoPlan(d: Repeticion & { fecha: string; hasta?: string }, hoy
 
 export const enMinutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5))
 export const enHora = (min: number) => `${dos(Math.floor(min / 60))}:${dos(min % 60)}`
+/** "18:00 - 19:30", o solo la hora si no se sabe cuánto dura. */
+export const horario = (o: Ocurrencia) => o.hora && (o.minutos ? `${o.hora} - ${enHora(Math.min(1439, enMinutos(o.hora) + o.minutos))}` : o.hora)
 
 const llave = (id: string, fecha: string) => `${id}|${fecha}`
 
@@ -244,9 +250,9 @@ export const primerDia = ({ fecha, dias, cadaSemanas }: Repeticion & { fecha: st
 const plantilla = (d: Datos): Campos & Repeticion =>
   ({ ...camposDe(d), ...(seRepite(d) && d.pasos && { pasos: d.pasos.map(({ texto }) => ({ texto })) }), ...repeticionDe(d, d.fecha) })
 
-export const crear = (p: Planner, d: Datos): Planner => ({
+export const crear = (p: Planner, d: Datos, id = nuevoId()): Planner => ({
   ...p,
-  actividades: [...p.actividades, { ...plantilla(d), id: nuevoId(), desde: primerDia(d), ...(seRepite(d) && d.hasta && { hasta: d.hasta }), orden: Date.now() }],
+  actividades: [...p.actividades, { ...plantilla(d), id, desde: primerDia(d), ...(seRepite(d) && d.hasta && { hasta: d.hasta }), orden: Date.now() }],
 })
 
 export function tildar(p: Planner, o: Ocurrencia, paso: number): Planner {

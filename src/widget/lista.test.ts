@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
-import { aMano, anotar, atender, buscar, completar, cuandoEs, cuandoEscrito, desmarcar, grupos, hechasHoy, leerCuando, ordenar, planDe, reescribir, tareas, tildarPaso, volverAtras, type Fila } from './lista'
+import { ajenos, aMano, anotar, atender, buscar, completar, cuandoEs, cuandoEscrito, desmarcar, grupos, hechasHoy, leerCuando, ordenar, planDe, reescribir, tareas, tildarPaso, volverAtras, type Fila } from './lista'
 import { alternar, bandeja, borrar, borrarCategoria, camposDe, crear, delDia, editar, marcar, pasar, type Alcance, type Datos, type Planner } from '../datos'
+import { repartir, type Eventos } from '../eventos'
 import { mezclar, pendientes, type Guardado } from '../sincronizar'
 
 const ahora = new Date(2026, 11, 29, 10, 0)
@@ -61,6 +62,39 @@ it('hablado: contesta sin guardar nada, y no promete lo que el widget no puede',
   expect(t('¿Quién ganó el mundial de 1950?')).toContain('Preguntáselo al asistente')
   expect(t('cómo voy')).not.toContain('Llevás')
   expect(t('mostrame el tutorial')).toContain('Ayuda')
+})
+
+it('hablado: lo recién anotado se corrige en otro pedido, y no ofrece borrar', () => {
+  const r = atender(planDe(filas), 'podar mañana a las 3', ahora), despues = sumar(filas, r.cambios)
+  expect(r.ultima).toEqual({ id: r.nueva, fecha: '2026-12-30' })
+  const c = atender(planDe(despues), 'no, a las 5', ahora, r.ultima)
+  expect([c.cambios.length, c.cambios[0].clave, (c.cambios[0].datos as { hora: string }).hora]).toEqual([1, `actividad|${r.nueva}`, '17:00'])
+  expect(atender(planDe(despues), 'mejor no', ahora, r.ultima).texto).toBe('No cambié nada.')
+})
+
+const enGoogle: Eventos = (() => {
+  const a = (d: number, h: number) => new Date(2026, 11, d, h).toISOString()
+  const dias = repartir([{ id: 'c', nombre: 'Trabajo', eventos: [
+    { id: 'fin|1', titulo: 'Ya terminó', inicio: a(29, 8), fin: a(29, 9) }, { id: 'reu|1', titulo: 'Reunión', inicio: a(29, 11), fin: a(29, 12) }, { id: 'reu|2', titulo: 'Reunión', inicio: a(30, 11), fin: a(30, 12) },
+    { id: 'est|1', titulo: 'estudiar', inicio: a(29, 15), fin: a(29, 16) }, { id: 'via|1', titulo: 'Viaje', dia: '2026-12-31', hasta: '2027-01-03' }, { id: 'lej|1', titulo: 'Lejos', dia: '2027-01-06', hasta: '2027-01-07' },
+  ] }])
+  return f => dias.get(f) ?? []
+})()
+
+it('los eventos de Google van entre las tareas, por hora: cada serie una vez y sin lo que ya copiaste', () => {
+  const p = planDe(filas), suyos = ajenos(p, enGoogle, ahora)
+  expect(suyos.map(o => `${o.titulo} ${o.fecha}`)).toEqual(['Reunión 2026-12-29', 'Viaje 2026-12-31'])
+  expect(tareas(p, ahora, suyos).map(o => o.titulo)).toEqual(['Reunión', 'Estudiar', 'Viaje', 'Disco duro'])
+  expect(grupos(p, ahora, suyos).map(g => `${g.titulo}: ${g.lista.map(o => o.titulo).join(', ')}`)).toEqual(['Hoy: Reunión, Estudiar', 'Jueves, 31 de diciembre: Viaje', 'Sin día: Disco duro'])
+  const q = ordenar(p, ['b', 'a'])
+  expect(tareas(q, ahora, suyos).map(o => o.titulo)).toEqual(['Disco duro', 'Estudiar', 'Reunión', 'Viaje'])
+  expect(grupos(q, ahora, suyos).map(g => g.titulo)).toEqual(['En tu orden', 'En Google Calendar'])
+})
+
+it('hablado: cuenta los eventos de Google, y dice que no los puede cambiar', () => {
+  const p = planDe(filas), r = (t: string) => atender(p, t, ahora, undefined, enGoogle)
+  expect(r('qué tengo hoy').texto).toBe('Hoy te quedan 2 cosas. A las 11 de la mañana, Reunión y a las 3 de la tarde, Estudiar.')
+  expect(r('ya hice la reunión')).toMatchObject({ cambios: [], texto: expect.stringContaining('es un evento de Google Calendar') as string })
 })
 
 const variadas: Fila[] = [

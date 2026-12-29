@@ -1,11 +1,10 @@
 import {
-  alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, numeros, plannerInicial, proxima, seRepite, sinResolver, sumarDias, textoPlan,
-  type Datos, type Ocurrencia, type Planner,
+  alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, nuevoId, numeros, plannerInicial, proxima, seRepite, sinResolver, sumarDias, textoPlan,
+  type Datos, type Ocurrencia, type Planner, type Vista,
 } from './datos'
 import { encontrar, encontrarEventos } from './busqueda'
-import { juntar, seguidos, type Eventos } from './eventos'
+import { juntar, queSiguen, seguidos, termina, type Eventos } from './eventos'
 import { aNumero, esPedido, interpretar, NUM, simple } from './frase'
-import type { Vista } from './Navegacion'
 
 export type Ultima = { id: string; fecha: string }
 export type Respuesta = {
@@ -41,10 +40,6 @@ const cosas = (n: number) => n === 1 ? '1 cosa' : `${n} cosas`
 const conHora = (o: Ocurrencia) => o.hora ? `a ${horaHablada(o.hora)}, ${o.titulo}` : o.titulo
 
 const sinEventos: Eventos = () => []
-const termina = (o: Ocurrencia) => enMinutos(o.hora!) + (o.minutos ?? 30)
-/** Los de hoy que ya terminaron no cuentan: no hay forma de marcarlos como hechos. */
-const queSiguen = (eventos: Eventos, ahora: Date, hoy: string): Eventos =>
-  f => eventos(f).filter(o => f !== hoy || !o.hora || termina(o) > ahora.getHours() * 60 + ahora.getMinutes())
 
 export function resumen(p: Planner, fecha: string, hoy: string, eventos = sinEventos) {
   const todo = juntar(delDia(p, fecha), eventos(fecha)), faltan = todo.filter(o => !o.estado)
@@ -65,7 +60,7 @@ export function saludo(p: Planner, ahora: Date, hoy: string, nombre: string, eve
   const quedo = sinResolver(p, hoy)
   return [
     `${h < 6 || h >= 20 ? 'Buenas noches' : h < 13 ? 'Buenos días' : 'Buenas tardes'}${nombre && `, ${nombre}`}.`,
-    resumen(p, hoy, hoy, queSiguen(eventos, ahora, hoy)),
+    resumen(p, hoy, hoy, queSiguen(eventos, ahora)),
     quedo.length && `De días anteriores ${quedo.length === 1 ? 'quedó' : 'quedaron'} sin resolver ${lista(quedo.map(o => o.titulo), 3)}.`,
   ].filter(Boolean).join(' ')
 }
@@ -148,6 +143,9 @@ const vistasDichas: [RegExp, Vista, string][] = [
   [/progreso|metas/, 'progreso', 'tu progreso'], [/perfil|ajustes|configuracion/, 'perfil', 'tu perfil'], [/\bhoy\b|inicio/, 'hoy', 'el día de hoy'],
 ]
 
+/** "esta semana", "el finde", "la semana que viene": dicho solo, pregunta por esos días. */
+const periodo = /^(?:y |para )?(?:(?:est[ae]|la|el) )?(?:proxim[ao] )?(?:semana|finde|fin de semana)(?: que viene| proxim[ao])?$/
+
 /** Entiende un pedido dicho o escrito. No cambia nada: devuelve qué decir y qué hacer. */
 export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, nombre = '', ultima?: Ultima, deGoogle = sinEventos): Respuesta {
   const conSigno = /[?¿]/.test(dicho)
@@ -163,7 +161,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
   const cortes = comer(/^(?:me |te )?(?:podes|podrias|puedes|quiero|quisiera|necesito)\s+(?=\w+r(?:me|la|lo|las|los)?\b)/)
   const pide = (v: string) => comer(verbos(v)) || (cortes && comer(infinitivos(v)))
   const fechaDe = (s: string) => interpretar(`x ${s}`, hoy, []).fecha
-  const eventos = queSiguen(deGoogle, ahora, hoy)
+  const eventos = queSiguen(deGoogle, ahora)
   const todoEl = (f: string) => juntar(delDia(p, f), eventos(f))
   const no = (que: string): Respuesta => {
     const e = que ? buscar(plannerInicial, que, hoy, undefined, true, eventos) : undefined
@@ -195,11 +193,34 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
     const choque = datos.length === 1 && datos[0].hora && datos[0].fecha && !seRepite(datos[0])
       ? todoEl(datos[0].fecha).find(o => o.hora && !o.estado && !o.evento?.libre && enMinutos(o.hora) < enMinutos(datos[0].hora!) + (datos[0].minutos ?? 30) && enMinutos(datos[0].hora!) < termina(o))
       : undefined
+    const ids = datos.map(() => nuevoId())
     return {
       texto: `Anoté ${lista(datos.map(decir))}.${choque ? ` Ojo, se superpone con ${choque.titulo}.` : ''}`,
-      cambio: q => datos.reduce(crear, q),
+      cambio: q => datos.reduce((q, d, i) => crear(q, d, ids[i]), q),
+      // De una rutina no: “mejor a las 5” cambiaría un solo día
+      ultima: datos.length === 1 && !seRepite(datos[0]) ? { id: ids[0], fecha: datos[0].fecha } : undefined,
       aviso: datos.length === 1 ? `Anotada: ${datos[0].titulo}` : `${datos.length} actividades anotadas`,
     }
+  }
+  const otraVez = (frase: string) => responder(frase, p, ahora, hoy, nombre, ultima, deGoogle)
+  /** Si es solo un momento, sin nombre de nada: “el jueves a las 5”. */
+  const soloCuando = (s: string) => { const m = interpretar(`x ${s}`, hoy, [], ahora); return /^x$/i.test(m.titulo) ? m : undefined }
+  const alReves = /^(.+?)[\s,]+(que (?:tengo|hay|hago|me (?:toca|queda|falta)))$/.exec(n) // "mañana qué tengo"
+  if (alReves && (periodo.test(alReves[1]) || soloCuando(t.slice(0, alReves[1].length)))) return otraVez(`${alReves[2]} ${t.slice(0, alReves[1].length)}`)
+  if (periodo.test(n)) return { ...otraVez(`que tengo ${t}`), dudosa: /^y\b/.test(n) }
+
+  // "no, a las 5", "mejor el jueves": corrige lo último que se nombró. Un día solo pregunta por ese día
+  comer(new RegExp(`^(?:(?:no|mejor|perdon|en realidad)\\b[\\s,]*)+(?=(?:${MOVER}|${BORRAR}|${MARCAR})l[ao]\\b)`))
+  const corrige = /^(?:(?:no|mejor|perdon|digo|dije|en realidad|que sea|era|es|(?:deja|hace|pone)(?:l[aeo])?)\b[\s,]*)*/.exec(n)![0]
+  const resto = t.slice(corrige.length), momento = soloCuando(resto), ultimo = conSigno ? undefined : recordar(p, ultima)
+  if (/^(?:nada|cancelar?|olvidal?[eo]|olvidate|no se)$/.test(n) || (corrige && !resto)) return { texto: 'No cambié nada. Para sacar lo último, decime “borrala”.' }
+  if (ultimo && /^sin hora(?:rio)?$/.test(simple(resto))) return {
+    texto: `Le saqué la hora a ${ultimo.titulo}.`, cambio: q => editar(q, ultimo, { ...camposDe(ultimo), hora: undefined, minutos: undefined, fecha: ultimo.fecha }, 'dia'), aviso: `Sin hora: ${ultimo.titulo}`, ultima,
+  }
+  if (momento) {
+    if (momento.fecha && !momento.hora && !seRepite(momento) && (conSigno || !corrige)) return { ...otraVez(`que tengo ${resto}`), dudosa: /^y\b/.test(n) } // “¿y el viernes?” sigue otra charla
+    if (ultimo && !seRepite(momento)) return otraVez(`pasala ${/^(?:al?|para|hasta)\b/.test(simple(resto)) ? '' : 'para '}${resto}`)
+    return { dudosa: true, texto: 'No sé de qué actividad hablás. Decime el nombre y la hora, todo junto.' }
   }
   if (esPedido(n)) return agregar(t)
   if (comer(/^(?:tengo|hay|debo) que\b/) || pide(AGREGAR) || comer(/^(?:anotar|agendar|agregar|anadir|apuntar|recordar)\s+(?=\S)/)) {
@@ -234,7 +255,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
     || comer(/^ya (?!es\b|no\b)\w+\b/) // "ya pagué la luz": alcanza con lo que sigue al verbo
   const borra = !hecha && pide(BORRAR)
   if (hecha || borra) {
-    const d = interpretar(`x ${t.replace(/\s+como\s+(?:hech|list|complet|terminad)\S*$/i, '')}`, hoy, [])
+    const d = interpretar(`x ${t.replace(/(?:^|\s+)como\s+(?:hech|list|complet|terminad)\S*$/i, '')}`, hoy, [])
     const titulo = d.titulo.replace(/^x\s*/i, '')
     const o = fichas(titulo).length ? buscar(p, titulo, hoy, d.fecha) : recordar(p, ultima)
     if (!o) return no(titulo)
@@ -302,12 +323,15 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
     const x = numeros(p, hoy), d = delDia(p, hoy)
     return { texto: `Hoy completaste ${d.filter(o => o.estado === 'hecha').length} de ${d.length}. Llevás ${x.racha} ${x.racha === 1 ? 'día seguido' : 'días seguidos'} y ${x.total} ${x.total === 1 ? 'actividad completada' : 'actividades completadas'} en total.` }
   }
-  if (/semana/.test(n) && !/fin de semana/.test(n)) {
-    const inicio = /proxima|que viene/.test(n) ? sumarDias(hoy, 7 - ((new Date(`${hoy}T12:00`).getDay() + 6) % 7)) : hoy
-    const largo = inicio === hoy ? 7 - ((new Date(`${hoy}T12:00`).getDay() + 6) % 7) : 7
-    const dias = Array.from({ length: largo }, (_, i) => sumarDias(inicio, i))
+  const finde = /\bfinde\b|fin de semana/.test(n)
+  if (finde || /semana/.test(n)) {
+    const pasaron = (new Date(`${hoy}T12:00`).getDay() + 6) % 7, proxima = /proxim|que viene/.test(n) // desde el lunes
+    // "el finde que viene" es el primero que llega, salvo que ya estemos en uno
+    const desde = finde ? pasaron > 4 ? proxima ? 12 - pasaron : 0 : 5 - pasaron : proxima ? 7 - pasaron : 0
+    const largo = finde ? desde ? 2 : 7 - pasaron : desde ? 7 : 7 - pasaron
+    const dias = Array.from({ length: largo }, (_, i) => sumarDias(hoy, desde + i))
       .map(f => [f, todoEl(f).filter(o => !o.estado)] as const).filter(([, os]) => os.length)
-    return { texto: dias.length ? dias.map(([f, os]) => `${cuando(f, hoy)}: ${lista(os.map(o => o.titulo), 5)}.`.replace(/^./, c => c.toUpperCase())).join(' ') : 'No tenés nada anotado para esa semana.' }
+    return { texto: dias.length ? dias.map(([f, os]) => `${cuando(f, hoy)}: ${lista(os.map(o => o.titulo), 5)}.`.replace(/^./, c => c.toUpperCase())).join(' ') : `No tenés nada anotado para ${finde ? 'el fin de semana' : 'esa semana'}.` }
   }
   if (/sigue|proxim|despues|ahora/.test(n) && !fechaDe(t)) {
     const o = [...todoEl(hoy).filter(x => !x.estado && (!x.hora || x.hora >= ahora.toTimeString().slice(0, 5))), ...todoEl(sumarDias(hoy, 1)).filter(x => !x.estado)][0]

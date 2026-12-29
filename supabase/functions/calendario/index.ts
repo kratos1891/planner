@@ -3,6 +3,7 @@
 //   GET  ?desde=&hasta= con sesión → { calendarios: [{ id, nombre, eventos } | { id, nombre, fallo }] }
 //   POST { direccion } con sesión  → { id, nombre }, y ese calendario queda conectado
 // En vez de la sesión también vale la clave del widget (x-widget), que solo puede leer.
+import { bajar, motivo, traer, type Conectado } from './bajar.ts'
 import { escribir, type Vez } from './escribir.ts'
 import { direccionValida, leer } from './leer.ts'
 
@@ -35,28 +36,6 @@ async function quienPide(req: Request): Promise<string | undefined> {
   const r = await base('rpc/quien_soy', { apikey: req.headers.get('apikey') || publica, Authorization }, { method: 'POST', body: '{}' })
   return r.ok ? await r.json() ?? undefined : undefined
 }
-
-const tope = 6_000_000
-/** Baja el archivo de Google. La dirección es secreta: no va a los registros ni adentro de los errores. */
-async function bajar(direccion: string) {
-  let r: Response
-  try { r = await fetch(direccion, { redirect: 'error', signal: AbortSignal.timeout(15_000), headers: { Accept: 'text/calendar' } }) } catch { throw new Error('no-responde') }
-  if (!r.ok || !r.body) {
-    await r.body?.cancel()
-    throw new Error(r.status === 404 || r.status === 403 ? 'no-existe' : 'no-responde')
-  }
-  const lector = r.body.getReader(), decodificar = new TextDecoder()
-  let t = '', bytes = 0
-  for (;;) {
-    const { done, value } = await lector.read()
-    if (done) return t + decodificar.decode()
-    if ((bytes += value.length) > tope) { await lector.cancel(); throw new Error('muy-grande') }
-    t += decodificar.decode(value, { stream: true })
-  }
-}
-// En una agenda propia, el calendario se llama como el correo de su dueño
-const duenio = (direccion: string) => decodeURIComponent(direccion.split('/')[5] ?? '').toLowerCase()
-const motivo = (e: unknown) => ['no-existe', 'no-responde', 'muy-grande'].find(m => m === (e as Error).message) ?? 'ilegible'
 
 const dia = (s: string | null) => s && /^\d{4}-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : undefined
 
@@ -92,19 +71,8 @@ Deno.serve(async req => {
     if (!desde || !hasta || hasta < desde || Date.parse(hasta) - Date.parse(desde) > 400 * 864e5) return responder({ error: 'pedido' }, 400)
     const r = await base(`calendarios_google?usuario=eq.${usuario}&select=id,nombre,direccion&order=agregado`, conLlave(servidor))
     if (!r.ok) throw new Error(`calendarios ${r.status}`)
-    const calendarios: { id: string; nombre: string; direccion: string }[] = await r.json()
-    const archivos = await Promise.all(calendarios.map(c => bajar(c.direccion).catch(e => ({ fallo: motivo(e) }))))
-    return responder({
-      calendarios: calendarios.map(({ id, nombre, direccion }, i) => {
-        const a = archivos[i]
-        if (typeof a !== 'string') return { id, nombre, ...a }
-        try {
-          const { eventos, cortado } = leer(a, desde, hasta, duenio(direccion))
-          if (cortado) console.warn('calendario cortado', a.length)
-          return { id, nombre, eventos }
-        } catch { return { id, nombre, fallo: 'ilegible' } }
-      }),
-    })
+    const calendarios: Conectado[] = await r.json()
+    return responder({ calendarios: await Promise.all(calendarios.map(c => traer(c, desde, hasta))) })
   } catch (e) {
     console.error((e as Error).message)
     return responder({ error: 'pedido' }, 500)

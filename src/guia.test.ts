@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { edicion, pasosDe, temas } from './guia'
-import { vistas } from './Navegacion'
+import { vistas } from './datos'
 
 // Estos controles corren antes de publicar: si algo de la app quedó sin explicar en el tutorial, no se publica.
 const app = import.meta.glob<string>(['./**/*.{ts,tsx}', '!./**/*.test.ts'], { query: '?raw', import: 'default', eager: true })
@@ -19,7 +19,7 @@ const piezas: Record<string, string | null> = {
   Semana: 'Acomodar arrastrando', Vistas: 'Filtros', Bandeja: 'Anotar sin pensar', Calendario: 'El mes', Progreso: 'Tu semana en números',
   Asistente: 'Hablarle', Preguntar: 'Hablarle', AjustesVoz: 'Voz y respuestas',
   AjustesAvisos: 'Activarlos', ElegirAvisos: 'Cuánto antes',
-  PantallaPerfil: 'Vos', EncuadrarFoto: 'Vos', Aspecto: 'Aspecto', Categorias: 'Categorías', Cuenta: 'Tu cuenta', FormClave: 'Tu cuenta', Copias: 'Recuperar algo borrado', SegundoPaso: 'App de códigos: el segundo paso', AjustesWidget: 'Widget del iPhone', OrdenWidget: 'Ordenar el widget',
+  PantallaPerfil: 'Vos', EncuadrarFoto: 'Vos', Aspecto: 'Aspecto', Categorias: 'Categorías', Cuenta: 'Tu cuenta', FormClave: 'Tu cuenta', Copias: 'Recuperar algo borrado', SegundoPaso: 'App de códigos: el segundo paso', AjustesWidget: 'Widget del iPhone', AjustesSiri: 'Siri: pedirle sin abrirlo', OrdenWidget: 'Ordenar el widget',
 }
 
 /** Cada servicio externo que usa la app, y cómo empieza el título del paso que dice qué es y por qué está. */

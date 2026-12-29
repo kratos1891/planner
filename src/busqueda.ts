@@ -1,4 +1,5 @@
 import { bandeja, ocurrenciaDe, proxima, seRepite, sumarDias, tocaEl, type Actividad, type Campos, type Ocurrencia, type Planner } from './datos'
+import { serieDe } from './eventos'
 import { interpretar, simple } from './frase'
 
 export type Grupo = 'proximas' | 'bandeja' | 'anteriores'
@@ -89,7 +90,7 @@ export function encontrarEventos(eventos: Ocurrencia[], texto: string, hoy: stri
   for (const o of eventos) {
     const titulo = simple(o.titulo), renglones = [o.evento?.lugar ?? '', ...(o.notas ?? '').split('\n')], n = palabras.filter(x => !titulo.includes(x))
     if (!n.every(x => renglones.some(r => simple(r).includes(x)))) continue
-    const serie = o.actividad.id.replace(/\|[^|]*$/, ''), otra = series.get(serie), viene = o.evento!.hasta >= hoy
+    const serie = serieDe(o), otra = series.get(serie), viene = o.evento!.hasta >= hoy
     // Llegan en orden: de lo que viene queda el primero, de lo que pasó el último
     if (otra?.grupo === 'proximas') continue
     series.set(serie, { o, grupo: viene ? 'proximas' : 'anteriores', trozo: n.length ? renglones.find(r => n.some(x => simple(r).includes(x)))?.trim() : undefined })

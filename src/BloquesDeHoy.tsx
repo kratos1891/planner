@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { delDia, enHora, type Ocurrencia, type Planner } from './datos'
+import { delDia, enHora, horario, type Ocurrencia, type Planner } from './datos'
 import { juntar } from './eventos'
 import { acomodar } from './semana'
-import { horario } from './Tarjeta'
 
 type Props = { plan: Planner; eventos: Ocurrencia[]; hoy: string; ahora: Date; nueva: (fecha: string, hora: string) => void; abrir: (o: Ocurrencia) => void }
 

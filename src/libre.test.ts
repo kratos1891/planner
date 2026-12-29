@@ -7,7 +7,7 @@ const p = [
   { titulo: 'Estudiar', hora: '15:00', minutos: 60, fecha: hoy },
   { titulo: 'Gimnasio', hora: '08:00', fecha: hoy, dias: [3, 4] },
   { titulo: 'Idea | rara', fecha: '' },
-].reduce(crear, plannerInicial)
+].reduce((q, d) => crear(q, d), plannerInicial)
 const { texto, refs } = agenda(p, ahora, hoy, 'Ana')
 const id = (t: string) => [...refs].find(([, o]) => o.titulo.startsWith(t))![0]
 const con = (...a: unknown[]) => preparar(a, refs, p, hoy)

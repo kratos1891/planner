@@ -9,10 +9,9 @@ import Tarjeta from './Tarjeta'
 import { TarjetaEvento } from './Evento'
 import { juntar } from './eventos'
 import { Icono } from './iconos'
-import type { Vista } from './Navegacion'
 import { useClima } from './clima'
 import { festejar } from './movimiento'
-import { alternar, clave, delDia, marcar, nombreDia, numeroDeSemana, enHora, numeros, pasar, sinResolver, sumarDias, tildar, type Ocurrencia, type Planner } from './datos'
+import { alternar, clave, delDia, marcar, nombreDia, numeroDeSemana, enHora, numeros, pasar, sinResolver, sumarDias, tildar, type Ocurrencia, type Planner, type Vista } from './datos'
 
 type Props = {
   plan: Planner

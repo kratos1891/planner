@@ -49,7 +49,7 @@ const p = [
   { titulo: 'Pagar la luz', fecha: hoy },
   { titulo: 'clase de PIANO', hora: '18:00', fecha: hoy },
   { titulo: 'Dentista', hora: '10:30', fecha: '2026-12-31' },
-].reduce(crear, plannerInicial)
+].reduce((q, d) => crear(q, d), plannerInicial)
 const propia = (titulo: string, hora?: string): Ocurrencia => ({ titulo, hora, fecha: hoy, actividad: { id: titulo, titulo, desde: hoy } })
 
 it('junta lo tuyo y lo de Google por hora, sin repetir lo que copiaste', () => {

@@ -1,11 +1,12 @@
 // PLANNER-WIDGET. Corre en la app Scriptable del iPhone. El código que se pega ahí (ver codigo.ts)
 // baja este archivo cada vez, así que el widget se actualiza junto con el planner.
-import { anotar, atender, buscar, completar, cuandoEs, cuandoEscrito, desmarcar, grupos, hechasHoy, leerCuando, planDe, reescribir, tareas, tildarPaso, volverAtras, type Fila } from './lista'
+import { ajenos, anotar, atender, buscar, completar, cuandoEs, cuandoEscrito, desmarcar, grupos, hechasHoy, leerCuando, planDe, reescribir, tareas, tildarPaso, volverAtras, type Fila } from './lista'
 import type { Ultima } from '../reglas'
-import { seRepite, textoRepeticion, type Ocurrencia, type Planner } from '../datos'
+import { clave, seRepite, sumarDias, textoRepeticion, type Ocurrencia, type Planner } from '../datos'
+import { conLoDeAntes, cuandoDe, enGoogle, repartir, reunion, type Eventos, type Leido } from '../eventos'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-declare const Request: any, FileManager: any, ListWidget: any, Font: any, Color: any, LinearGradient: any, Point: any, Alert: any, URLScheme: any, Script: any, App: any, UUID: any, Dictation: any, Speech: any, SFSymbol: any, Size: any, UITable: any, UITableRow: any, Timer: any, config: any, args: any
+declare const Request: any, FileManager: any, ListWidget: any, Font: any, Color: any, LinearGradient: any, Point: any, Alert: any, URLScheme: any, Script: any, App: any, UUID: any, Dictation: any, Speech: any, SFSymbol: any, Size: any, UITable: any, UITableRow: any, Timer: any, Safari: any, config: any, args: any
 
 declare const __VERSION__: string // la pone vite.config.ts
 
@@ -20,7 +21,8 @@ if (typeof crypto === 'undefined') {
 }
 
 const fm = FileManager.local()
-const copia = fm.joinPath(fm.libraryDirectory(), 'planner-datos.json')
+const guardado = (nombre: string) => fm.joinPath(fm.libraryDirectory(), `planner-${nombre}.json`)
+const copia = guardado('datos'), copiaGoogle = guardado('google')
 
 const nube = (c: Conexion) => {
   const llamar = async (funcion: string, cuerpo: object = {}) => {
@@ -46,12 +48,33 @@ const nube = (c: Conexion) => {
 }
 const ultimas = (): Fila[] => fm.fileExists(copia) ? JSON.parse(fm.readString(copia)) : []
 
+const porDia = (calendarios: Leido[]): Eventos => { const dias = repartir(calendarios); return f => dias.get(f) ?? [] }
+const sabidos = (): { cuando: number; calendarios: Leido[] } => { try { return JSON.parse(fm.readString(copiaGoogle)) } catch { return { cuando: 0, calendarios: [] } } }
+
+/** Lo de Google Calendar, con la misma clave. Si no responde sirve lo último que se supo: nunca frena las tareas. */
+async function agenda(c: Conexion, ya = false): Promise<Eventos> {
+  const antes = sabidos()
+  // Sin calendarios conectados alcanza con preguntar cada una hora
+  if (ya || Date.now() - antes.cuando > (antes.calendarios.length ? 15 : 60) * 60_000) try {
+    const hoy = clave(new Date()), r = new Request(`${c.nube}/functions/v1/calendario?desde=${hoy}&hasta=${sumarDias(hoy, 60)}`)
+    r.headers = { 'x-widget': c.clave }
+    r.timeoutInterval = 8
+    const { calendarios } = JSON.parse(await r.loadString()) as { calendarios?: Leido[] } // si falla, no viene
+    if (calendarios) {
+      const nuevos = conLoDeAntes(calendarios, antes.calendarios)
+      fm.writeString(copiaGoogle, JSON.stringify({ cuando: Date.now(), calendarios: nuevos }))
+      return porDia(nuevos)
+    }
+  } catch { /* queda lo de antes */ }
+  return porDia(antes.calendarios)
+}
+
 const enlace = (datos: Record<string, string>) => {
   const base = URLScheme.forRunningScript()
   return `${base}${base.includes('?') ? '&' : '?'}${Object.entries(datos).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`
 }
 
-function dibujar(plan: Planner | undefined, problema: string) {
+function dibujar(plan: Planner | undefined, problema: string, eventos: Eventos) {
   const familia: string = config.widgetFamily ?? 'small'
   const chico = familia === 'small', bloqueo = familia.startsWith('accessory')
   const texto = new Color('#eef1fa'), suave = new Color('#9aa6c0')
@@ -60,7 +83,7 @@ function dibujar(plan: Planner | undefined, problema: string) {
   const voz = /^\s*(?:voz|hablar)\s*$/i.test(args.widgetParameter ?? '')
   w.url = enlace({ accion: voz ? 'hablar' : 'lista' })
   w.refreshAfterDate = new Date(Date.now() + 15 * 60_000)
-  const lista = plan ? tareas(plan) : []
+  const lista = plan ? tareas(plan, new Date(), ajenos(plan, eventos)) : []
   const poner = (donde: any, t: string, tamaño: number, color: any, fuerte = false) => {
     const e = donde.addText(t)
     e.font = fuerte ? Font.boldSystemFont(tamaño) : Font.systemFont(tamaño)
@@ -69,7 +92,7 @@ function dibujar(plan: Planner | undefined, problema: string) {
     return e
   }
   if (bloqueo) {
-    if (familia === 'accessoryCircular') { w.addAccessoryWidgetBackground = true; poner(w, `${lista.length}`, 22, texto, true).centerAlignText() }
+    if (familia === 'accessoryCircular') { w.addAccessoryWidgetBackground = true; poner(w, `${lista.filter(o => !o.evento).length}`, 22, texto, true).centerAlignText() }
     else {
       poner(w, familia === 'accessoryInline' ? lista[0]?.titulo ?? 'Nada pendiente' : 'Mis tareas', 13, texto, true)
       if (familia === 'accessoryRectangular') for (const o of lista.slice(0, 2)) poner(w, nombre(o), 13, texto)
@@ -84,6 +107,13 @@ function dibujar(plan: Planner | undefined, problema: string) {
   w.backgroundGradient = fondo
   w.setPadding(14, 16, 12, 14)
 
+  const icono = (donde: any, cual: string, ancho: number, alto: number, color: any, sin: string) => {
+    try {
+      const i = donde.addImage(SFSymbol.named(cual).image)
+      i.imageSize = new Size(ancho, alto)
+      i.tintColor = color
+    } catch { poner(donde, sin, alto - 3, color) }
+  }
   const arriba = w.addStack()
   arriba.centerAlignContent()
   poner(arriba, 'Mis tareas', chico ? 16 : 18, texto, true)
@@ -93,11 +123,7 @@ function dibujar(plan: Planner | undefined, problema: string) {
     const boton = arriba.addStack()
     boton.setPadding(4, 8, 4, chico ? 0 : 14)
     boton.url = enlace({ accion: 'hablar' })
-    try {
-      const icono = boton.addImage(SFSymbol.named('mic.fill').image)
-      icono.imageSize = new Size(chico ? 15 : 19, chico ? 17 : 21)
-      icono.tintColor = celeste
-    } catch { poner(boton, '🎤', chico ? 14 : 17, celeste) }
+    icono(boton, 'mic.fill', chico ? 15 : 19, chico ? 17 : 21, celeste, '🎤')
   }
   if (!voz || !chico) {
     const boton = arriba.addStack()
@@ -112,12 +138,13 @@ function dibujar(plan: Planner | undefined, problema: string) {
     const fila = w.addStack()
     fila.centerAlignContent()
     fila.spacing = 7
-    if (!chico) {
-      // En el chico iOS deja un solo toque para todo el widget: la lista
+    // En el chico iOS deja un solo toque para todo el widget: la lista
+    if (!chico) fila.url = enlace({ accion: 'lista', id: o.actividad.id, fecha: o.fecha })
+    if (o.evento) icono(fila, 'calendar', chico ? 11 : 14, chico ? 11 : 14, new Color(o.evento.color), '◆')
+    else if (!chico) {
       const redondel = fila.addStack()
       redondel.url = enlace({ accion: 'hecha', id: o.actividad.id, fecha: o.fecha })
       poner(redondel, '○', 16, new Color(plan!.categorias.find(c => c.id === o.categoria)?.color ?? '#8aa2ff'))
-      fila.url = enlace({ accion: 'lista', id: o.actividad.id, fecha: o.fecha })
     }
     poner(fila, o.titulo, chico ? 13 : 15, texto)
     fila.addSpacer()
@@ -163,7 +190,8 @@ async function dictar(c: Conexion, ultima?: Ultima): Promise<{ aviso: Aviso; ult
   try { dicho = await escuchar() } catch { return { aviso: { texto: 'No pude escuchar. Fijate que Scriptable tenga permiso para el micrófono y el reconocimiento de voz en los Ajustes del iPhone.' }, ultima } }
   if (!dicho) return { aviso: { texto: 'No escuché nada.' }, ultima }
   try {
-    const { traer, guardar } = nube(c), r = atender(await traer(), dicho, new Date(), ultima)
+    const { traer, guardar } = nube(c), [plan, eventos] = await Promise.all([traer(), agenda(c)])
+    const r = atender(plan, dicho, new Date(), ultima, eventos)
     if (r.cambios.length) await guardar(r.cambios)
     decir(r.texto)
     return { aviso: { texto: r.texto, nueva: r.nueva }, ultima: r.ultima }
@@ -198,6 +226,18 @@ async function editar(o: Ocurrencia): Promise<{ titulo: string; fecha: string; h
   }
 }
 
+/** Lo de Google acá solo se mira: para cambiarlo hay que ir allá. */
+async function mostrar(o: Ocurrencia) {
+  const { lugar, calendario } = o.evento!, entrar = reunion(o), a = new Alert()
+  a.title = o.titulo
+  a.message = [cuandoDe(o).replace(/^./, l => l.toUpperCase()), lugar, o.notas, `Google Calendar · ${calendario}`].filter(Boolean).join('\n\n')
+  const abren = [...(entrar ? [{ boton: 'Entrar a la reunión', url: entrar }] : []), { boton: 'Abrir en Google Calendar', url: enGoogle(o) }]
+  for (const { boton } of abren) a.addAction(boton)
+  a.addCancelAction('Volver')
+  const n = await a.presentAlert()
+  if (n >= 0) Safari.open(abren[n].url)
+}
+
 /**
  * La lista completa, con la tabla propia de Scriptable. Antes era una página web y en el iPhone
  * quedaba en blanco. Al cerrarla termina el script, y ahí se vuelve a dibujar el widget.
@@ -208,7 +248,11 @@ async function ver(c: Conexion, aviso?: Aviso, ultima?: Ultima, abierta?: { id: 
   const leer = async () => {
     try { plan = await traer(); problema = '' } catch (e) { problema = (e as Error).message === 'anulada' ? explicar(e) : 'Sin conexión. Esto es lo último que se bajó.' }
   }
-  await Promise.race([leer(), pausa(5000)])
+  // Si ya se sabe que hay calendarios conectados, se los espera un momento; lo que llegue después se suma solo
+  const { calendarios } = sabidos()
+  let eventos = porDia(calendarios)
+  const google = agenda(c, true).then(e => { eventos = e; if (presentada && JSON.stringify(sabidos().calendarios) !== JSON.stringify(calendarios)) refrescar() })
+  await Promise.all([Promise.race([leer(), pausa(5000)]), calendarios.length && Promise.race([google, pausa(2500)])])
 
   const abiertas = new Set<string>() // las que muestran sus pasos
   const tabla = new UITable()
@@ -250,10 +294,10 @@ async function ver(c: Conexion, aviso?: Aviso, ultima?: Ultima, abierta?: { id: 
       texto(r, a.texto, tocar ? 68 : 100, Font.systemFont(15))
       if (tocar) boton(r, a.boton ?? 'Corregir', 32, tocar).rightAligned()
     }
-    const armados = grupos(plan)
+    const armados = grupos(plan, new Date(), ajenos(plan, eventos))
     for (const g of armados) {
       texto(fila(38), g.titulo, 100, Font.semiboldSystemFont(14), suave)
-      for (const o of g.lista) tarea(o, g.titulo === 'En tu orden')
+      for (const o of g.lista) tarea(o, /^En (?:tu orden|Google)/.test(g.titulo))
     }
     if (!armados.length) texto(fila(70), 'No queda nada pendiente', 100, Font.systemFont(16), suave).centerAligned()
     const hechas = hechasHoy(plan)
@@ -261,11 +305,18 @@ async function ver(c: Conexion, aviso?: Aviso, ultima?: Ultima, abierta?: { id: 
     for (const o of hechas) tarea(o, false)
   }
   function tarea(o: Ocurrencia, conDia: boolean) {
-    const hecha = o.estado === 'hecha', cuando = conDia ? cuandoEs(o) : o.hora ?? ''
+    const hecha = o.estado === 'hecha', cuando = conDia ? cuandoEs(o) : o.hora ?? '', largo = o.titulo.length > 32 ? 20 : 0
+    if (o.evento) {
+      const r = fila(62 + largo, () => mostrar(o))
+      texto(r, '◆', 12, Font.systemFont(15), new Color(o.evento.color)).leftAligned()
+      texto(r, o.titulo, 88 - (cuando ? 25 : 0), Font.systemFont(17), undefined, `Google Calendar${o.evento.lugar ? ` · ${o.evento.lugar}` : ''}`)
+      if (cuando) texto(r, cuando, 25, Font.systemFont(15), suave).rightAligned()
+      return
+    }
     const abajo = [o.prioridad === 'alta' && 'Importante', plan.categorias.find(x => x.id === o.categoria)?.nombre, seRepite(o.actividad) && `se repite ${textoRepeticion(o.actividad, o.actividad.desde)}`].filter(Boolean).join(' · ')
     const pasos = o.pasos ?? [], k = `${o.actividad.id}|${o.fecha}`, abierta = abiertas.has(k)
     const marcar = hecha ? () => desmarcarla(o) : () => marcarla(o)
-    const r = fila((abajo ? 62 : 52) + (o.titulo.length > 32 ? 20 : 0), hecha ? marcar : () => abrir(o))
+    const r = fila((abajo ? 62 : 52) + largo, hecha ? marcar : () => abrir(o))
     boton(r, hecha ? '✓' : '○', 12, marcar).leftAligned()
     texto(r, o.titulo, 88 - (cuando ? 25 : 0) - (pasos.length ? 20 : 0), Font.systemFont(17), hecha ? suave : undefined, abajo || undefined)
     if (pasos.length) boton(r, `${pasos.filter(p => p.hecho).length}/${pasos.length} ${abierta ? '▴' : '▾'}`, 20, async () => { if (!abiertas.delete(k)) abiertas.add(k) }).centerAligned()
@@ -310,6 +361,7 @@ async function ver(c: Conexion, aviso?: Aviso, ultima?: Ultima, abierta?: { id: 
     aviso = hechos.length ? undefined : cambio
   }
   async function abrir(o: Ocurrencia) {
+    if (o.evento) return mostrar(o)
     const nuevo = await editar(o)
     if (!nuevo) return
     if (nuevo === 'hecha') return marcarla(o)
@@ -342,7 +394,7 @@ async function ver(c: Conexion, aviso?: Aviso, ultima?: Ultima, abierta?: { id: 
   }
 
   // Si se tocó una tarea en el widget, primero se edita y después se ve la lista
-  const tocada = abierta && buscar(plan, abierta.id, abierta.fecha)
+  const tocada = abierta && (buscar(plan, abierta.id, abierta.fecha) ?? eventos(abierta.fecha).find(o => o.actividad.id === abierta.id))
   if (tocada && !tocada.estado) await hacer(() => abrir(tocada))
   dibujar()
   presentada = true
@@ -419,11 +471,12 @@ export async function correr(c: Conexion, revisar = true): Promise<void> {
   if (nueva) return nueva(c, false)
   if (config.runsInWidget || config.runsInAccessoryWidget) {
     let plan: Planner | undefined, problema = ''
+    const google = agenda(c)
     try { plan = await nube(c).traer() } catch (e) {
       problema = (e as Error).message === 'anulada' ? 'Creá un código nuevo en el planner' : 'Sin conexión'
       if ((e as Error).message !== 'anulada' && fm.fileExists(copia)) plan = planDe(ultimas())
     }
-    return Script.setWidget(dibujar(plan, problema))
+    return Script.setWidget(dibujar(plan, problema, await google))
   }
   const { accion, id, fecha = '' } = args.queryParameters ?? {}
   if (accion === 'hecha') {

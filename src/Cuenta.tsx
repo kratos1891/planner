@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import AjustesGoogle from './AjustesGoogle'
+import AjustesSiri from './AjustesSiri'
 import AjustesWidget from './AjustesWidget'
 import Copias from './Copias'
 import FormClave from './FormClave'
@@ -47,7 +48,7 @@ export default function Cuenta({ plan, nube, google, entrar, reemplazar, cambiar
 
   const cerrarOtras = async () => {
     const bien = await esteDispositivo().then(nube.cerrarOtras).catch(() => false)
-    setCierres(cierres + 1) // el widget y el enlace del calendario también se desconectaron
+    setCierres(cierres + 1) // el widget, Siri y el enlace del calendario también se desconectaron
     setMensaje(bien ? 'Listo, tu cuenta quedó abierta solo acá. Si creés que alguien entró, cambiá también la contraseña.' : 'No se pudieron cerrar. Revisá tu conexión y probá de nuevo.')
   }
 
@@ -88,6 +89,7 @@ export default function Cuenta({ plan, nube, google, entrar, reemplazar, cambiar
       )}
 
       {nube.sesion && <AjustesWidget key={cierres} plan={plan} cambiar={cambiar} />}
+      {nube.sesion && <AjustesSiri key={`s${cierres}`} />}
       {nube.sesion && <AjustesGoogle key={`g${cierres}`} google={google} />}
 
       <h2 className="mt-8 mb-3 text-lg font-bold">Copias de tus datos</h2>
@@ -132,7 +134,7 @@ function CerrarOtras({ cerrar, listo }: { cerrar: () => void; listo: () => void 
   return (
     <dialog {...hoja} aria-label="Cerrar las demás sesiones" className={claseHoja}>
       <h2 className="text-xl font-bold">Cerrar las demás sesiones</h2>
-      <p className="mt-2 text-suave">Sirve si perdiste un dispositivo o creés que alguien entró. Tu cuenta queda abierta solo acá: en los demás hay que volver a entrar, dejan de llegar los avisos, y el widget del iPhone y el enlace de tu calendario se desconectan.</p>
+      <p className="mt-2 text-suave">Sirve si perdiste un dispositivo o creés que alguien entró. Tu cuenta queda abierta solo acá: en los demás hay que volver a entrar, dejan de llegar los avisos, y el widget del iPhone, Siri y el enlace de tu calendario se desconectan.</p>
       <button onClick={listo} className="boton-fuerte mt-4 w-full">Cerrar las demás</button>
       <button onClick={() => void salir()} className="boton mt-3 w-full">Cancelar</button>
     </dialog>
@@ -155,7 +157,7 @@ function BorrarCuenta({ plan, pedir, cerrar }: { plan: Planner; pedir: ReturnTyp
     <dialog {...hoja} aria-label="Borrar mi cuenta" className={claseHoja}>
       <h2 className="text-xl font-bold">Borrar mi cuenta</h2>
       <p className="mt-2">Dentro de siete días se borra todo: tus actividades, tu progreso y las copias guardadas. No se puede recuperar.</p>
-      <p className="mt-2 text-suave">Ahora mismo se cierra tu cuenta en todos los dispositivos, dejan de llegar los avisos, y el widget y el enlace de tu calendario se desconectan. Si te arrepentís, volvé a entrar antes de los siete días y se cancela.</p>
+      <p className="mt-2 text-suave">Ahora mismo se cierra tu cuenta en todos los dispositivos, dejan de llegar los avisos, y el widget, Siri y el enlace de tu calendario se desconectan. Si te arrepentís, volvé a entrar antes de los siete días y se cancela.</p>
       <button type="button" onClick={() => exportar(plan)} className="boton mt-4 w-full">Descargar una copia antes</button>
       <form onSubmit={e => { e.preventDefault(); void borrar() }} className="mt-5">
         <label className="block">Para confirmar, escribí <b>borrar</b>

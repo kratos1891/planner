@@ -1,5 +1,6 @@
 import { pideTutorial, responder, type Ultima } from '../reglas'
-import { bandeja, camposDe, clave, crear, delDia, esHabito, hacerHoy, marcar, nombreDia, seRepite, sumarDias, textoPlan, tildar, type Actividad, type Ocurrencia, type Planner } from '../datos'
+import { bandeja, camposDe, clave, crear, delDia, esHabito, hacerHoy, marcar, nombreDia, porHora, seRepite, sumarDias, textoPlan, tildar, type Actividad, type Ocurrencia, type Planner } from '../datos'
+import { copiado, queSiguen, seguidos, serieDe, type Eventos } from '../eventos'
 import { interpretar } from '../frase'
 import { aplanar, armar } from '../sincronizar'
 
@@ -27,25 +28,32 @@ function porTiempo(p: Planner, ahora: Date) {
   ]
 }
 
+/** Lo de Google de hoy y los siete días que siguen: cada serie una sola vez, y sin lo que ya copiaste a tu planner. */
+export function ajenos(p: Planner, eventos: Eventos, ahora = new Date()) {
+  const vistas = new Set<string>()
+  return seguidos(queSiguen(eventos, ahora), clave(ahora), 8).filter(o => !copiado(delDia(p, o.fecha), o) && !vistas.has(serieDe(o)) && vistas.add(serieDe(o)))
+}
+
 export const aMano = (p: Planner) => p.actividades.some(a => a.lugar !== undefined)
 
-/** Lo pendiente, en el orden en que lo muestra el widget. Ordenado a mano, lo nuevo aparece arriba. */
-export function tareas(p: Planner, ahora = new Date()) {
+/** Lo pendiente, en el orden en que lo muestra el widget. Ordenado a mano, lo nuevo aparece arriba y lo de Google al final. */
+export function tareas(p: Planner, ahora = new Date(), deGoogle: Ocurrencia[] = []) {
   const lista = porTiempo(p, ahora)
-  return aMano(p) ? lista.sort((a, b) => (a.actividad.lugar ?? -1) - (b.actividad.lugar ?? -1)) : lista
+  if (aMano(p)) return [...lista.sort((a, b) => (a.actividad.lugar ?? -1) - (b.actividad.lugar ?? -1)), ...deGoogle]
+  return deGoogle.length ? [...lista, ...deGoogle].sort((a, b) => (a.fecha || '9').localeCompare(b.fecha || '9') || porHora(a, b)) : lista
 }
 
 export type Grupo = { titulo: string; lista: Ocurrencia[] }
 
 /** Lo mismo que muestra el widget, completo y separado por día, más lo que quedó de ayer. Un hábito no: vuelve a tocar enseguida. */
-export function grupos(p: Planner, ahora = new Date()): Grupo[] {
+export function grupos(p: Planner, ahora = new Date(), deGoogle: Ocurrencia[] = []): Grupo[] {
   const hoy = clave(ahora)
   // De antes de ayer no hay seguridad: el widget no recibe si se hizo
   const ayer = delDia(p, sumarDias(hoy, -1)).filter(o => !o.estado && !esHabito(o.actividad))
   const armados: Grupo[] = ayer.length ? [{ titulo: 'Quedó de ayer', lista: ayer }] : []
   const titulo = (f: string) => !f ? 'Sin día' : f === hoy ? 'Hoy' : f === sumarDias(hoy, 1) ? 'Mañana' : nombreDia(f).replace(/^./, l => l.toUpperCase())
-  if (aMano(p)) return [...armados, { titulo: 'En tu orden', lista: tareas(p, ahora) }].filter(g => g.lista.length)
-  for (const o of porTiempo(p, ahora)) {
+  if (aMano(p)) return [...armados, { titulo: 'En tu orden', lista: tareas(p, ahora) }, { titulo: 'En Google Calendar', lista: deGoogle }].filter(g => g.lista.length)
+  for (const o of tareas(p, ahora, deGoogle)) {
     const t = titulo(o.fecha), ultimo = armados[armados.length - 1]
     if (ultimo?.titulo === t) ultimo.lista.push(o)
     else armados.push({ titulo: t, lista: [o] })
@@ -76,7 +84,7 @@ export function cuandoEs(o: Ocurrencia, ahora = new Date(), conHora = true) {
 }
 
 /** Solo lo que cambió, que es lo único que viaja. */
-const cambios = (antes: Planner, despues: Planner): Fila[] => {
+export const cambios = (antes: Planner, despues: Planner): Fila[] => {
   const a = aplanar(antes), d = aplanar(despues)
   return Object.keys(d).filter(k => /^(actividad|registro)\|/.test(k) && JSON.stringify(a[k]) !== JSON.stringify(d[k])).map(k => ({ clave: k, datos: d[k] }))
 }
@@ -100,15 +108,15 @@ export function anotar(p: Planner, textos: string[], ahora = new Date()) {
  * Un pedido hablado, con las mismas reglas que el asistente de la app. La clave del widget no
  * permite borrar, y desde acá tampoco llega a Groq ni a las pantallas: eso se manda al planner.
  */
-export function atender(p: Planner, dicho: string, ahora = new Date(), ultima?: Ultima) {
+export function atender(p: Planner, dicho: string, ahora = new Date(), ultima?: Ultima, eventos?: Eventos) {
   const nada = (texto: string) => ({ texto, cambios: [] as Fila[], ultima, nueva: undefined as string | undefined })
   if (pideTutorial(dicho)) return nada('El tutorial está en el planner, en Ayuda.')
-  const r = responder(dicho, p, ahora, clave(ahora), '', ultima)
+  const r = responder(dicho, p, ahora, clave(ahora), '', ultima, eventos)
   if (r.vista) return nada('Las pantallas se ven abriendo el planner.')
   if (r.deshacer) return nada('Para deshacer, abrí el planner.')
   if (r.dudosa && /^Eso todavía/.test(r.texto)) return nada('Eso no lo sé responder desde acá. Preguntáselo al asistente del planner.')
-  // El widget solo recibe los últimos días, así que no puede contar rachas
-  if (!r.cambio) return { ...nada(r.texto.replace(/ Llevás .*$/, '')), ultima: r.ultima ?? ultima }
+  // El widget solo recibe los últimos días, así que no puede contar rachas. Tampoco puede borrar
+  if (!r.cambio) return { ...nada(r.texto.replace(/ (?:Llevás|Para sacar) .*$/, '')), ultima: r.ultima ?? ultima }
   const q = r.cambio(p), quedan = aplanar(q)
   if (Object.keys(aplanar(p)).some(k => !(k in quedan))) return nada('Para borrar, abrí el planner.')
   const nuevos = cambios(p, q), creadas = q.actividades.filter(a => !p.actividades.some(b => b.id === a.id))
