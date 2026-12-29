@@ -102,3 +102,15 @@
 
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }
 :root[data-animaciones="no"] :is(*, ::before, ::after, ::backdrop) { animation: none !important; transition: none !important; }
+
+/* La entrada siempre se ve oscura, sea cual sea el tema elegido adentro */
+.entrada {
+  color-scheme: dark;
+  --color-fondo: #0d1118; --color-panel: #181e2b; --color-linea: #2f384a; --color-texto: #f4f6fb; --color-suave: #98a1b4; --color-acento: #7ea6ff;
+}
+.entrada .campo { padding-block: .75rem; background: #181e2e; }
+.metas { background: linear-gradient(90deg, #38a9d8, #8f63e0 35%, #e8587a 68%, #f7a04a); background-clip: text; color: transparent; }
+.ilustracion { overflow: visible; }
+.flota { animation: flotar 7s ease-in-out infinite alternate; }
+.flota-b { animation-duration: 9s; animation-direction: alternate-reverse; }
+@keyframes flotar { to { translate: 0 -7px; } }

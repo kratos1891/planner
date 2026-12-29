@@ -16,7 +16,6 @@ import Temporizador from './Temporizador'
 import { cambiar as guardar, useAlmacen } from './almacen'
 import { conTransicion } from './movimiento'
 import { useAspecto } from './useAspecto'
-import { useGuardado } from './useGuardado'
 import { useNube } from './useNube'
 import { bandeja, borrar, clave, crear, editar, nombreDia, type Datos, type Ocurrencia, type Planner } from './datos'
 
@@ -24,7 +23,7 @@ export default function App() {
   const { guardado, fallo } = useAlmacen()
   const { plan } = guardado
   const nube = useNube(plan)
-  const [sinCuenta, setSinCuenta] = useGuardado('planner-sin-cuenta', false)
+  const [entrando, setEntrando] = useState(false)
   const [vista, setVista] = useState<Vista>('hoy')
   const [lado, setLado] = useState(1)
   const [dia, setDia] = useState(new Date())
@@ -38,7 +37,7 @@ export default function App() {
   const nombre = perfil.nombre || nube.nombre
   useAspecto(perfil)
 
-  useEffect(() => { if (nube.sesion) setSinCuenta(false) }, [nube.sesion, setSinCuenta])
+  useEffect(() => { if (nube.sesion) setEntrando(false) }, [nube.sesion])
 
   useEffect(() => {
     const tic = () => setAhora(new Date())
@@ -89,9 +88,10 @@ export default function App() {
 
   // Quien ya entró en este dispositivo sigue viendo sus datos aunque no haya internet
   const vencida = nube.disponible && !!guardado.nube && nube.sesion === null
-  if (nube.disponible && !nube.sesion && !guardado.nube && !sinCuenta) {
-    return nube.sesion === undefined ? null : <Entrada entrar={nube.entrar} sinCuenta={() => setSinCuenta(true)} />
+  if (nube.disponible && !nube.sesion && (entrando || !guardado.nube)) {
+    return nube.sesion === undefined ? null : <Entrada nube={nube} volver={guardado.nube && (() => setEntrando(false))} />
   }
+  if (nube.sesion && nube.recuperando) return <Entrada nube={nube} />
 
   return (
     <div className="min-h-dvh md:flex">
@@ -102,7 +102,7 @@ export default function App() {
         {vencida && (
           <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
             <p className="mr-auto">Tus cambios se guardan acá, pero no se sincronizan.</p>
-            <button onClick={() => void nube.entrar()} className="boton">Volver a entrar</button>
+            <button onClick={() => setEntrando(true)} className="boton">Volver a entrar</button>
           </div>
         )}
         <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>
@@ -117,7 +117,7 @@ export default function App() {
         {vista === 'perfil' && <PantallaPerfil plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
           editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))}
           categorias={<Categorias plan={plan} cambiar={cambiar} />}
-          cuenta={<Cuenta plan={plan} nube={nube} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />} />}
+          cuenta={<Cuenta plan={plan} nube={nube} entrar={() => setEntrando(true)} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />} />}
         </div>
       </main>
 

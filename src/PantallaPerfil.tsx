@@ -21,6 +21,7 @@ type Props = {
 export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, editar, categorias, cuenta }: Props) {
   const [seccion, setSeccion] = useState<(typeof secciones)[number]>('vos')
   const [fallo, setFallo] = useState(false)
+  const [renombrando, setRenombrando] = useState(false)
   const [archivo, setArchivo] = useState<File>()
   const { perfil } = plan
   const { racha, mejor, total } = numeros(plan, hoy)
@@ -42,8 +43,26 @@ export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, edi
           <span className="sr-only">Cambiar foto de perfil</span>
           {elegirFoto}
         </label>
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight break-words">{nombre || 'Tu perfil'}</h1>
+        <div className="min-w-0 flex-1">
+          {renombrando ? (
+            <form className="flex gap-2" onSubmit={e => {
+              e.preventDefault()
+              editar({ nombre: String(new FormData(e.currentTarget).get('nombre')).trim() })
+              setRenombrando(false)
+            }}>
+              <input name="nombre" autoFocus defaultValue={nombre} maxLength={40} aria-label="Tu nombre" placeholder="Tu nombre" autoComplete="given-name"
+                onFocus={e => e.target.select()} onKeyDown={e => e.key === 'Escape' && setRenombrando(false)} className="campo text-lg" />
+              <button className="boton-fuerte">Guardar</button>
+            </form>
+          ) : (
+            <h1 className="text-3xl font-bold tracking-tight">
+              <button onClick={() => setRenombrando(true)} className="group flex items-center gap-2 text-left">
+                <span className="min-w-0 break-words">{nombre || 'Tu nombre'}</span>
+                <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-acento" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" /></svg>
+                <span className="sr-only">, cambiar nombre</span>
+              </button>
+            </h1>
+          )}
           {perfil.frase && <p className="break-words text-suave">{perfil.frase}</p>}
         </div>
       </header>
@@ -71,12 +90,7 @@ export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, edi
                 </div>
               ))}
             </dl>
-            <label className="mt-8 block font-bold">¿Cómo te llamo?
-              <input key={`n${perfil.nombre}`} defaultValue={perfil.nombre} maxLength={40} placeholder={nombre || 'Tu nombre'} className="campo mt-2 font-normal"
-                onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-                onBlur={e => { const v = e.target.value.trim(); if (v !== perfil.nombre) editar({ nombre: v }) }} />
-            </label>
-            <label className="mt-5 block font-bold">Tu frase
+            <label className="mt-8 block font-bold">Tu frase
               <input key={`f${perfil.frase}`} defaultValue={perfil.frase} maxLength={120} placeholder="Aparece al abrir la app" className="campo mt-2 font-normal"
                 onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
                 onBlur={e => { const v = e.target.value.trim(); if (v !== perfil.frase) editar({ frase: v }) }} />
