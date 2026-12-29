@@ -211,7 +211,7 @@ function PedirCodigo({ nube, tipo, email, clave, enviado: alEntrar, enlace, camb
         : <>Si <b className="text-texto">{email}</b> tiene cuenta, le enviamos un código. Escríbelo aquí.</>}</p>
       <form onSubmit={e => void enviar(e)} className="mt-5 space-y-3">
         <input name="codigo" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,12}" maxLength={12} title="El código tiene solo números"
-          aria-label="Código" placeholder="000000" className="campo text-center text-2xl font-bold tracking-[0.35em] tabular-nums placeholder:font-normal placeholder:text-suave/40" />
+          aria-label="Código" placeholder="00000000" className="campo text-center text-2xl font-bold tracking-[0.35em] tabular-nums placeholder:font-normal placeholder:text-suave/40" />
         {fallo && <p role="alert" className="rounded-xl border border-[#f08a8a]/50 bg-[#f08a8a]/10 px-3 py-2">{fallo}</p>}
         {aviso && <p role="status" className="rounded-xl border border-[#5fd6a8]/50 bg-[#5fd6a8]/10 px-3 py-2">{aviso}</p>}
         <button disabled={ocupado} className="mt-2 w-full rounded-xl bg-[#1a66f5] py-3 font-bold text-white hover:bg-[#2f76ff] disabled:opacity-60">{ocupado ? 'Un momento…' : 'Confirmar'}</button>
