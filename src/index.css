@@ -83,6 +83,8 @@
   /* El color de la categoría, oscurecido lo justo para que el texto blanco se lea */
   .bloque { --base: oklch(from var(--tono) .56 max(c, .13) h); background: linear-gradient(120deg, oklch(from var(--base) .47 c h), var(--base)); border-color: var(--tono); box-shadow: 0 2px 14px -4px var(--base); }
   .bloque:hover { filter: brightness(1.12); }
+  /* Lo de Google va con el fondo apagado, para que se distinga de lo tuyo de un vistazo */
+  .ajeno { background: color-mix(in oklab, var(--tono) 14%, var(--color-panel)); border-color: color-mix(in oklab, var(--tono) 45%, var(--color-panel)); border-left-color: var(--tono); color: var(--color-texto); }
   .pregunta { border: 2px solid transparent; background: linear-gradient(var(--color-panel), var(--color-panel)) padding-box, linear-gradient(90deg, #45b5e0, #6f6ff0, #a050d8) border-box; box-shadow: 0 0 18px -6px #6f6ff0; }
   .pregunta:focus-within { box-shadow: 0 0 22px -2px #6f6ff0; }
   .dorado { color: color-mix(in oklab, #f0b93a var(--tinta), var(--color-texto)); }

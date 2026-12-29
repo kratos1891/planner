@@ -15,7 +15,7 @@ const piezas: Record<string, string | null> = {
   App: null, main: null, iconos: null, Rescate: null, Ilustracion: null, Entrada: null, Avatar: null, Actualizacion: 'GitHub: la página',
   Navegacion: 'El menú', BarraMovil: 'El menú', Ayuda: 'Volver a esta ayuda', Recorrido: 'Este es tu planner',
   Buscar: 'Buscar', CargaRapida: 'Agregar algo', Editor: 'Escribir con atajos', Repetir: 'Que se repita', Pasos: 'Notas y pasos',
-  Hoy: 'Tu día', Fila: 'Tu día', Tarjeta: 'Tu día', Temporizador: 'Enfocarte', BloquesDeHoy: 'Tus horarios', Costado: 'Hábitos', Pregunta: 'Cerrar el día',
+  Hoy: 'Tu día', Fila: 'Tu día', Tarjeta: 'Tu día', Temporizador: 'Enfocarte', BloquesDeHoy: 'Tus horarios', Evento: 'Tus eventos de Google', AjustesGoogle: 'Google Calendar: ver tus eventos', Costado: 'Hábitos', Pregunta: 'Cerrar el día',
   Semana: 'Acomodar arrastrando', Vistas: 'Filtros', Bandeja: 'Anotar sin pensar', Calendario: 'El mes', Progreso: 'Tu semana en números',
   Asistente: 'Hablarle', Preguntar: 'Hablarle', AjustesVoz: 'Voz y respuestas',
   AjustesAvisos: 'Activarlos', ElegirAvisos: 'Cuánto antes',
@@ -25,7 +25,7 @@ const piezas: Record<string, string | null> = {
 /** Cada servicio externo que usa la app, y cómo empieza el título del paso que dice qué es y por qué está. */
 const servicios: Record<string, string> = {
   'afgxyxxnobldqaxcesei.supabase.co': 'Supabase', 'api.groq.com': 'Groq', 'console.groq.com': 'Groq', 'api.open-meteo.com': 'Open-Meteo',
-  'api.pwnedpasswords.com': 'Have I Been Pwned', 'apps.apple.com': 'Scriptable', 'kratos1891.github.io': 'GitHub', '127.0.0.1': 'Voice Studio', localhost: 'Voice Studio',
+  'api.pwnedpasswords.com': 'Have I Been Pwned', 'calendar.google.com': 'Google Calendar', 'apps.apple.com': 'Scriptable', 'kratos1891.github.io': 'GitHub', '127.0.0.1': 'Voice Studio', localhost: 'Voice Studio',
 }
 const noSonServicios = ['meet.google.com', 'www.w3.org'] // ejemplo en un campo y formato de los dibujos
 

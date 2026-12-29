@@ -105,12 +105,12 @@ async function filtrada(clave: string) {
 
 export type EstadoNube = 'al-dia' | 'sincronizando' | 'sin-conexion' | 'error'
 
-/** La función de Supabase que habla con Groq. Devuelve null si no hay sesión o no está disponible. */
-export async function pedirAsistente(cuerpo?: FormData | object): Promise<Record<string, unknown> | null> {
+/** Llama a una de las funciones de Supabase. Devuelve null si no hay sesión. */
+export async function pedir(ruta: string, cuerpo?: FormData | object): Promise<Record<string, unknown> | null> {
   const { data } = await nube?.auth.getSession() ?? {}
   if (!data?.session) return null
   const esForm = cuerpo instanceof FormData
-  const r = await fetch(`${supabaseUrl}/functions/v1/asistente`, {
+  const r = await fetch(`${supabaseUrl}/functions/v1/${ruta}`, {
     method: cuerpo ? 'POST' : 'GET',
     signal: AbortSignal.timeout(40_000),
     headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: supabaseClave, ...(cuerpo && !esForm && { 'Content-Type': 'application/json' }) },
@@ -120,6 +120,8 @@ export async function pedirAsistente(cuerpo?: FormData | object): Promise<Record
   if (!r.ok) throw new Error(String(j.error ?? r.status))
   return j
 }
+/** La que habla con Groq. */
+export const pedirAsistente = (cuerpo?: FormData | object) => pedir('asistente', cuerpo)
 
 const porPagina = 1000
 const remotoDe = (usuario: string): Remoto => ({
@@ -319,7 +321,7 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
       return p
     },
     /**
-     * Deja la cuenta abierta solo acá: cierra las demás sesiones, apaga sus avisos y desconecta el widget.
+     * Deja la cuenta abierta solo acá: cierra las demás sesiones, apaga sus avisos y desconecta el widget y el enlace del calendario.
      * `avisosDeAca` es la dirección de avisos de este dispositivo, que se conserva. Devuelve si salió bien.
      */
     cerrarOtras: async (avisosDeAca = '') => {
@@ -327,12 +329,14 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
         nube!.auth.signOut({ scope: 'others' }),
         nube!.from('dispositivos').delete().neq('destino', avisosDeAca),
         nube!.from('widget_claves').delete().not('creada', 'is', null),
+        nube!.from('calendario_claves').delete().not('creada', 'is', null),
       ])
       return r.every(x => !x.error)
     },
     /** Pide borrar la cuenta, que se cumple a los siete días, y sale en todos lados. */
     pedirBaja: async (): Promise<'listo' | 'sin-salir' | 'fallo'> => {
       if ((await nube!.rpc('pedir_baja')).error) return 'fallo'
+      await nube!.from('calendario_claves').delete().not('creada', 'is', null)
       await alSalir()
       alVolver.aviso = 'Tu cuenta se va a borrar en siete días. Si te arrepientes, inicia sesión antes y se cancela.'
       if ((await nube!.auth.signOut({ scope: 'global' })).error) {

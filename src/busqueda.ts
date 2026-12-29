@@ -81,6 +81,23 @@ export function encontrar(p: Planner, texto: string, hoy: string): Hallazgo[] {
     .map(({ o, grupo, trozo }) => ({ o, grupo, ...(trozo && { trozo }) }))
 }
 
+/** Los eventos de Google que coinciden, primero lo que viene. De uno que se repite, solo la vez más cercana. */
+export function encontrarEventos(eventos: Ocurrencia[], texto: string, hoy: string): Hallazgo[] {
+  const palabras = palabrasDe(texto)
+  if (!palabras.length) return []
+  const series = new Map<string, Hallazgo>()
+  for (const o of eventos) {
+    const titulo = simple(o.titulo), renglones = [o.evento?.lugar ?? '', ...(o.notas ?? '').split('\n')], n = palabras.filter(x => !titulo.includes(x))
+    if (!n.every(x => renglones.some(r => simple(r).includes(x)))) continue
+    const serie = o.actividad.id.replace(/\|[^|]*$/, ''), otra = series.get(serie), viene = o.evento!.hasta >= hoy
+    // Llegan en orden: de lo que viene queda el primero, de lo que pasó el último
+    if (otra?.grupo === 'proximas') continue
+    series.set(serie, { o, grupo: viene ? 'proximas' : 'anteriores', trozo: n.length ? renglones.find(r => n.some(x => simple(r).includes(x)))?.trim() : undefined })
+  }
+  const orden = (h: Hallazgo) => h.grupo === 'proximas' ? 0 : 1
+  return [...series.values()].sort((x, y) => orden(x) - orden(y) || (orden(x) ? -1 : 1) * x.o.fecha.localeCompare(y.o.fecha))
+}
+
 /** "5 de marzo" o "el viernes": si lo escrito es solo un día, cuál. */
 export function diaBuscado(texto: string, hoy: string, ahora = new Date()) {
   if (!texto.trim()) return

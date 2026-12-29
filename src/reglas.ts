@@ -1,8 +1,9 @@
 import {
-  alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, numeros, proxima, seRepite, sinResolver, sumarDias, textoPlan,
+  alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, numeros, plannerInicial, proxima, seRepite, sinResolver, sumarDias, textoPlan,
   type Datos, type Ocurrencia, type Planner,
 } from './datos'
-import { encontrar } from './busqueda'
+import { encontrar, encontrarEventos } from './busqueda'
+import { juntar, seguidos, type Eventos } from './eventos'
 import { aNumero, esPedido, interpretar, NUM, simple } from './frase'
 import type { Vista } from './Navegacion'
 
@@ -39,8 +40,14 @@ const lista = (xs: string[], max = 8) => {
 const cosas = (n: number) => n === 1 ? '1 cosa' : `${n} cosas`
 const conHora = (o: Ocurrencia) => o.hora ? `a ${horaHablada(o.hora)}, ${o.titulo}` : o.titulo
 
-export function resumen(p: Planner, fecha: string, hoy: string) {
-  const todo = delDia(p, fecha), faltan = todo.filter(o => !o.estado)
+const sinEventos: Eventos = () => []
+const termina = (o: Ocurrencia) => enMinutos(o.hora!) + (o.minutos ?? 30)
+/** Los de hoy que ya terminaron no cuentan: no hay forma de marcarlos como hechos. */
+const queSiguen = (eventos: Eventos, ahora: Date, hoy: string): Eventos =>
+  f => eventos(f).filter(o => f !== hoy || !o.hora || termina(o) > ahora.getHours() * 60 + ahora.getMinutes())
+
+export function resumen(p: Planner, fecha: string, hoy: string, eventos = sinEventos) {
+  const todo = juntar(delDia(p, fecha), eventos(fecha)), faltan = todo.filter(o => !o.estado)
   const dia = cuando(fecha, hoy), Dia = dia[0].toUpperCase() + dia.slice(1)
   if (!todo.length) return `${Dia} no tenés nada anotado.`
   const hechas = todo.filter(o => o.estado === 'hecha').length
@@ -53,12 +60,12 @@ export function resumen(p: Planner, fecha: string, hoy: string) {
   ].filter(Boolean).join(' ')
 }
 
-export function saludo(p: Planner, ahora: Date, hoy: string, nombre: string) {
+export function saludo(p: Planner, ahora: Date, hoy: string, nombre: string, eventos = sinEventos) {
   const h = ahora.getHours()
   const quedo = sinResolver(p, hoy)
   return [
     `${h < 6 || h >= 20 ? 'Buenas noches' : h < 13 ? 'Buenos días' : 'Buenas tardes'}${nombre && `, ${nombre}`}.`,
-    resumen(p, hoy, hoy),
+    resumen(p, hoy, hoy, queSiguen(eventos, ahora, hoy)),
     quedo.length && `De días anteriores ${quedo.length === 1 ? 'quedó' : 'quedaron'} sin resolver ${lista(quedo.map(o => o.titulo), 3)}.`,
   ].filter(Boolean).join(' ')
 }
@@ -98,14 +105,14 @@ const vacias = new Set('a al la el las los lo de del en un una mi mis que con po
 const fichas = (s: string) => simple(s).split(/[^a-z0-9]+/).filter(x => x && !vacias.has(x))
 const parecida = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b.slice(0, -1)) || b.startsWith(a.slice(0, -1))))
 
-function buscar(p: Planner, titulo: string, hoy: string, fecha?: string, abiertas = true): Ocurrencia | undefined {
+function buscar(p: Planner, titulo: string, hoy: string, fecha?: string, abiertas = true, eventos = sinEventos): Ocurrencia | undefined {
   const pedidas = fichas(titulo)
   if (!pedidas.length) return
   const cerca = [0, ...Array.from({ length: 30 }, (_, i) => i + 1), -1, -2, -3, -4, -5, -6, -7].map(n => sumarDias(hoy, n))
   // Más lejos, la próxima vez de cada una: "¿cuándo es el cumple de Leo?"
   const lejos = () => p.actividades.map(a => a.desde && proxima(a, sumarDias(hoy, 31), 366)).filter((f): f is string => !!f)
   const dias = fecha ? [fecha] : [...cerca, ...new Set(lejos().sort())]
-  const todas = [...dias.flatMap(d => delDia(p, d)), ...(fecha ? [] : bandeja(p))].filter(o => !abiertas || !o.estado)
+  const todas = [...dias.flatMap(d => juntar(delDia(p, d), eventos(d))), ...(fecha ? [] : bandeja(p)), ...(fecha ? [] : seguidos(eventos, sumarDias(hoy, 31), 90))].filter(o => !abiertas || !o.estado)
   let mejor: Ocurrencia | undefined, puntos = 0.5
   for (const o of todas) {
     const suyas = fichas(o.titulo)
@@ -116,6 +123,8 @@ function buscar(p: Planner, titulo: string, hoy: string, fecha?: string, abierta
   }
   return mejor
 }
+/** De qué se habló recién, para poder decir “borrala”. Lo de Google no se puede cambiar. */
+const recordable = (o: Ocurrencia): Ultima | undefined => o.evento ? undefined : { id: o.actividad.id, fecha: o.fecha }
 const recordar = (p: Planner, u?: Ultima) =>
   u && [...bandeja(p), ...(u.fecha ? delDia(p, u.fecha) : [])].find(o => o.actividad.id === u.id)
 
@@ -140,7 +149,7 @@ const vistasDichas: [RegExp, Vista, string][] = [
 ]
 
 /** Entiende un pedido dicho o escrito. No cambia nada: devuelve qué decir y qué hacer. */
-export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, nombre = '', ultima?: Ultima): Respuesta {
+export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, nombre = '', ultima?: Ultima, deGoogle = sinEventos): Respuesta {
   const conSigno = /[?¿]/.test(dicho)
   let t = limpiar(dicho), n = simple(t)
   const comer = (re: RegExp) => {
@@ -154,12 +163,18 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
   const cortes = comer(/^(?:me |te )?(?:podes|podrias|puedes|quiero|quisiera|necesito)\s+(?=\w+r(?:me|la|lo|las|los)?\b)/)
   const pide = (v: string) => comer(verbos(v)) || (cortes && comer(infinitivos(v)))
   const fechaDe = (s: string) => interpretar(`x ${s}`, hoy, []).fecha
-  const no = (que: string): Respuesta => ({ dudosa: true, texto: que ? `No encontré “${que}” en tu planner.` : 'No sé de qué actividad hablás. Decime el nombre.' })
+  const eventos = queSiguen(deGoogle, ahora, hoy)
+  const todoEl = (f: string) => juntar(delDia(p, f), eventos(f))
+  const no = (que: string): Respuesta => {
+    const e = que ? buscar(plannerInicial, que, hoy, undefined, true, eventos) : undefined
+    if (e) return { texto: `“${e.titulo}” es un evento de Google Calendar. Desde acá solo lo puedo mostrar; para cambiarlo, abrilo en Google.` }
+    return { dudosa: true, texto: que ? `No encontré “${que}” en tu planner.` : 'No sé de qué actividad hablás. Decime el nombre.' }
+  }
 
   if (!n) return { texto: 'No escuché nada. Probá de nuevo.' }
   if (/^(?:deshace|deshacer|volve atras|no era eso)/.test(n)) return { texto: 'Listo, lo deshice.', deshacer: true }
   if (/^(?:gracias|muchas gracias|genial|perfecto)\b/.test(n)) return { texto: 'De nada.' }
-  if (/^(?:hola|buen(?:os|as) (?:dias|tardes|noches))\b/.test(n)) return { texto: saludo(p, ahora, hoy, nombre) }
+  if (/^(?:hola|buen(?:os|as) (?:dias|tardes|noches))\b/.test(n)) return { texto: saludo(p, ahora, hoy, nombre, eventos) }
   if (/^ayuda|(?:que|como).*(?:podes|puedes|sabes) hacer|como funcion/.test(n)) return { texto: ayuda }
   if (/(?<!\ba )que hora es\b/.test(n)) return { texto: `${ahora.getHours() % 12 === 1 ? 'Es' : 'Son'} ${horaHablada(ahora.toTimeString().slice(0, 5))}.` }
   if (/que (?:dia|fecha) es(?: hoy)?$/.test(n)) return { texto: `Hoy es ${nombreDia(hoy)}.` }
@@ -178,7 +193,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
       seRepite(d) ? textoPlan(d, hoy) : d.fecha ? `para ${cuando(d.fecha, hoy)}` : 'en la bandeja, sin día',
       d.hora && `a ${horaHablada(d.hora)}`, d.minutos && `durante ${duracion(d.minutos)}`].filter(Boolean).join(' ')}`
     const choque = datos.length === 1 && datos[0].hora && datos[0].fecha && !seRepite(datos[0])
-      ? delDia(p, datos[0].fecha).find(o => o.hora && !o.estado && enMinutos(o.hora) < enMinutos(datos[0].hora!) + (datos[0].minutos ?? 30) && enMinutos(datos[0].hora!) < enMinutos(o.hora) + (o.minutos ?? 30))
+      ? todoEl(datos[0].fecha).find(o => o.hora && !o.estado && !o.evento?.libre && enMinutos(o.hora) < enMinutos(datos[0].hora!) + (datos[0].minutos ?? 30) && enMinutos(datos[0].hora!) < termina(o))
       : undefined
     return {
       texto: `Anoté ${lista(datos.map(decir))}.${choque ? ` Ojo, se superpone con ${choque.titulo}.` : ''}`,
@@ -235,12 +250,13 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
   // "buscá la cédula" mira también en notas y pasos. "Buscar a Leo" es algo para hacer, igual que "buscá a Leo a las 5"
   const busca = /^(?:(?:busca|encontra|encuentra)(?:me)?|donde (?:anote|puse|escribi|deje))\s+(?=\S)/.exec(n)
   if (busca && fichas(t.slice(busca[0].length)).length && !interpretar(`x ${t.slice(busca[0].length)}`, hoy, [], ahora).hora) {
-    const que = t.slice(busca[0].length), halladas = encontrar(p, fichas(que).join(' '), hoy)
+    const que = t.slice(busca[0].length), palabras = fichas(que).join(' ')
+    const halladas = [...encontrar(p, palabras, hoy), ...encontrarEventos(seguidos(deGoogle, sumarDias(hoy, -40), 171), palabras, hoy)]
     if (!halladas.length) return no(que)
     const donde = (o: Ocurrencia) => o.fecha ? `${cuando(o.fecha, hoy)}${o.hora ? ` a ${horaHablada(o.hora)}` : ''}` : 'en la bandeja, sin día'
     const [{ o, trozo }] = halladas
     return halladas.length === 1
-      ? { texto: `${o.titulo}, ${donde(o)}.${trozo ? ` Dice: ${trozo.replace(/\.$/, '')}.` : ''}`, ultima: { id: o.actividad.id, fecha: o.fecha } }
+      ? { texto: `${o.titulo}, ${donde(o)}.${trozo ? ` Dice: ${trozo.replace(/\.$/, '')}.` : ''}`, ultima: recordable(o) }
       : { texto: [`Encontré ${cosas(halladas.length)}.`, ...halladas.slice(0, 4).map(h => `${h.o.titulo}, ${donde(h.o)}.`), halladas.length > 4 && `Y ${halladas.length - 4} más.`].filter(Boolean).join(' ') }
   }
 
@@ -260,17 +276,19 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
 
   if (/libre|ocupad|disponible|tiempo/.test(n)) {
     const d = interpretar(`x ${t}`, hoy, []), fecha = d.fecha ?? hoy
-    const ocupadas = delDia(p, fecha).filter(o => o.hora && !o.estado)
+    const delDiaEntero = eventos(fecha).find(o => !o.hora && !o.evento!.libre)
+    const ocupadas = todoEl(fecha).filter(o => o.hora && !o.estado && !o.evento?.libre)
+    if (delDiaEntero) return { texto: `${cuando(fecha, hoy).replace(/^./, c => c.toUpperCase())} tenés ${delDiaEntero.titulo} todo el día.` }
     if (d.hora) {
       const min = enMinutos(d.hora), fin = min + (d.minutos ?? 30)
-      const o = ocupadas.find(x => enMinutos(x.hora!) < fin && min < enMinutos(x.hora!) + (x.minutos ?? 30))
+      const o = ocupadas.find(x => enMinutos(x.hora!) < fin && min < termina(x))
       return { texto: o ? `No, ${cuando(fecha, hoy)} a ${horaHablada(o.hora!)} tenés ${o.titulo}.` : `Sí, ${cuando(fecha, hoy)} a ${horaHablada(d.hora)} estás libre.` }
     }
     if (!ocupadas.length) return { texto: `Sí, ${cuando(fecha, hoy)} no tenés nada con horario.` }
     // Huecos de una hora o más, entre las 8 y las 22
     const huecos: string[] = []
     let desde = Math.max(480, fecha === hoy ? Math.ceil((ahora.getHours() * 60 + ahora.getMinutes()) / 15) * 15 : 0)
-    for (const [ini, fin] of [...ocupadas.map(o => [enMinutos(o.hora!), enMinutos(o.hora!) + (o.minutos ?? 30)]), [1320, 1320]]) {
+    for (const [ini, fin] of [...ocupadas.map(o => [enMinutos(o.hora!), termina(o)]), [1320, 1320]]) {
       if (ini - desde >= 60) huecos.push(`de ${horaHablada(enHora(desde))} a ${horaHablada(enHora(ini))}`)
       desde = Math.max(desde, fin)
     }
@@ -288,23 +306,22 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
     const inicio = /proxima|que viene/.test(n) ? sumarDias(hoy, 7 - ((new Date(`${hoy}T12:00`).getDay() + 6) % 7)) : hoy
     const largo = inicio === hoy ? 7 - ((new Date(`${hoy}T12:00`).getDay() + 6) % 7) : 7
     const dias = Array.from({ length: largo }, (_, i) => sumarDias(inicio, i))
-      .map(f => [f, delDia(p, f).filter(o => !o.estado)] as const).filter(([, os]) => os.length)
+      .map(f => [f, todoEl(f).filter(o => !o.estado)] as const).filter(([, os]) => os.length)
     return { texto: dias.length ? dias.map(([f, os]) => `${cuando(f, hoy)}: ${lista(os.map(o => o.titulo), 5)}.`.replace(/^./, c => c.toUpperCase())).join(' ') : 'No tenés nada anotado para esa semana.' }
   }
   if (/sigue|proxim|despues|ahora/.test(n) && !fechaDe(t)) {
-    const reloj = ahora.toTimeString().slice(0, 5)
-    const o = [...delDia(p, hoy).filter(x => !x.estado && (!x.hora || x.hora >= reloj)), ...delDia(p, sumarDias(hoy, 1)).filter(x => !x.estado)][0]
-    return o ? { texto: `Lo próximo es ${o.titulo}${o.hora ? `, ${cuando(o.fecha, hoy)} a ${horaHablada(o.hora)}` : `, ${cuando(o.fecha, hoy)}, sin hora`}.`, ultima: { id: o.actividad.id, fecha: o.fecha } }
+    const o = [...todoEl(hoy).filter(x => !x.estado && (!x.hora || x.hora >= ahora.toTimeString().slice(0, 5))), ...todoEl(sumarDias(hoy, 1)).filter(x => !x.estado)][0]
+    return o ? { texto: `Lo próximo es ${o.titulo}${o.hora ? `, ${cuando(o.fecha, hoy)} a ${horaHablada(o.hora)}` : `, ${cuando(o.fecha, hoy)}, sin hora`}.`, ultima: recordable(o) }
       : { texto: 'No tenés nada más por hoy ni para mañana.' }
   }
   if (comer(/^(?:cuando|a que hora)(?: (?:es|son|tengo|hay|empieza|me toca))?\b/)) {
     const d = interpretar(`x ${t}`, hoy, []), titulo = d.titulo.replace(/^x\s*/i, '')
-    const o = buscar(p, titulo, hoy, d.fecha, false)
+    const o = buscar(p, titulo, hoy, d.fecha, false, eventos)
     if (!o) return no(titulo)
-    return { texto: o.fecha ? `${o.titulo} es ${cuando(o.fecha, hoy)}${o.hora ? ` a ${horaHablada(o.hora)}` : ', sin hora'}.` : `${o.titulo} está en la bandeja, todavía sin día.`, ultima: { id: o.actividad.id, fecha: o.fecha } }
+    return { texto: o.fecha ? `${o.titulo} es ${cuando(o.fecha, hoy)}${o.hora ? ` a ${horaHablada(o.hora)}` : ', sin hora'}.` : `${o.titulo} está en la bandeja, todavía sin día.`, ultima: recordable(o) }
   }
   const fecha = fechaDe(t)
   const directa = n.split(' ').length <= 7 && /^(?:y )?(?:que|cual(?:es)?|decime|dime|contame|cuentame|leeme|resumi|tengo|hay)?\s*(?:son |es |las |los |mis? |cosas |tareas |actividades |algo )*(?:tengo|hay|me (?:falta|queda|toca)|falta|queda|dia|agenda|pendientes?|resumen)\b(?! de\b)/.test(n)
-  if (fecha || /tengo|hay|falta|queda|toca|dia\b|agenda|pendiente|hacer|resum|lee/.test(n)) return { texto: resumen(p, fecha ?? hoy, hoy), dudosa: !directa }
+  if (fecha || /tengo|hay|falta|queda|toca|dia\b|agenda|pendiente|hacer|resum|lee/.test(n)) return { texto: resumen(p, fecha ?? hoy, hoy, eventos), dudosa: !directa }
   return { dudosa: true, texto: `Eso todavía no lo sé responder. ${ayuda}` }
 }

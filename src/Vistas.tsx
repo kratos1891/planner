@@ -5,12 +5,12 @@ import type { Categoria, Ocurrencia } from './datos'
 export type Modo = 'dia' | 'semana' | 'mes'
 export type Filtro = { ocultas: string[]; sinHechas: boolean } // '' en ocultas = lo que no tiene categoría
 export const sinFiltro: Filtro = { ocultas: [], sinHechas: false }
-export const pasaFiltro = (f: Filtro) => (o: Ocurrencia) => !f.ocultas.includes(o.categoria ?? '') && !(f.sinHechas && o.estado === 'hecha')
+export const pasaFiltro = (f: Filtro) => (o: Ocurrencia) => !f.ocultas.includes(o.evento ? 'google' : o.categoria ?? '') && !(f.sinHechas && o.estado === 'hecha')
 
-type Props = { modo: Modo; elegir: (m: Modo) => void; filtro: Filtro; filtrar: (f: Filtro) => void; categorias: Categoria[]; soloFiltro?: boolean }
+type Props = { modo: Modo; elegir: (m: Modo) => void; filtro: Filtro; filtrar: (f: Filtro) => void; categorias: Categoria[]; soloFiltro?: boolean; google?: boolean }
 
 /** Día, Semana o Mes, y qué se muestra en cada uno. */
-export default function Vistas({ modo, elegir, filtro, filtrar, categorias, soloFiltro }: Props) {
+export default function Vistas({ modo, elegir, filtro, filtrar, categorias, soloFiltro, google }: Props) {
   const [abierto, setAbierto] = useState(false)
   const activos = filtro.ocultas.length + Number(filtro.sinHechas)
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function Vistas({ modo, elegir, filtro, filtrar, categorias, solo
           <>
             <div className="fixed inset-0 z-40" onClick={() => setAbierto(false)} />
             <div className="entra absolute top-full right-0 z-50 mt-2 w-60 rounded-2xl border border-linea bg-panel p-2 shadow-2xl">
-              {[...categorias, { id: '', nombre: 'Sin categoría', color: 'var(--color-marca)' }].map(c => (
+              {[...categorias, { id: '', nombre: 'Sin categoría', color: 'var(--color-marca)' }, ...(google ? [{ id: 'google', nombre: 'Google Calendar', color: '#5b9bff' }] : [])].map(c => (
                 <label key={c.id} className={opcion}>
                   <input type="checkbox" className="size-4 accent-marca" checked={!filtro.ocultas.includes(c.id)}
                     onChange={e => filtrar({ ...filtro, ocultas: e.target.checked ? filtro.ocultas.filter(x => x !== c.id) : [...filtro.ocultas, c.id] })} />

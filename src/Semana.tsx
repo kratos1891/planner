@@ -5,11 +5,14 @@ import { Icono } from './iconos'
 import { horario } from './Tarjeta'
 import Vistas, { Mover, pasaFiltro, type Filtro, type Modo } from './Vistas'
 import { aFecha, bandeja, clave, delDia, enHora, enMinutos, nombreDia, numeroDeSemana, semanaDe, seRepite, sumarDias, textoMinutos, type Ocurrencia, type Planner } from './datos'
+import { juntar, type Eventos } from './eventos'
 import { acomodar, lunesDe, SIN_DURACION } from './semana'
 import { useArrastre, type Destino } from './useArrastre'
 
 type Props = {
   plan: Planner
+  eventos: Eventos
+  google: boolean
   ahora: Date
   dia: Date
   setDia: (d: Date) => void
@@ -25,11 +28,12 @@ type Props = {
 const parte = (min: number) => `${(min / 1440) * 100}%`
 
 /** La columna tiene las 24 horas. En PC se estira para que de 8 a 24 entre en la pantalla. */
-export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, modo: pedido, elegir, filtro, filtrar }: Props) {
+export default function Semana({ plan, eventos, google, ahora, dia, setDia, nueva, abrir, mover, modo: pedido, elegir, filtro, filtrar }: Props) {
   const movil = useMovil()
   const modo = movil ? 'dia' : pedido // en el celular, un día por vez y los siete arriba
   const caja = useRef<HTMLDivElement>(null)
   const { arrastre, empezar, recien } = useArrastre(caja, mover)
+  const enHueco = useRef(true) // apretar sobre algo y soltar al lado no es tocar un hueco
   const { clima } = useClima()
   const hoy = clave(ahora)
   const salto = modo === 'dia' ? 1 : 7
@@ -40,10 +44,10 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
   const esperando = bandeja(plan)
   const minuto = ahora.getHours() * 60 + ahora.getMinutes()
   const destino = arrastre?.destino
-  const ver = (f: string) => delDia(plan, f).filter(pasaFiltro(filtro))
+  const ver = (f: string) => juntar(delDia(plan, f), eventos(f)).filter(pasaFiltro(filtro))
   const siete = movil ? semanaDe(primero) : []
   const irA = (f: string) => setDia(aFecha(f))
-  const todas = dias.flatMap(ver)
+  const todas = dias.flatMap(ver).filter(o => !o.evento)
   const faltan = todas.filter(o => !o.estado).length
 
   // Al abrir se ve desde las 8; más tarde solo si la hora actual quedaría afuera
@@ -57,15 +61,16 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [primero, modo])
 
-  const tono = (o: Ocurrencia) => ({ '--tono': plan.categorias.find(c => c.id === o.categoria)?.color ?? 'var(--color-marca)' }) as React.CSSProperties
+  const tono = (o: Ocurrencia) => ({ '--tono': o.evento?.color ?? plan.categorias.find(c => c.id === o.categoria)?.color ?? 'var(--color-marca)' }) as React.CSSProperties
   const es = (o: Ocurrencia) => arrastre?.o.actividad.id === o.actividad.id && arrastre.o.fecha === o.fecha
   const tocar = (f: () => void) => () => { if (!recien.current) f() }
-  const comun = 'bloque arrastrable overflow-hidden rounded-lg border-l-4 px-1.5 text-left text-white select-none'
+  const comun = (o: Ocurrencia) => `${o.evento ? 'ajeno border' : 'bloque arrastrable text-white'} overflow-hidden rounded-lg border-l-4 px-1.5 text-left select-none`
+  const nombrar = (o: Ocurrencia) => `${o.evento ? 'Ver' : 'Editar'} ${o.titulo}`
   const apagada = (o: Ocurrencia) => es(o) ? 'opacity-30' : o.estado ? 'opacity-55' : ''
 
   const ficha = (o: Ocurrencia, clase = '') => (
-    <button key={o.actividad.id} onPointerDown={e => empezar(e, o, 'mover')} onClick={tocar(() => abrir(o))} style={tono(o)}
-      aria-label={`Editar ${o.titulo}`} className={`${comun} block truncate py-1 text-xs ${o.estado === 'hecha' ? 'line-through' : ''} ${apagada(o)} ${clase}`}>{o.titulo}</button>
+    <button key={o.actividad.id} onPointerDown={e => { if (!o.evento) empezar(e, o, 'mover') }} onClick={tocar(() => abrir(o))} style={tono(o)}
+      aria-label={nombrar(o)} className={`${comun(o)} block truncate py-1 text-xs ${o.estado === 'hecha' ? 'line-through' : ''} ${apagada(o)} ${clase}`}>{o.titulo}</button>
   )
   const sobre = (fecha: string) => destino && arrastre.modo === 'mover' && destino.fecha === fecha && !destino.hora ? 'bg-acento/25' : ''
   const señal = (o: Ocurrencia) => o.estado === 'hecha' ? 'tilde' : o.enlace ? 'camara' : o.prioridad ? 'bandera' : seRepite(o.actividad) ? 'repetir' : undefined
@@ -81,7 +86,7 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
             <button aria-label="Semana anterior" onClick={() => irA(sumarDias(primero, -7))} className="grid h-10 w-8 place-items-center text-2xl text-suave">‹</button>
             <button onClick={() => setDia(new Date())} aria-label="Volver a hoy" className="text-[0.95rem] font-medium whitespace-nowrap">{nombreDia(siete[0], { day: 'numeric', month: 'short' })} - {nombreDia(siete[6], { day: 'numeric', month: 'short' })}</button>
             <button aria-label="Semana siguiente" onClick={() => irA(sumarDias(primero, 7))} className="grid h-10 w-8 place-items-center text-2xl text-suave">›</button>
-            <Vistas soloFiltro modo={modo} elegir={elegir} filtro={filtro} filtrar={filtrar} categorias={plan.categorias} />
+            <Vistas soloFiltro modo={modo} elegir={elegir} filtro={filtro} filtrar={filtrar} categorias={plan.categorias} google={google} />
           </div>
           <section data-dia="" aria-label="Bandeja" className={`mt-2 flex min-h-10 max-w-full items-center gap-2 self-start overflow-x-auto rounded-xl border border-linea bg-ficha px-3 py-1.5 text-sm transition-colors ${sobre('')}`}>
             <Icono de="bandeja" className="size-4 text-suave" /><h2 className="shrink-0 text-suave">{esperando.length ? `${esperando.length} en bandeja:` : 'Bandeja vacía'}</h2>
@@ -115,7 +120,7 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <p className="text-sm text-suave max-md:hidden">{todas.length} {todas.length === 1 ? 'actividad programada' : 'actividades programadas'} · {faltan} {faltan === 1 ? 'pendiente' : 'pendientes'}</p>
-        <Vistas modo={modo} elegir={elegir} filtro={filtro} filtrar={filtrar} categorias={plan.categorias} />
+        <Vistas modo={modo} elegir={elegir} filtro={filtro} filtrar={filtrar} categorias={plan.categorias} google={google} />
       </div>
       </>}
 
@@ -123,7 +128,7 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
         <div className="grid w-max min-w-full" style={{ gridTemplateColumns: `3rem repeat(${salto}, minmax(6.6rem, 1fr))` }}>
           <div className={`sticky top-0 left-0 z-30 border-linea bg-panel ${movil && !ver(primero).some(o => !o.hora) ? '' : 'border-b'}`} />
           {dias.map(f => {
-            const os = ver(f), sinHora = os.filter(o => !o.hora), min = os.reduce((n, o) => n + (o.minutos ?? 0), 0)
+            const todo = ver(f), sinHora = todo.filter(o => !o.hora), os = todo.filter(o => !o.evento), min = os.reduce((n, o) => n + (o.minutos ?? 0), 0)
             return (
               <div key={f} data-dia={f} className={`sticky top-0 z-20 min-w-0 border-linea bg-panel ${movil && !sinHora.length ? '' : 'border-b border-l'}`}>
                 <div className={`h-full space-y-1 transition-colors ${movil && !sinHora.length ? '' : 'p-1'} ${sobre(f)}`}>
@@ -131,7 +136,7 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
                     className={`relative w-full rounded-lg border-2 py-1 ${f === hoy ? 'border-marca bg-marca/15' : 'border-transparent hover:bg-ficha'}`}>
                     {f === hoy && <span className="absolute top-1.5 left-2 flex items-center gap-1 text-xs text-acento max-xl:hidden"><span className="size-1.5 rounded-full bg-acento" />Hoy</span>}
                     <span className="block text-sm leading-5 font-bold first-letter:uppercase">{nombreDia(f, { weekday: 'short' }).replace('.', '')} {Number(f.slice(8))}</span>
-                    <span className="block text-xs text-suave">{os.length ? `${min ? `${(min / 60).toFixed(1).replace('.0', '')} h · ` : ''}${os.length} tar` : 'Libre'}</span>
+                    <span className="block text-xs text-suave">{os.length ? `${min ? `${(min / 60).toFixed(1).replace('.0', '')} h · ` : ''}${os.length} tar` : todo.length ? `${todo.length} de Google` : 'Libre'}</span>
                   </button>}
                   {sinHora.length > 0 && <div className="max-h-16 space-y-1 overflow-y-auto">{sinHora.map(o => ficha(o, 'w-full'))}</div>}
                 </div>
@@ -146,8 +151,9 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
             const viene = destino?.fecha === f && destino.hora ? destino : undefined
             return (
               <div key={f} data-dia={f} data-horas="" className={`horas alto-dia relative min-w-0 border-l border-linea ${f === hoy ? 'bg-marca/8' : ''}`}
+                onPointerDown={e => { enHueco.current = e.target === e.currentTarget }}
                 onClick={e => {
-                  if (e.target !== e.currentTarget || recien.current) return
+                  if (e.target !== e.currentTarget || !enHueco.current || recien.current) return
                   const r = e.currentTarget.getBoundingClientRect()
                   nueva(f, enHora(Math.min(1410, Math.floor((e.clientY - r.top) / r.height * 48) * 30)))
                 }}>
@@ -156,16 +162,16 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
                   return (
                     <div key={o.actividad.id} className={`absolute p-px md:px-1 ${apagada(o)}`}
                       style={{ top: parte(inicio), height: parte(largo), left: `${(columna / columnas) * 100}%`, paddingRight: movil && columna === columnas - 1 ? 16 : undefined, width: `${100 / columnas}%` }}>
-                      <button onPointerDown={e => empezar(e, o, 'mover')} onClick={tocar(() => abrir(o))} style={tono(o)}
-                        aria-label={`Editar ${o.titulo}, ${o.hora}`} className={`${comun} flex size-full cursor-grab flex-col justify-start leading-4 md:px-2 ${largo >= 75 ? 'py-1' : ''}`}>
+                      <button onPointerDown={e => { if (!o.evento) empezar(e, o, 'mover') }} onClick={tocar(() => abrir(o))} style={tono(o)}
+                        aria-label={`${nombrar(o)}, ${o.hora}`} className={`${comun(o)} flex size-full ${o.evento ? '' : 'cursor-grab'} flex-col justify-start leading-4 md:px-2 ${largo >= 75 ? 'py-1' : ''}`}>
                         {largo >= 50 && <span className="flex w-full shrink-0 items-center text-[0.7rem] leading-3.5 tabular-nums opacity-85"><span className="truncate">{horario(o)}</span>{s && <span className="ml-auto max-xl:hidden max-md:block"><Icono de={s} className="size-3.5" /></span>}</span>}
                         <span className={`w-full text-[0.82rem] font-medium ${largo < 100 ? 'shrink-0 truncate' : 'break-words'} ${o.estado === 'hecha' ? 'line-through' : ''}`}>{o.titulo}</span>
-                        {largo >= (movil ? 60 : 100) && <span className="w-full truncate text-[0.7rem] opacity-85">{plan.categorias.find(c => c.id === o.categoria)?.nombre}</span>}
+                        {largo >= (movil ? 60 : 100) && <span className="w-full truncate text-[0.7rem] opacity-85">{o.evento ? o.evento.lugar : plan.categorias.find(c => c.id === o.categoria)?.nombre}</span>}
                       </button>
-                      <span aria-hidden="true" onPointerDown={e => empezar(e, o, 'estirar')}
+                      {!o.evento && <span aria-hidden="true" onPointerDown={e => empezar(e, o, 'estirar')}
                         className="arrastrable group/borde absolute inset-x-0 bottom-0 grid h-2 cursor-ns-resize touch-none place-items-center">
                         <span className="h-0.5 w-6 rounded-full bg-white/50 md:opacity-0 md:group-hover/borde:opacity-100" />
-                      </span>
+                      </span>}
                     </div>
                   )
                 })}

@@ -1,12 +1,14 @@
 import { alternar, bandeja, borrar, camposDe, crear, delDia, editar, hacerHoy, largoNotas, largoPaso, maximoPasos, nombreDia, puestoDe, seRepite, sumarDias, type Ocurrencia, type Planner, type Repeticion } from './datos'
+import { seguidos, type Eventos } from './eventos'
 import { vistas, type Vista } from './Navegacion'
 
 /** Lo que devuelve el modelo. Nada de esto se da por bueno sin revisarlo. */
 export type Accion = Partial<Record<'tipo' | 'id' | 'titulo' | 'fecha' | 'hora' | 'categoria' | 'vista' | 'unidad' | 'hasta' | 'notas', string | null> & { minutos: number | null; cada: number | null; puesto: number | null; dias: number[] | null; pasos: string[] | null }>
 
 /** La agenda en pocas palabras, con ids cortos para que el modelo pueda nombrar cada cosa. */
-export function agenda(p: Planner, ahora: Date, hoy: string, nombre: string) {
-  const filas = [...Array.from({ length: 18 }, (_, i) => sumarDias(hoy, i - 3)).flatMap(f => delDia(p, f)), ...bandeja(p)].slice(0, 90)
+export function agenda(p: Planner, ahora: Date, hoy: string, nombre: string, eventos: Eventos = () => []) {
+  const ajenos = seguidos(eventos, hoy, 15).slice(0, 40)
+  const filas = [...Array.from({ length: 18 }, (_, i) => sumarDias(hoy, i - 3)).flatMap(f => delDia(p, f)), ...bandeja(p)].slice(0, 90 - ajenos.length)
   const refs = new Map(filas.map((o, i) => [`a${i + 1}`, o]))
   const corto = (s: string, n: number) => s.replace(/[|\n]/g, ' ').slice(0, n)
   const texto = [
@@ -17,6 +19,8 @@ export function agenda(p: Planner, ahora: Date, hoy: string, nombre: string) {
     ...[...refs].map(([id, o]) => [id, o.fecha, o.hora ?? '', o.minutos ?? '', corto(o.titulo, 80), o.estado ?? (seRepite(o.actividad) ? 'pendiente, se repite' : 'pendiente'),
       ...(o.notas || o.pasos ? [corto(o.notas ?? '', 120)] : []), ...(o.pasos ? [corto(o.pasos.filter(p => !p.hecho).map(p => p.texto).join(', '), 160)] : [])].join(' | ')),
     ...(refs.size ? [] : ['(vacía)']),
+    ...(ajenos.length ? ['Eventos de Google Calendar (fecha | hora | minutos | título | lugar). Solo para leer, no se pueden cambiar:',
+      ...ajenos.map(o => [o.fecha, o.hora ?? 'todo el día', o.minutos ?? '', corto(o.titulo, 80), corto(o.evento?.lugar ?? '', 60)].join(' | '))] : []),
   ].join('\n')
   return { texto, refs }
 }

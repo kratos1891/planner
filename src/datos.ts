@@ -50,7 +50,9 @@ export type Planner = {
   perfil: Perfil
 }
 
-export type Ocurrencia = Campos & { actividad: Actividad; fecha: string; estado?: Estado }
+// `evento`: viene de Google Calendar. Se ve junto a lo tuyo, pero no se completa ni se cambia desde acá.
+export type Ocurrencia = Campos & { actividad: Actividad; fecha: string; estado?: Estado; evento?: EventoAjeno }
+export type EventoAjeno = { calendario: string; color: string; lugar?: string; libre?: boolean; desde: string; hasta: string } // primer y último día
 export type Alcance = 'dia' | 'siguientes'
 export type Datos = Campos & Repeticion & { fecha: string; hasta?: string }
 
@@ -203,12 +205,15 @@ export function ocurrenciaDe(p: Planner, a: Actividad, fecha: string): Ocurrenci
   return { ...camposDe(r?.campos ?? a), actividad: a, fecha, estado: r?.estado }
 }
 
+/** Primero lo que tiene hora. */
+export const porHora = (a: Ocurrencia, b: Ocurrencia) => (a.hora ?? '99').localeCompare(b.hora ?? '99')
+
 export function delDia(p: Planner, fecha: string): Ocurrencia[] {
   return p.actividades
     .filter(a => tocaEl(a, fecha))
     .map(a => ocurrenciaDe(p, a, fecha))
     .filter(o => o.estado !== 'movida' && o.estado !== 'borrada')
-    .sort((a, b) => (a.hora ?? '99').localeCompare(b.hora ?? '99') || (a.actividad.orden ?? 0) - (b.actividad.orden ?? 0))
+    .sort((a, b) => porHora(a, b) || (a.actividad.orden ?? 0) - (b.actividad.orden ?? 0))
 }
 
 /** Lo que todavía no tiene día, lo más nuevo primero. */

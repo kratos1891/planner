@@ -70,7 +70,7 @@ export function cambiar(f: (g: Guardado) => Guardado) {
 /** Al salir no queda en este dispositivo nada de la cuenta: ni el plan, ni copias viejas, ni la zona del clima. */
 export function vaciar() {
   cambiar(() => ({ plan: plannerInicial }))
-  for (const k of [`${nombre}-ilegible`, 'planner-v2', 'planner-tareas', 'planner-metas', 'planner-entrenos', 'planner-clima', 'planner-saludo']) {
+  for (const k of [`${nombre}-ilegible`, 'planner-v2', 'planner-tareas', 'planner-metas', 'planner-entrenos', 'planner-clima', 'planner-saludo', 'planner-google']) {
     try { localStorage.removeItem(k) } catch { /* bloqueado */ }
   }
 }

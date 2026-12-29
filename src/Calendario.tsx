@@ -1,11 +1,15 @@
 import { Icono } from './iconos'
+import { juntar, type Eventos } from './eventos'
 import { alternar, clave, delDia, nombreDia, numeroDeSemana, type Ocurrencia, type Planner } from './datos'
 import { horario } from './Tarjeta'
+import { TarjetaEvento } from './Evento'
 import { useMovil } from './useMovil'
 import Vistas, { Mover, pasaFiltro, type Filtro, type Modo } from './Vistas'
 
 type Props = {
   plan: Planner
+  eventos: Eventos
+  google: boolean
   hoy: string
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
   nueva: (fecha: string) => void
@@ -17,7 +21,7 @@ type Props = {
   filtrar: (f: Filtro) => void
 }
 
-export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setDia, elegir, filtro, filtrar }: Props) {
+export default function Calendario({ plan, eventos, google, hoy, cambiar, nueva, abrir, dia, setDia, elegir, filtro, filtrar }: Props) {
   const movil = useMovil()
   const año = dia.getFullYear()
   const mes = dia.getMonth()
@@ -25,9 +29,9 @@ export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setD
   const total = new Date(año, mes + 1, 0).getDate()
   const filas = Math.ceil((huecos + total) / 7)
   const elegido = clave(dia)
-  const ver = (f: string) => delDia(plan, f).filter(pasaFiltro(filtro))
-  const lista = ver(elegido)
-  const color = (o: Ocurrencia) => plan.categorias.find(c => c.id === o.categoria)?.color ?? 'var(--color-marca)'
+  const ver = (f: string) => juntar(delDia(plan, f), eventos(f)).filter(pasaFiltro(filtro))
+  const lista = ver(elegido), propias = lista.filter(o => !o.evento).length, ajenas = lista.length - propias
+  const color = (o: Ocurrencia) => o.evento?.color ?? plan.categorias.find(c => c.id === o.categoria)?.color ?? 'var(--color-marca)'
   const hueco = (k: string) => <span key={k} aria-hidden="true" className="rounded-xl border border-linea/40 bg-panel/20" />
 
   return (
@@ -39,7 +43,7 @@ export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setD
         </span>
         <div className="ml-auto"><Mover de="Mes" antes={() => setDia(new Date(año, mes - 1, 1))} hoy={() => setDia(new Date())} despues={() => setDia(new Date(año, mes + 1, 1))} /></div>
       </div>
-      <div className="mt-2 flex"><Vistas modo="mes" elegir={elegir} filtro={filtro} filtrar={filtrar} categorias={plan.categorias} /></div>
+      <div className="mt-2 flex"><Vistas modo="mes" elegir={elegir} filtro={filtro} filtrar={filtrar} categorias={plan.categorias} google={google} /></div>
 
       <div key={`${año}-${mes}`} data-guia="mes" style={{ '--filas': filas } as React.CSSProperties} className="entra mt-3 grid grid-cols-7 gap-1.5 md:gap-2">
         {['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map(d => <span key={d} className="text-center text-sm text-suave">{movil ? d[0].toUpperCase() : d}</span>)}
@@ -63,7 +67,7 @@ export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setD
                   {os.slice(0, 3).map(o => (
                     <span key={o.actividad.id} className={`flex max-w-full min-w-0 items-center gap-1 rounded-full px-1.5 text-[0.7rem] leading-4.5 ${o.estado ? 'line-through opacity-60' : ''}`}
                       style={{ background: `color-mix(in oklab, ${color(o)} 22%, transparent)`, color: `color-mix(in oklab, ${color(o)} var(--tinta), var(--color-texto))` }}>
-                      <span className="size-1.5 shrink-0 rounded-full" style={{ background: color(o) }} /><span className="truncate">{o.titulo}</span>
+                      <span className="size-1.5 shrink-0 rounded-full" style={o.evento ? { boxShadow: `inset 0 0 0 1.5px ${color(o)}` } : { background: color(o) }} /><span className="truncate">{o.titulo}</span>
                     </span>
                   ))}
                   {os.length > 3 && <span className="text-[0.7rem] leading-4.5 text-suave">+{os.length - 3}</span>}
@@ -77,12 +81,13 @@ export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setD
 
       <div data-guia="del-dia" className="mt-3 mb-3 flex flex-wrap items-center gap-3 border-t border-linea pt-3 max-md:-mx-4 max-md:px-4">
         <h2 className="text-lg font-bold first-letter:uppercase">{nombreDia(elegido)}</h2>
-        <p className="mr-auto text-sm text-suave">{elegido === hoy && 'Hoy · '}{lista.length} {lista.length === 1 ? 'actividad' : 'actividades'}</p>
+        <p className="mr-auto text-sm text-suave">{elegido === hoy && 'Hoy · '}{propias} {propias === 1 ? 'actividad' : 'actividades'}{ajenas > 0 && ` · ${ajenas} de Google`}</p>
         <button className="boton py-2 text-sm max-md:hidden" onClick={() => nueva(elegido)}>+ Agregar actividad</button>
       </div>
       {movil && (
         <ul key={`m${elegido}`} className="entra space-y-2.5">
           {lista.map(o => {
+            if (o.evento) return <li key={o.actividad.id}><TarjetaEvento o={o} abrir={() => abrir(o)} /></li>
             const hecha = o.estado === 'hecha', c = plan.categorias.find(x => x.id === o.categoria)
             return (
               <li key={o.actividad.id} className="flex items-center rounded-xl border border-linea bg-panel pr-3.5">
@@ -102,6 +107,7 @@ export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setD
       )}
       {!movil && <ul key={elegido} className="entra grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3">
         {lista.map(o => {
+          if (o.evento) return <li key={o.actividad.id} className="flex min-w-0"><TarjetaEvento o={o} abrir={() => abrir(o)} /></li>
           const hecha = o.estado === 'hecha'
           return (
             <li key={o.actividad.id} style={{ borderLeftColor: color(o) }} className="flex min-w-0 rounded-xl border border-l-3 border-linea bg-ficha hover:border-suave">
@@ -117,7 +123,7 @@ export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setD
           )
         })}
       </ul>}
-      {!lista.length && <p className="text-suave">{delDia(plan, elegido).length ? 'Los filtros ocultan lo que hay este día.' : 'Día libre, sin actividades.'}</p>}
+      {!lista.length && <p className="text-suave">{delDia(plan, elegido).length + eventos(elegido).length ? 'Los filtros ocultan lo que hay este día.' : 'Día libre, sin actividades.'}</p>}
     </>
   )
 }

@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type Form
 import { flushSync } from 'react-dom'
 import { pideTutorial, responder, saludo, type Ultima } from './reglas'
 import type { Planner } from './datos'
+import type { Eventos } from './eventos'
 import { agenda, preparar } from './libre'
 import { Microfono, type Vista } from './Navegacion'
 import { pedirAsistente } from './useNube'
@@ -9,7 +10,7 @@ import { callar, conGroq, decir, escuchar, habilitarSonido, leerAjustes, puedeEs
 
 type Props = {
   plan: Planner
-  ahora: Date
+  eventos: Eventos
   hoy: string
   nombre: string
   listo: boolean // los datos ya bajaron: antes no se sabe qué hay para hoy
@@ -37,7 +38,7 @@ export type Mando = { hablar: () => void; preguntar: (texto: string) => void; ce
 
 const cada = 30 * 60_000 // no repite el saludo al recargar
 
-export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, nombre, listo, usuario, boton, ir, cambiar, deshacer, tutorial }, mando) {
+export default forwardRef<Mando, Props>(function Asistente({ plan, eventos, hoy, nombre, listo, usuario, boton, ir, cambiar, deshacer, tutorial }, mando) {
   const [abierto, setAbierto] = useState(false)
   const [estado, setEstado] = useState<Estado>('quieto')
   const [dicho, setDicho] = useState('')
@@ -48,8 +49,8 @@ export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, n
   const charla = useRef<{ role: 'user' | 'assistant'; content: string }[]>([])
   const vuelta = useRef(0)
   // Entre que se habla y se responde pueden cambiar los datos: se usan los últimos
-  const datos = useRef({ plan, ahora, hoy, nombre, deshacer })
-  datos.current = { plan, ahora, hoy, nombre, deshacer }
+  const datos = useRef({ plan, eventos, hoy, nombre, deshacer })
+  datos.current = { plan, eventos, hoy, nombre, deshacer }
 
   const contar = async (texto: string) => {
     const mia = ++vuelta.current
@@ -63,11 +64,11 @@ export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, n
 
   /** Lo que las reglas no saben lo responde Groq. Devuelve false si no pudo. */
   const preguntar = async (texto: string) => {
-    const { plan, hoy, nombre } = datos.current
+    const { plan, eventos, hoy, nombre } = datos.current
     const mia = ++vuelta.current
     setEstado('pensando')
     setRespuesta('')
-    const { texto: filas, refs } = agenda(plan, new Date(), hoy, nombre)
+    const { texto: filas, refs } = agenda(plan, new Date(), hoy, nombre, eventos)
     try {
       const r = await pedirAsistente({ pregunta: texto, agenda: filas, historial: charla.current })
       const dicho = typeof r?.respuesta === 'string' ? r.respuesta.trim() : ''
@@ -90,10 +91,10 @@ export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, n
   }
 
   const atender = async (texto: string) => {
-    const { plan, hoy, nombre, deshacer } = datos.current
+    const { plan, eventos, hoy, nombre, deshacer } = datos.current
     setDicho(texto)
     if (pideTutorial(texto)) { cerrar(); return tutorial() }
-    const r = responder(texto, plan, new Date(), hoy, nombre, ultima.current)
+    const r = responder(texto, plan, new Date(), hoy, nombre, ultima.current, eventos)
     if (r.dudosa && conGroq() && await preguntar(texto)) return
     charla.current = [...charla.current, { role: 'user' as const, content: texto }, { role: 'assistant' as const, content: r.texto }].slice(-6)
     if (r.ultima) ultima.current = r.ultima
@@ -162,7 +163,7 @@ export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, n
       localStorage.setItem('planner-saludo', String(Date.now()))
     } catch { /* sin guardar, saluda igual */ }
     setAbierto(true)
-    void contar(saludo(plan, new Date(), hoy, nombre))
+    void contar(saludo(plan, new Date(), hoy, nombre, eventos))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listo])
   useEffect(() => () => { escucha.current?.cancelar(); callar() }, [])

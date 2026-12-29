@@ -6,6 +6,8 @@ import BarraMovil from './BarraMovil'
 import { useMovil } from './useMovil'
 import Preguntar from './Preguntar'
 import Tarjeta from './Tarjeta'
+import { TarjetaEvento } from './Evento'
+import { juntar } from './eventos'
 import { Icono } from './iconos'
 import type { Vista } from './Navegacion'
 import { useClima } from './clima'
@@ -14,6 +16,7 @@ import { alternar, clave, delDia, marcar, nombreDia, numeroDeSemana, enHora, num
 
 type Props = {
   plan: Planner
+  eventos: Ocurrencia[] // los de Google, de hoy
   ahora: Date
   nombre: string
   avatar: ReactNode
@@ -32,7 +35,7 @@ type Props = {
   hablar: () => void
 }
 
-export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAvisos, buscar, ayuda, novedades, verDia, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
+export default function Hoy({ plan, eventos, ahora, nombre, avatar, avatarChico, verAvisos, buscar, ayuda, novedades, verDia, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
   const [cerrando, setCerrando] = useState(false)
   const { clima, activar } = useClima()
   const movil = useMovil()
@@ -76,7 +79,8 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
   const dato = 'flex shrink-0 items-center gap-2 rounded-lg border border-linea bg-panel px-3 py-1.5 text-sm'
 
   const reloj = enHora(h * 60 + ahora.getMinutes())
-  const proxima = pendientes.find(o => o.hora && o.hora >= reloj)
+  const todo = juntar(lista, eventos)
+  const proxima = todo.find(o => !o.estado && o.hora && o.hora >= reloj)
   const tuDia = (
     <>
       {atrasadas.length > 0 && (
@@ -85,16 +89,16 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
           {preguntas(atrasadas, hoy)}
         </section>
       )}
-      {lista.length === 0 && (
+      {todo.length === 0 && (
         <div data-guia="dia-vacio" className="rounded-xl border border-linea bg-ficha p-6 text-center">
           <p className="font-bold">No tenés nada para hoy</p>
           <p className="mt-1 text-sm text-suave">Agregá lo que quieras hacer, con o sin hora.</p>
         </div>
       )}
-      <ul data-guia={lista.length ? 'dia' : undefined} className="space-y-2 max-md:space-y-2.5">
-        {lista.map((o, i) => (
+      <ul data-guia={todo.length ? 'dia' : undefined} className="space-y-2 max-md:space-y-2.5">
+        {todo.map((o, i) => (
           <li key={o.actividad.id} className="entra" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-            <Tarjeta compacta={movil} o={o} categorias={plan.categorias} alternar={() => completar(o)} abrir={() => abrir(o)} enfocar={() => enfocar(o)} tildar={i => cambiar(p => tildar(p, o, i))} />
+            {o.evento ? <TarjetaEvento o={o} abrir={() => abrir(o)} /> : <Tarjeta compacta={movil} o={o} categorias={plan.categorias} alternar={() => completar(o)} abrir={() => abrir(o)} enfocar={() => enfocar(o)} tildar={i => cambiar(p => tildar(p, o, i))} />}
           </li>
         ))}
       </ul>
@@ -200,7 +204,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
         <section data-guia="bloques" className="tarjeta flex min-h-0 flex-col">
           <h2 className="font-bold">Bloques de Tiempo & Horario</h2>
           <p className="text-xs text-suave">Tocá un hueco para ocuparlo</p>
-          <BloquesDeHoy plan={plan} hoy={hoy} ahora={ahora} nueva={nueva} abrir={abrir} />
+          <BloquesDeHoy plan={plan} eventos={eventos} hoy={hoy} ahora={ahora} nueva={nueva} abrir={abrir} />
         </section>
 
         <div className="flex min-h-0 flex-col gap-4 lg:col-span-2 lg:grid lg:grid-cols-2 xl:col-span-1 xl:flex">
