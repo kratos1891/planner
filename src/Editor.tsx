@@ -2,14 +2,15 @@ import { useState, type FormEvent } from 'react'
 import { textoAvisos } from './avisos'
 import ElegirAvisos from './ElegirAvisos'
 import { claseHoja, useHoja } from './useHoja'
-import type { Alcance, Categoria, Datos, Ocurrencia } from './datos'
-
-const semana = [[1, 'L', 'lunes'], [2, 'M', 'martes'], [3, 'X', 'miércoles'], [4, 'J', 'jueves'], [5, 'V', 'viernes'], [6, 'S', 'sábado'], [0, 'D', 'domingo']] as const
+import Pasos, { sinVacios } from './Pasos'
+import Repetir, { juntar, separar } from './Repetir'
+import { largoNotas, seRepite, type Alcance, type Categoria, type Datos, type Ocurrencia } from './datos'
 
 type Props = {
   o?: Ocurrencia // sin ocurrencia = actividad nueva
   inicial?: Datos // lo que ya se escribió en la carga rápida
   fecha: string // vacía = bandeja
+  hoy: string
   categorias: Categoria[]
   avisosDeSiempre: number[]
   guardar: (d: Datos, alcance: Alcance) => void
@@ -17,15 +18,19 @@ type Props = {
   cerrar: () => void
 }
 
-export default function Editor({ o, inicial, fecha, categorias, avisosDeSiempre, guardar, borrar, cerrar }: Props) {
+export default function Editor({ o, inicial, fecha, hoy, categorias, avisosDeSiempre, guardar, borrar, cerrar }: Props) {
   const { hoja, salir } = useHoja(cerrar)
   const [categoria, setCategoria] = useState((o ?? inicial)?.categoria)
-  const [dias, setDias] = useState<number[]>(o?.actividad.dias ?? inicial?.dias ?? [])
+  const [dia, setDia] = useState(fecha)
+  const [repite, setRepite] = useState(() => separar(o?.actividad ?? inicial, fecha))
+  const [pasos, setPasos] = useState((o ?? inicial)?.pasos ?? [])
   const [prioridad, setPrioridad] = useState((o ?? inicial)?.prioridad)
   const [avisos, setAvisos] = useState((o ?? inicial)?.avisos) // sin definir = los de siempre
   const [alcance, setAlcance] = useState<Alcance>('dia')
-  const esRutina = !!o?.actividad.dias
+  const esRutina = !!o && seRepite(o.actividad)
   const soloDia = esRutina && alcance === 'dia'
+  // Lo del 31, visto desde un mes más corto, sigue siendo del 31
+  const numero = dia !== fecha ? 0 : (esRutina && o.actividad.cadaMeses ? o.actividad.delMes ?? Number(o.actividad.desde.slice(8)) : inicial?.delMes) ?? 0
 
   const enviar = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -38,10 +43,12 @@ export default function Editor({ o, inicial, fecha, categorias, avisosDeSiempre,
       prioridad,
       avisos,
       enlace: String(d.get('enlace')).trim() || undefined,
-      fecha: String(d.get('fecha')),
+      notas: String(d.get('notas')).trim() || undefined,
+      pasos: sinVacios(pasos),
+      fecha: dia,
       hora: String(d.get('hora')) || undefined,
       minutos: Number(d.get('minutos')) || undefined,
-      dias: soloDia ? undefined : dias,
+      ...(!soloDia && { hasta: undefined, ...juntar(repite, dia || hoy, numero) }),
     }, alcance)
   }
 
@@ -66,8 +73,8 @@ export default function Editor({ o, inicial, fecha, categorias, avisosDeSiempre,
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <label className="col-span-2 text-sm text-suave">{dias.length && !soloDia ? 'Empieza el' : esRutina ? 'Día' : 'Día (vacío: queda en la bandeja)'}
-            <input name="fecha" type="date" required={esRutina} defaultValue={fecha} className="campo mt-1 text-texto" />
+          <label className="col-span-2 text-sm text-suave">{repite.modo !== 'no' && !soloDia ? 'Empieza el' : esRutina ? 'Día' : 'Día (vacío: queda en la bandeja)'}
+            <input type="date" required={esRutina} value={dia} onChange={e => setDia(e.target.value)} className="campo mt-1 text-texto" />
           </label>
           <label className="text-sm text-suave">Hora (opcional)
             <input name="hora" type="time" defaultValue={(o ?? inicial)?.hora} className="campo mt-1 text-texto" />
@@ -76,6 +83,8 @@ export default function Editor({ o, inicial, fecha, categorias, avisosDeSiempre,
             <input name="minutos" type="number" inputMode="numeric" min="1" max="1440" defaultValue={(o ?? inicial)?.minutos} className="campo mt-1 text-texto" />
           </label>
         </div>
+
+        {!soloDia && <Repetir valor={repite} elegir={setRepite} fecha={dia || hoy} hoy={hoy} numero={numero} />}
 
         <fieldset>
           <legend className="mb-2 text-sm text-suave">Categoría</legend>
@@ -90,6 +99,11 @@ export default function Editor({ o, inicial, fecha, categorias, avisosDeSiempre,
         </fieldset>
 
         <button type="button" aria-pressed={prioridad === 'alta'} onClick={() => setPrioridad(prioridad ? undefined : 'alta')} className={chip(prioridad === 'alta')}>⚡ Alta prioridad</button>
+        {/* En "este y los siguientes" se cambia la lista de siempre: lo tildado es de cada día */}
+        <Pasos pasos={pasos} cambiar={setPasos} conTilde={!!o && (!esRutina || soloDia)} />
+        <label className="block text-sm text-suave">Notas (opcional)
+          <textarea name="notas" rows={2} maxLength={largoNotas} defaultValue={(o ?? inicial)?.notas} placeholder="Direcciones, datos, lo que no quieras olvidar" className="campo mt-1 max-h-60 field-sizing-content text-texto" />
+        </label>
         <details>
           <summary className="cursor-pointer py-1 text-sm text-suave">🔔 Avisos: <span className="text-texto">{textoAvisos(avisos ?? avisosDeSiempre)}</span></summary>
           <div className="mt-3">
@@ -101,21 +115,6 @@ export default function Editor({ o, inicial, fecha, categorias, avisosDeSiempre,
         <label className="block text-sm text-suave">Enlace (opcional)
           <input name="enlace" type="url" pattern="https?://.+" maxLength={500} defaultValue={(o ?? inicial)?.enlace} placeholder="https://meet.google.com/…" className="campo mt-1 text-texto" />
         </label>
-
-        {!soloDia && (
-          <fieldset>
-            <legend className="mb-2 text-sm text-suave">Se repite (opcional)</legend>
-            <div className="flex justify-between gap-1">
-              {semana.map(([n, letra, nombre]) => (
-                <button key={n} type="button" aria-label={nombre} aria-pressed={dias.includes(n)}
-                  onClick={() => setDias(dias.includes(n) ? dias.filter(x => x !== n) : [...dias, n])}
-                  className={`size-10 rounded-full border font-bold transition-colors ${dias.includes(n) ? 'border-acento bg-acento text-fondo' : 'border-linea text-suave'}`}>
-                  {letra}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        )}
 
         <div className="sticky -bottom-5 -mx-5 -mb-5 flex gap-2 border-t border-linea bg-panel px-5 py-3">
           {o && <button type="button" onClick={() => borrar(alcance)} className="boton">Borrar</button>}

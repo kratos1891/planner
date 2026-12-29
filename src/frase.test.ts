@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { plannerInicial } from './datos'
+import { plannerInicial, textoPlan } from './datos'
 import { interpretar } from './frase'
 
 const hoy = '2026-12-29' // martes
@@ -55,6 +55,17 @@ it.each([
   ['desayuno mañana a las 6', ['Desayuno', '2026-12-30', '06:00', _, _, _]],
   ['turno el lunes de la semana que viene a las 10', ['Turno', '2027-01-04', '10:00', _, _, _]],
   ['mañana', ['mañana', _, _, _, _, _]],
+  ['cada mañana meditar a las 7', ['Meditar', _, '07:00', _, '0123456', _]],
+  ['cada noche a las 10 leer', ['Leer', _, '22:00', _, '0123456', _]],
+  ['leer cada día 10 páginas', ['Leer 10 páginas', _, _, _, '0123456', _]],
+  ['tomar ibuprofeno cada 8 horas', ['Tomar ibuprofeno cada 8 horas', _, _, _, _, _]],
+  ['cada vez que llueva sacar la ropa', ['Cada vez que llueva sacar la ropa', _, _, _, _, _]],
+  ['estudiar hasta las 10', ['Estudiar hasta las 10', _, _, _, _, _]],
+  ['informe mensual el viernes', ['Informe mensual', '2027-01-01', _, _, _, _]],
+  ['reunión semanal los lunes a las 10', ['Reunión semanal', _, '10:00', _, '1', _]],
+  ['turno el primer lunes de marzo', ['Turno', '2027-03-01', _, _, _, _]],
+  ['día de la madre el segundo domingo de mayo', ['Día de la madre', '2027-05-09', _, _, _, _]],
+  ['reunión el último viernes del mes que viene a las 19', ['Reunión', '2027-01-29', '19:00', _, _, _]],
 ])('%s', (texto, esperado) => expect(v(texto)).toEqual(esperado))
 
 it('entiende la prioridad y el enlace', () => {
@@ -69,4 +80,30 @@ it('cuenta desde ahora, y no pone en el pasado algo de hoy', () => {
   expect(a('sacar la pizza en 20 minutos')).toEqual(['Sacar la pizza', hoy, '23:30'])
   expect(interpretar('partido a las 8', hoy, [], new Date(2026, 11, 29, 14, 0)).hora).toBe('20:00')
   expect(interpretar('partido mañana a las 8', hoy, [], new Date(2026, 11, 29, 14, 0)).hora).toBe('08:00')
+})
+
+it.each([
+  ['pagar el alquiler todos los 10', 'Pagar el alquiler', 'todos los meses, el 10', undefined],
+  ['todos los 10 pagar el alquiler', 'Pagar el alquiler', 'todos los meses, el 10', undefined],
+  ['pagar expensas del 1 al 10 de cada mes', 'Pagar expensas del 1 al 10', 'todos los meses, el 1', undefined],
+  ['cobrar el último día hábil de cada mes', 'Cobrar el último día hábil', 'todos los meses, el último día', undefined],
+  ['ordenar el último fin de semana de cada mes', 'Ordenar', 'todos los meses, el último sábado', undefined],
+  ['pagar internet, mensual, el 12', 'Pagar internet', 'todos los meses, el 12', undefined],
+  ['cumple de Leo el 3 de marzo todos los años', 'Cumple de Leo', 'todos los años, el 3 de marzo', undefined],
+  ['control del auto cada 6 meses desde el 15 de enero', 'Control del auto', 'cada 6 meses, el 15, desde el viernes, 15 de enero', undefined],
+  ['gimnasio lunes y miércoles hasta el 30 de junio', 'Gimnasio', 'los lunes y miércoles, hasta el 30 de junio de 2027', undefined],
+  ['inglés martes y jueves 18:00 hasta julio', 'Inglés', 'los martes y jueves, hasta el 31 de julio de 2027', '18:00'],
+  ['regar cada 3 días a las 9', 'Regar', 'cada 3 días, desde hoy', '09:00'],
+  ['psicóloga semana por medio los jueves a las 18', 'Psicóloga', 'semana por medio, los jueves, desde el jueves, 31 de diciembre', '18:00'],
+])('se repite: %s', (texto, titulo, plan, hora) => {
+  const r = interpretar(texto, hoy, [], new Date(2026, 11, 29, 8, 0))
+  expect([r.titulo, textoPlan({ ...r, fecha: r.fecha ?? hoy }, hoy), r.hora]).toEqual([titulo, plan, hora])
+})
+
+it('lo del 31 o el 30 cae el último día en los meses más cortos', () => {
+  const r = (t: string, dia: string) => { const { fecha, delMes, cadaMeses } = interpretar(t, dia, []); return { fecha, delMes, cadaMeses } }
+  expect(r('cobrar el 31 de cada mes', '2027-02-10')).toEqual({ fecha: '2027-02-28', delMes: 31, cadaMeses: 1 })
+  expect(r('cobrar el 30 de cada mes', '2027-02-10')).toEqual({ fecha: '2027-02-28', delMes: 30, cadaMeses: 1 })
+  expect(r('cobrar el 30 de cada mes', '2027-01-31')).toEqual({ fecha: '2027-02-28', delMes: 30, cadaMeses: 1 })
+  expect(r('cobrar el 30 de cada mes', '2027-01-30')).toEqual({ fecha: '2027-01-30', delMes: undefined, cadaMeses: 1 })
 })

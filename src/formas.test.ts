@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { plannerInicial } from './datos'
+import { crear, plannerInicial, repeticionDe, type Repeticion } from './datos'
 import { interpretar, simple } from './frase'
 import { responder } from './reglas'
 
@@ -60,5 +60,45 @@ it('entiende la hora, dicha como sea', () => {
 
 it('no confunde el pedido con el nombre de la tarea', () => {
   const mal = antes.flatMap(a => ordenes.flatMap(o => tareas.flatMap(t => revisar(a + o(t, 'mañana', 'a las 14 horas'), t, '2026-12-30', '14:00', true))))
+  expect(mal).toEqual([])
+})
+
+// Cada cuánto se repite: lo que se guarda, desde qué día, y las formas de decirlo
+const cadaCuanto: [Repeticion, string, string[]][] = [
+  [{ cadaDias: 3 }, hoy, ['cada 3 días', 'cada tres días']],
+  [{ cadaDias: 3 }, '2026-12-30', ['cada 3 días desde mañana', 'cada tres días a partir de mañana', 'desde mañana cada 3 días']],
+  [{ cadaDias: 2 }, hoy, ['día por medio', 'un día sí y un día no', 'un día sí y otro no', 'cada dos días', 'cada 2 días', 'día de por medio', 'día sí, día no', 'un día sí, un día no', 'día por medio desde hoy']],
+  [{ dias: [2] }, hoy, ['todas las semanas', 'cada semana', 'una vez por semana', 'una vez a la semana', 'semanalmente', 'cada 7 días', 'los martes', 'todos los martes', 'cada martes', 'todas las semanas los martes', 'todas las semanas el martes', 'de forma semanal']],
+  [{ dias: [2], cadaSemanas: 2 }, hoy, ['cada 15 días', 'cada quince días', 'quincenalmente', 'semana por medio', 'semana de por medio', 'cada dos semanas', 'cada 2 semanas', 'cada 14 días', 'una semana sí y otra no', 'una semana sí y la otra no',
+    'martes por medio', 'un martes sí y otro no', 'cada dos martes', 'martes de por medio', 'semana por medio los martes', 'los martes semana por medio', 'semana por medio el martes', 'cada 15 días los martes', 'los martes cada dos semanas', 'de manera quincenal']],
+  [{ dias: [5], cadaSemanas: 2 }, '2027-01-01', ['viernes por medio', 'semana por medio los viernes', 'los viernes cada 15 días', 'cada dos semanas los viernes', 'un viernes sí y otro no', 'cada dos viernes']],
+  [{ dias: [1, 4], cadaSemanas: 2 }, '2026-12-31', ['semana por medio los lunes y jueves', 'lunes y jueves semana por medio', 'cada 15 días los lunes y los jueves']],
+  [{ dias: [2], cadaSemanas: 3 }, hoy, ['cada 3 semanas', 'cada tres semanas', 'cada 21 días']],
+  [{ cadaMeses: 1 }, '2027-01-10', ['el 10 de cada mes', 'todos los meses el 10', 'cada 10 del mes', 'los 10 de cada mes', 'el día 10 de cada mes', 'todos los meses el día 10', 'cada mes el 10', 'el diez de cada mes', 'una vez por mes el 10', 'mensualmente el 10',
+    'el 10 de todos los meses', 'todos los días 10 del mes', 'los días 10 de cada mes', 'todos los meses, el 10']],
+  [{ cadaMeses: 1 }, hoy, ['todos los meses', 'cada mes', 'una vez por mes', 'una vez al mes', 'mensualmente', 'de forma mensual', 'el 29 de cada mes']],
+  [{ cadaMeses: 1 }, '2026-12-31', ['el 31 de cada mes', 'a fin de cada mes', 'cada fin de mes', 'todos los fines de mes', 'el último día de cada mes', 'todos los meses el último día', 'todos los meses a fin de mes', 'el último día del mes todos los meses']],
+  [{ cadaMeses: 1 }, '2027-01-01', ['el primero de cada mes', 'el 1 de cada mes', 'a principio de cada mes', 'a principios de cada mes', 'cada principio de mes', 'todos los primero de mes']],
+  [{ cadaMeses: 1 }, '2027-01-15', ['a mediados de cada mes', 'a mitad de cada mes', 'los 15 de cada mes']],
+  [{ cadaMeses: 1, puesto: 1 }, '2027-01-04', ['el primer lunes de cada mes', 'todos los primeros lunes del mes', 'cada primer lunes', 'cada primer lunes del mes', 'todos los meses el primer lunes', 'el 1er lunes de cada mes', 'los primeros lunes de cada mes', 'el primer lunes de todos los meses', 'primer lunes de mes']],
+  [{ cadaMeses: 1, puesto: 2 }, '2027-01-12', ['el segundo martes de cada mes', 'el 2do martes de cada mes', 'todos los meses el segundo martes']],
+  [{ cadaMeses: 1, puesto: -1 }, '2027-01-29', ['el último viernes de cada mes', 'todos los últimos viernes del mes', 'cada último viernes', 'los últimos viernes de cada mes', 'todos los meses el último viernes']],
+  [{ cadaMeses: 2 }, hoy, ['cada dos meses', 'cada 2 meses', 'mes por medio', 'un mes sí y otro no', 'bimestralmente', 'mes de por medio']],
+  [{ cadaMeses: 3 }, hoy, ['cada 3 meses', 'cada tres meses', 'trimestralmente', 'cada trimestre']],
+  [{ cadaMeses: 3 }, '2027-01-10', ['cada 3 meses el 10', 'el 10 cada tres meses']],
+  [{ cadaMeses: 6 }, hoy, ['cada 6 meses', 'cada seis meses', 'semestralmente', 'cada semestre']],
+  [{ cadaMeses: 12 }, '2027-03-05', ['todos los 5 de marzo', 'cada 5 de marzo', 'el 5 de marzo todos los años', 'todos los años el 5 de marzo', 'el 5 de marzo de cada año', 'cada año el 5 de marzo', '5 de marzo todos los años', 'una vez al año el 5 de marzo', 'el 5/3 todos los años', 'todos los 5/3', 'anualmente el 5 de marzo', 'cada cinco de marzo']],
+  [{ cadaMeses: 12 }, hoy, ['todos los años', 'cada año', 'anualmente', 'una vez por año', 'cada 12 meses']],
+  [{ cadaMeses: 24 }, '2027-03-05', ['cada dos años el 5 de marzo', 'el 5 de marzo cada 2 años', 'año por medio el 5 de marzo']],
+  [{ cadaMeses: 12, puesto: 2 }, '2027-05-09', ['el segundo domingo de mayo de cada año', 'todos los años el segundo domingo de mayo', 'todos los segundos domingos de mayo', 'cada segundo domingo de mayo']],
+]
+
+it('entiende cada cuánto se repite, dicho como sea', () => {
+  const guardado = (a?: { titulo: string; desde: string; hora?: string } & Repeticion) => a ? [simple(a.titulo), a.desde, a.hora, JSON.stringify(repeticionDe(a))].join('|') : 'no se anotó'
+  const mal = cadaCuanto.flatMap(([repite, desde, formas]) => formas.flatMap(d => ordenes.flatMap(o => [['14:00', 'a las 14 horas'], ['14:30', 'a las 2 y media de la tarde'], ['', '']].flatMap(([hora, h]) => {
+    const t = tarea(), frase = o(t, d, h).replace(/(?:, )+$|^, /g, '').replace(/, , /, ', ').trim(), bien = [simple(t), desde, hora, JSON.stringify(repite)].join('|')
+    const r = interpretar(frase, hoy, [], ahora), q = responder(frase, plannerInicial, ahora, hoy).cambio?.(plannerInicial)
+    return [guardado(crear(plannerInicial, { ...r, fecha: r.fecha ?? hoy }).actividades[0]), guardado(q?.actividades[0])].filter(x => x !== bien).map(x => `${frase} → ${x}`)
+  }))))
   expect(mal).toEqual([])
 })

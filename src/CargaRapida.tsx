@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { nombreDia, sumarDias, textoDias, textoMinutos, type Categoria, type Datos } from './datos'
+import { nombreDia, seRepite, sumarDias, textoMinutos, textoPlan, type Categoria, type Datos } from './datos'
 import { interpretar } from './frase'
 import { claseHoja, useHoja } from './useHoja'
 
@@ -26,11 +26,11 @@ export default function CargaRapida({ fecha, hora, hoy, categorias, guardar, sum
   const campo = useRef<HTMLInputElement>(null)
   const [supuesta, setSupuesta] = useState(fecha)
 
-  const r = interpretar(texto, hoy, categorias)
+  const r = interpretar(texto, hoy, categorias), repite = seRepite(r)
   const conHora = r.hora ?? hora
-  const d: Datos = { ...r, hora: conHora, fecha: r.fecha ?? (supuesta || (conHora || r.dias ? hoy : '')) }
+  const d: Datos = { ...r, hora: conHora, fecha: r.fecha ?? (supuesta || (conHora || repite ? hoy : '')) }
   const c = categorias.find(x => x.id === r.categoria)
-  const elegible = !r.fecha && !r.dias && !conHora
+  const elegible = !r.fecha && !repite && !conHora
   const dato = 'rounded-full border border-acento bg-acento/15 px-3 py-1.5 text-sm first-letter:uppercase'
 
   const seguir = () => {
@@ -48,8 +48,8 @@ export default function CargaRapida({ fecha, hora, hoy, categorias, guardar, sum
         <input ref={campo} autoFocus value={texto} onChange={e => setTexto(e.target.value)} maxLength={200} aria-label="¿Qué querés hacer?" enterKeyHint="done" autoComplete="off"
           placeholder="Estudiar mañana 15:00 1h" className="campo py-3.5 text-lg" />
         <div className="mt-3 flex min-h-9 flex-wrap items-center gap-2" aria-live="polite">
-          {r.dias && <span className={dato}>{textoDias(r.dias)}{r.fecha && `, desde ${cuando(r.fecha, hoy)}`}</span>}
-          {!r.dias && (elegible ? (
+          {repite && <span className={dato}>{textoPlan(d, hoy)}</span>}
+          {!repite && (elegible ? (
             <>
               {[...new Set([fecha || hoy, ''])].map(f => (
                 <button key={f} type="button" aria-pressed={supuesta === f} onClick={() => setSupuesta(f)}
@@ -66,7 +66,7 @@ export default function CargaRapida({ fecha, hora, hoy, categorias, guardar, sum
           {c && <span className={dato}><span className="mr-1.5 inline-block size-2.5 rounded-full" style={{ background: c.color }} />{c.nombre}</span>}
         </div>
         <p className="mt-3 text-sm text-suave">
-          {texto.trim() ? <>Se guarda como <b className="break-words text-texto">{r.titulo}</b></> : 'Podés sumar el día, la hora, cuánto dura, “los martes y jueves” o #estudio.'}
+          {texto.trim() ? <>Se guarda como <b className="break-words text-texto">{r.titulo}</b></> : 'Podés sumar el día, la hora, cuánto dura, “los martes y jueves”, “el 10 de cada mes” o #estudio.'}
         </p>
         {guardadas.length > 0 && <p role="status" className="mt-3 text-sm break-words"><span className="text-[#3fc380]">✓</span> {guardadas.length === 1 ? 'Guardada' : `${guardadas.length} guardadas`}: {guardadas.slice(-3).join(', ')}</p>}
         <button type="button" onClick={seguir} className="boton mt-5 w-full">Guardar y sumar otra</button>

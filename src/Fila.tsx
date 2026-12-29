@@ -1,4 +1,4 @@
-import { textoMinutos, type Categoria, type Ocurrencia } from './datos'
+import { seRepite, textoMinutos, type Categoria, type Ocurrencia } from './datos'
 
 type Props = {
   o: Ocurrencia
@@ -14,7 +14,7 @@ export default function Fila({ o, categorias, alternar, abrir, enfocar }: Props)
   const detalle = [
     c?.nombre,
     o.minutos && textoMinutos(o.minutos),
-    o.actividad.dias && 'se repite',
+    seRepite(o.actividad) && 'se repite',
     o.estado === 'sin-hacer' && 'sin hacer',
   ].filter(Boolean).join(' · ')
   return (

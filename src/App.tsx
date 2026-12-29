@@ -26,7 +26,7 @@ import { useAspecto } from './useAspecto'
 import AjustesAvisos from './AjustesAvisos'
 import { apagarAvisos, revisarAvisos } from './avisos'
 import { useNube } from './useNube'
-import { aFecha, bandeja, borrar, clave, crear, delDia, editar, nombreDia, semanaDe, type Datos, type Ocurrencia, type Planner } from './datos'
+import { aFecha, bandeja, borrar, clave, crear, delDia, editar, nombreDia, semanaDe, seRepite, textoPlan, type Datos, type Ocurrencia, type Planner } from './datos'
 
 export default function App() {
   const { guardado, fallo } = useAlmacen()
@@ -98,8 +98,11 @@ export default function App() {
   const fechaNueva = vista === 'calendario' ? clave(dia) : vista === 'hoy' ? hoy : ''
   const nueva = (fecha = fechaNueva, hora?: string) => setCargando({ fecha, hora })
   // Lo que tiene hora o se repite necesita un día; si no se dijo cuál, es hoy
-  const conDia = (d: Datos): Datos => ({ ...d, fecha: d.fecha || (d.hora || d.dias?.length ? hoy : '') })
-  const sumar = (d: Datos) => aplicar(p => crear(p, conDia(d)), `“${d.titulo}” ${!conDia(d).fecha ? 'guardada en la bandeja' : conDia(d).fecha === hoy ? 'agregada a hoy' : `agregada al ${nombreDia(conDia(d).fecha)}`}`)
+  const conDia = (d: Datos): Datos => ({ ...d, fecha: d.fecha || (d.hora || seRepite(d) ? hoy : '') })
+  const sumar = (dicha: Datos) => {
+    const d = conDia(dicha)
+    aplicar(p => crear(p, d), `“${d.titulo}” ${!d.fecha ? 'guardada en la bandeja' : seRepite(d) ? `se repite ${textoPlan(d, hoy)}` : d.fecha === hoy ? 'agregada a hoy' : `agregada al ${nombreDia(d.fecha)}`}`)
+  }
   const agregar = (d: Datos) => conTransicion(() => {
     sumar(d)
     setCargando(null)
@@ -154,7 +157,7 @@ export default function App() {
           avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-16 text-3xl shadow-[0_0_26px_-4px_var(--color-marca)]" />} cambiar={cambiar} nueva={nueva} abrir={abrir} enfocar={setEnFoco} />}
         {vista === 'semana' && <Semana modo={modo} elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
           mover={(o, d) => cambiar(p => editar(p, o, { ...o, fecha: d.fecha, hora: d.hora, minutos: d.minutos }, 'dia'),
-            `${o.actividad.dias ? 'Solo esta vez: ' : ''}${textoDestino(d)}`)} />}
+            `${seRepite(o.actividad) ? 'Solo esta vez: ' : ''}${textoDestino(d)}`)} />}
         {vista === 'bandeja' && <Bandeja plan={plan} ahora={ahora} cambiar={cambiar} agregar={agregar} abrir={abrir} verSemana={() => elegir('semana')}
           preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()} />}
         {vista === 'calendario' && <Calendario elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
@@ -194,7 +197,7 @@ export default function App() {
           guardar={agregar} sumar={sumar} masOpciones={inicial => { setCargando(null); setEditando({ inicial, fecha: inicial.fecha }) }} />
       )}
       {editando && (
-        <Editor o={editando.o} inicial={editando.inicial} fecha={editando.fecha} categorias={plan.categorias} avisosDeSiempre={perfil.avisos} cerrar={() => setEditando(null)}
+        <Editor o={editando.o} inicial={editando.inicial} fecha={editando.fecha} hoy={hoy} categorias={plan.categorias} avisosDeSiempre={perfil.avisos} cerrar={() => setEditando(null)}
           guardar={(d, alcance) => {
             const { o } = editando
             if (!o) return agregar(d)

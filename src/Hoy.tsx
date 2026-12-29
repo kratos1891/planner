@@ -10,7 +10,7 @@ import { Icono } from './iconos'
 import type { Vista } from './Navegacion'
 import { useClima } from './clima'
 import { festejar } from './movimiento'
-import { alternar, clave, delDia, marcar, nombreDia, numeroDeSemana, enHora, numeros, pasar, sinResolver, sumarDias, type Ocurrencia, type Planner } from './datos'
+import { alternar, clave, delDia, marcar, nombreDia, numeroDeSemana, enHora, numeros, pasar, sinResolver, sumarDias, tildar, type Ocurrencia, type Planner } from './datos'
 
 type Props = {
   plan: Planner
@@ -93,7 +93,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
       <ul data-guia={lista.length ? 'dia' : undefined} className="space-y-2 max-md:space-y-2.5">
         {lista.map((o, i) => (
           <li key={o.actividad.id} className="entra" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-            <Tarjeta compacta={movil} o={o} categorias={plan.categorias} alternar={() => completar(o)} abrir={() => abrir(o)} enfocar={() => enfocar(o)} />
+            <Tarjeta compacta={movil} o={o} categorias={plan.categorias} alternar={() => completar(o)} abrir={() => abrir(o)} enfocar={() => enfocar(o)} tildar={i => cambiar(p => tildar(p, o, i))} />
           </li>
         ))}
       </ul>

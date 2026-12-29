@@ -1,4 +1,4 @@
-import { delDia, semanaDe, sumarDias, type Categoria, type Ocurrencia, type Planner } from './datos'
+import { delDia, esHabito, semanaDe, sumarDias, type Categoria, type Ocurrencia, type Planner } from './datos'
 
 const minutos = (os: Ocurrencia[]) => os.reduce((n, o) => n + (o.minutos ?? 0), 0)
 const hechas = (os: Ocurrencia[]) => os.filter(o => o.estado === 'hecha')
@@ -8,7 +8,7 @@ export function estadisticas(p: Planner, hoy: string) {
   const todas = dias.flatMap(d => d.todas), si = hechas(todas)
   // Contra la semana pasada hasta el mismo día, para que un lunes no parezca una caída
   const antes = semanaDe(sumarDias(hoy, -7)).filter(f => f <= sumarDias(hoy, -7)).flatMap(f => hechas(delDia(p, f)))
-  const habitos = dias.filter(d => d.fecha <= hoy).flatMap(d => d.todas.filter(o => o.actividad.dias))
+  const habitos = dias.filter(d => d.fecha <= hoy).flatMap(d => d.todas.filter(o => esHabito(o.actividad)))
   const mejor = dias.map(d => ({ fecha: d.fecha, minutos: minutos(hechas(d.todas)), cantidad: hechas(d.todas).length }))
     .filter(d => d.cantidad).sort((a, b) => b.minutos - a.minutos || b.cantidad - a.cantidad)[0]
   const fila = (id: string | undefined) => {

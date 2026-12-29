@@ -4,7 +4,7 @@ import { useClima } from './clima'
 import { Icono } from './iconos'
 import { horario } from './Tarjeta'
 import Vistas, { Mover, pasaFiltro, type Filtro, type Modo } from './Vistas'
-import { aFecha, bandeja, clave, delDia, enHora, enMinutos, nombreDia, numeroDeSemana, semanaDe, sumarDias, textoMinutos, type Ocurrencia, type Planner } from './datos'
+import { aFecha, bandeja, clave, delDia, enHora, enMinutos, nombreDia, numeroDeSemana, semanaDe, seRepite, sumarDias, textoMinutos, type Ocurrencia, type Planner } from './datos'
 import { acomodar, lunesDe, SIN_DURACION } from './semana'
 import { useArrastre, type Destino } from './useArrastre'
 
@@ -68,7 +68,7 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
       aria-label={`Editar ${o.titulo}`} className={`${comun} block truncate py-1 text-xs ${o.estado === 'hecha' ? 'line-through' : ''} ${apagada(o)} ${clase}`}>{o.titulo}</button>
   )
   const sobre = (fecha: string) => destino && arrastre.modo === 'mover' && destino.fecha === fecha && !destino.hora ? 'bg-acento/25' : ''
-  const señal = (o: Ocurrencia) => o.estado === 'hecha' ? 'tilde' : o.enlace ? 'camara' : o.prioridad ? 'bandera' : o.actividad.dias ? 'repetir' : undefined
+  const señal = (o: Ocurrencia) => o.estado === 'hecha' ? 'tilde' : o.enlace ? 'camara' : o.prioridad ? 'bandera' : seRepite(o.actividad) ? 'repetir' : undefined
   const chip = 'rounded-full border border-linea bg-panel px-2.5 py-0.5 text-xs text-suave'
 
   return (

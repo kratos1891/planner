@@ -1,5 +1,5 @@
 import {
-  alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, numeros, sinResolver, sumarDias, textoDias,
+  alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, numeros, proxima, seRepite, sinResolver, sumarDias, textoPlan,
   type Datos, type Ocurrencia, type Planner,
 } from './datos'
 import { aNumero, esPedido, interpretar, NUM, simple } from './frase'
@@ -100,7 +100,10 @@ const parecida = (a: string, b: string) => a === b || (Math.min(a.length, b.leng
 function buscar(p: Planner, titulo: string, hoy: string, fecha?: string, abiertas = true): Ocurrencia | undefined {
   const pedidas = fichas(titulo)
   if (!pedidas.length) return
-  const dias = fecha ? [fecha] : [0, ...Array.from({ length: 30 }, (_, i) => i + 1), -1, -2, -3, -4, -5, -6, -7].map(n => sumarDias(hoy, n))
+  const cerca = [0, ...Array.from({ length: 30 }, (_, i) => i + 1), -1, -2, -3, -4, -5, -6, -7].map(n => sumarDias(hoy, n))
+  // Más lejos, la próxima vez de cada una: "¿cuándo es el cumple de Leo?"
+  const lejos = () => p.actividades.map(a => a.desde && proxima(a, sumarDias(hoy, 31), 366)).filter((f): f is string => !!f)
+  const dias = fecha ? [fecha] : [...cerca, ...new Set(lejos().sort())]
   const todas = [...dias.flatMap(d => delDia(p, d)), ...(fecha ? [] : bandeja(p))].filter(o => !abiertas || !o.estado)
   let mejor: Ocurrencia | undefined, puntos = 0.5
   for (const o of todas) {
@@ -168,12 +171,12 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
       resto = resto.slice(m.index + m[0].length)
     }
     const datos = [...partes, resto].map(x => interpretar(x.replace(/^(?:que|como(?! a )|de(?! (?:la |acá |aca |hoy |noche|tarde|madrugada|\d|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)))\s+/i, ''), hoy, p.categorias, ahora)).filter(d => d.titulo)
-      .map((d): Datos => ({ ...d, fecha: d.fecha ?? (d.hora || d.dias ? hoy : '') }))
+      .map((d): Datos => ({ ...d, fecha: d.fecha ?? (d.hora || seRepite(d) ? hoy : '') }))
     if (!datos.length) return { texto: '¿Qué querés que anote?' }
     const decir = (d: Datos) => `${d.titulo} ${[
-      d.dias ? textoDias(d.dias) : d.fecha ? `para ${cuando(d.fecha, hoy)}` : 'en la bandeja, sin día',
+      seRepite(d) ? textoPlan(d, hoy) : d.fecha ? `para ${cuando(d.fecha, hoy)}` : 'en la bandeja, sin día',
       d.hora && `a ${horaHablada(d.hora)}`, d.minutos && `durante ${duracion(d.minutos)}`].filter(Boolean).join(' ')}`
-    const choque = datos.length === 1 && datos[0].hora && datos[0].fecha && !datos[0].dias
+    const choque = datos.length === 1 && datos[0].hora && datos[0].fecha && !seRepite(datos[0])
       ? delDia(p, datos[0].fecha).find(o => o.hora && !o.estado && enMinutos(o.hora) < enMinutos(datos[0].hora!) + (datos[0].minutos ?? 30) && enMinutos(datos[0].hora!) < enMinutos(o.hora) + (o.minutos ?? 30))
       : undefined
     return {
@@ -203,7 +206,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
         texto: `Pasé ${o.titulo} para ${cuando(fecha, hoy)}${hora ? ` a ${horaHablada(hora)}` : ''}.`,
         cambio: q => editar(q, o, { ...camposDe(o), minutos: destino.minutos ?? o.minutos, hora, fecha }, 'dia'),
         aviso: `Movida: ${o.titulo}`,
-        ultima: o.actividad.dias ? undefined : { id: o.actividad.id, fecha },
+        ultima: seRepite(o.actividad) ? undefined : { id: o.actividad.id, fecha },
       }
     }
     return { dudosa: true, texto: 'Decime a qué día u hora la paso. Por ejemplo: pasá estudiar al viernes a las 4.' }
@@ -217,7 +220,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
     const titulo = d.titulo.replace(/^x\s*/i, '')
     const o = fichas(titulo).length ? buscar(p, titulo, hoy, d.fecha) : recordar(p, ultima)
     if (!o) return no(titulo)
-    if (borra) return { texto: `Borré ${o.titulo}${o.actividad.dias ? `, solo ${cuando(o.fecha, hoy)}` : ''}.`, cambio: q => borrar(q, o, 'dia'), aviso: 'Actividad borrada' }
+    if (borra) return { texto: `Borré ${o.titulo}${seRepite(o.actividad) ? `, solo ${cuando(o.fecha, hoy)}` : ''}.`, cambio: q => borrar(q, o, 'dia'), aviso: 'Actividad borrada' }
     const quedan = delDia(p, hoy).filter(x => !x.estado && x.actividad.id !== o.actividad.id).length
     return {
       texto: `¡Bien! Marqué ${o.titulo} como hecha.${o.fecha === hoy ? quedan ? ` Te ${quedan === 1 ? 'queda' : 'quedan'} ${cosas(quedan)} hoy.` : ' Con eso completaste el día.' : ''}`,
@@ -237,7 +240,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
   const consulta = !(cuenta && (cuenta.fecha || cuenta.hora)) && (conSigno || /^(?:que|cual|cuales|cuando|cuant[oa]s?|como(?! a las? )|a que|donde|quien|por que|estoy|decime|dime|contame|cuentame|leeme|lee|resumi|resumen|mi dia|agenda|lo proximo|hay|tengo (?:algo|alg[uo]n|libre|tiempo|cosas))\b/.test(n))
   if (!consulta) {
     const d = interpretar(t, hoy, p.categorias, ahora)
-    return { ...agregar(t), dudosa: /^y\b/.test(n) || !(d.fecha || d.hora || d.dias) }
+    return { ...agregar(t), dudosa: /^y\b/.test(n) || !(d.fecha || d.hora || seRepite(d)) }
   }
 
   if (/libre|ocupad|disponible|tiempo/.test(n)) {

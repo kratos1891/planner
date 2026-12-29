@@ -101,3 +101,11 @@ it('al mover con dos horas, la última es el destino', () => {
   expect(ver(tras('cambiá estudiar de hoy a las 15 a las 17 horas'), hoy)).toContain('Estudiar química 17:00')
   expect(di('ir a la casa de Pedro esta semana').vista).toBeUndefined()
 })
+
+it('anota lo que se repite y encuentra lo que falta mucho', () => {
+  expect(di('anotá pagar el alquiler el 10 de cada mes').texto).toBe('Anoté Pagar el alquiler todos los meses, el 10.')
+  expect(di('regar las plantas cada tres días').texto).toBe('Anoté Regar las plantas cada 3 días, desde hoy.')
+  const p = tras('anotá cumple de Leo el 3 de marzo todos los años')
+  expect(di('¿cuándo es el cumple de Leo?', p).texto).toBe('Cumple de Leo es el miércoles, 3 de marzo, sin hora.')
+  expect(responder('borrá cumple de Leo', p, ahora, hoy).texto).toBe('Borré Cumple de Leo, solo el miércoles, 3 de marzo.')
+})

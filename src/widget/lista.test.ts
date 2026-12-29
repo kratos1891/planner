@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { aMano, anotar, atender, buscar, completar, cuandoEs, cuandoEscrito, desmarcar, grupos, hechasHoy, leerCuando, ordenar, planDe, reescribir, tareas, volverAtras, type Fila } from './lista'
+import { aMano, anotar, atender, buscar, completar, cuandoEs, cuandoEscrito, desmarcar, grupos, hechasHoy, leerCuando, ordenar, planDe, reescribir, tareas, tildarPaso, volverAtras, type Fila } from './lista'
 import { alternar, bandeja, borrar, borrarCategoria, camposDe, crear, delDia, editar, marcar, pasar, type Alcance, type Datos, type Planner } from '../datos'
 import { mezclar, pendientes, type Guardado } from '../sincronizar'
 
@@ -216,4 +216,31 @@ it('desde la lista: el “cuándo” sugerido se vuelve a leer igual', () => {
     expect(leerCuando(cuandoEscrito(o, ahora), o, ahora)).toEqual({ fecha: desde, hora })
     if (desde >= hoy) expect(leerCuando(`${cuandoEscrito(o, ahora)} `, { ...o, hora: 'otra' }, ahora)).toEqual({ fecha: desde, hora })
   }
+})
+
+it('lo que se repite por mes aparece una vez, y lo que quedó de ayer también; lo del año que viene, todavía no', () => {
+  const mes = { id: 'm', titulo: 'Alquiler', desde: '2026-01-10', cadaMeses: 1, orden: 1 }, luz = { id: 'l', titulo: 'Luz', desde: '2026-01-28', cadaMeses: 1, orden: 2 }
+  const n = nube([mes, luz, { id: 'a', titulo: 'Cumple de Leo', desde: '2020-05-03', cadaMeses: 12, orden: 3 }, { id: 'r', titulo: 'Leer', desde: '2026-12-01', dias: [1], orden: 4 }])
+  expect(n.ve).toEqual(['Quedó de ayer: Luz', 'Lunes, 4 de enero: Leer', 'Domingo, 10 de enero: Alquiler', 'Jueves, 28 de enero: Luz'])
+  n.desdeElWidget(p => completar(p, buscar(p, 'l', '2026-12-28')!, ahora))
+  expect(n.ve).toEqual(['Lunes, 4 de enero: Leer', 'Domingo, 10 de enero: Alquiler', 'Jueves, 28 de enero: Luz'])
+  n.desdeElWidget(p => reescribir(p, buscar(p, 'm', '2027-01-10')!, { titulo: 'Alquiler nuevo', fecha: '2027-01-10', hora: '10:00' }, ahora))
+  expect(n.plan.actividades.find(a => a.id === 'm')).toMatchObject({ titulo: 'Alquiler nuevo', desde: '2026-01-10', cadaMeses: 1, hora: '10:00' })
+})
+
+it('desde la lista: tilda pasos, y si cambiaron en el planner no toca otro', () => {
+  const n = nube([{ ...suelta, pasos: [{ texto: 'Pan' }, { texto: 'Leche' }] }, { ...rutina, pasos: [{ texto: 'Mate' }] }])
+  const listos = (id: string, f: string) => de(n.plan, id, f).pasos?.map(p => !!p.hecho)
+  n.desdeElWidget(p => tildarPaso(p, buscar(p, 's', hoy)!, 1))
+  n.desdeElWidget(p => tildarPaso(p, buscar(p, 'r', hoy)!, 0))
+  expect([listos('s', hoy), listos('r', hoy), listos('r', mañana)]).toEqual([[false, true], [true], [false]])
+  n.enLaApp(cambio('s', hoy, { pasos: [{ texto: 'Yerba' }, { texto: 'Pan' }] }))
+  expect(tildarPaso(n.widget, buscar(n.widget, 's', hoy)!, 0, 'Pan')).toEqual([])
+})
+
+it('anota lo que se repite y cuenta cómo lo entendió', () => {
+  const r = anotar(planDe(filas), ['pagar el alquiler el 10 de cada mes', 'regar cada 3 días'], ahora)
+  expect(r.dichos).toEqual(['Pagar el alquiler: todos los meses, el 10', 'Regar: cada 3 días, desde hoy'])
+  expect(r.cambios.map(c => c.datos)).toEqual([expect.objectContaining({ desde: '2027-01-10', cadaMeses: 1 }), expect.objectContaining({ desde: hoy, cadaDias: 3 })])
+  expect(atender(planDe(filas), 'anotá pagar la luz el último viernes de cada mes', ahora).texto).toBe('Anoté Pagar la luz todos los meses, el último viernes.')
 })

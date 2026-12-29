@@ -52,7 +52,7 @@ export type Planner = {
 
 export type Ocurrencia = Campos & { actividad: Actividad; fecha: string; estado?: Estado }
 export type Alcance = 'dia' | 'siguientes'
-export type Datos = Campos & Repeticion & { fecha: string }
+export type Datos = Campos & Repeticion & { fecha: string; hasta?: string }
 
 export const paleta = [
   '#7fb4e8', '#7fd1a8', '#b7a0f0', '#e8b87a', '#f09a8c',
@@ -123,33 +123,49 @@ export const seRepite = (r: Repeticion) => !!(r.dias?.length || r.cadaDias || r.
 /** Lo que se hace seguido. El alquiler o un cumpleaños se repiten, pero no son un hábito. */
 export const esHabito = (r: Repeticion) => !!r.dias?.length || (!!r.cadaDias && r.cadaDias <= 7)
 
-/** Una sola forma de repetir, sin restos de las otras. */
-export function repeticionDe({ dias, cadaSemanas, cadaDias, cadaMeses, puesto, delMes }: Repeticion): Repeticion {
+/** Una sola forma de repetir, sin restos de las otras. Con el primer día, cada 7 o 14 días pasa a ser por semana. */
+export function repeticionDe({ dias, cadaSemanas, cadaDias, cadaMeses, puesto, delMes }: Repeticion, desde = ''): Repeticion {
   if (dias?.length) return cadaSemanas && cadaSemanas > 1 ? { dias, cadaSemanas } : { dias }
+  if (cadaDias && cadaDias % 7 === 0 && desde) return repeticionDe({ dias: [aFecha(desde).getDay()], cadaSemanas: cadaDias / 7 })
   if (cadaDias) return { cadaDias }
   if (cadaMeses) return puesto ? { cadaMeses, puesto } : delMes ? { cadaMeses, delMes } : { cadaMeses }
   return {}
 }
 
 const puestos: Record<number, string> = { 1: 'primer', 2: 'segundo', 3: 'tercer', 4: 'cuarto', [-1]: 'último' }
-/** Cuántos lunes (o el día que sea) van en el mes con ese, y si es el último. */
-export function puestoDe(fecha: string) {
-  const f = aFecha(fecha), n = Math.ceil(f.getDate() / 7)
-  return { puesto: n > 4 ? -1 : n, ultimo: f.getDate() + 7 > diasDelMes(f) }
-}
 const diasDelMes = (f: Date) => new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate()
+/** Cuántos lunes (o el día que sea) van en el mes con ese, si es el último, y si es el último día del mes. */
+export function puestoDe(fecha: string) {
+  const f = aFecha(fecha), n = Math.ceil(f.getDate() / 7), largo = diasDelMes(f)
+  return { puesto: n > 4 ? -1 : n, ultimo: f.getDate() + 7 > largo, cierra: f.getDate() === largo }
+}
+/** "el 10", "el último día", "el segundo martes", y de qué mes si es por año. */
+export function textoCual({ cadaMeses = 1, puesto, delMes }: Repeticion, desde: string) {
+  const dia = delMes ?? aFecha(desde).getDate(), porAño = cadaMeses % 12 === 0
+  const cual = puesto ? `el ${puestos[puesto]} ${nombreDia(desde, { weekday: 'long' }).toLowerCase()}` : dia === 31 && !porAño ? 'el último día' : `el ${dia}`
+  return porAño ? `${cual} de ${nombreDia(desde, { month: 'long' }).toLowerCase()}` : cual
+}
 
 /** "los martes y jueves", "cada 3 días", "todos los meses, el 10". Para las que son por mes hace falta el primer día. */
-export function textoRepeticion(r: Repeticion, desde = '') {
+export function textoRepeticion(de: Repeticion, desde = '') {
+  const r = repeticionDe(de, desde)
   if (r.dias?.length) return `${r.cadaSemanas ? r.cadaSemanas === 2 ? 'semana por medio, ' : `cada ${r.cadaSemanas} semanas, ` : ''}${textoDias(r.dias)}`
   if (r.cadaDias) return r.cadaDias === 1 ? 'todos los días' : r.cadaDias === 2 ? 'día por medio' : `cada ${r.cadaDias} días`
   if (!r.cadaMeses) return ''
   const años = r.cadaMeses % 12 === 0 ? r.cadaMeses / 12 : 0
   const cada = años ? años === 1 ? 'todos los años' : `cada ${años} años` : r.cadaMeses === 1 ? 'todos los meses' : `cada ${r.cadaMeses} meses`
-  if (!desde) return cada
-  const dia = r.delMes ?? aFecha(desde).getDate()
-  const cual = r.puesto ? `el ${puestos[r.puesto]} ${nombreDia(desde, { weekday: 'long' })}` : dia === 31 && !años ? 'el último día' : `el ${dia}`
-  return `${cada}, ${cual}${años ? ` de ${nombreDia(desde, { month: 'long' })}` : ''}`
+  return desde ? `${cada}, ${textoCual(r, desde)}` : cada
+}
+
+/** Lo mismo, con desde cuándo si no se cae de maduro y hasta cuándo si termina. */
+export function textoPlan(d: Repeticion & { fecha: string; hasta?: string }, hoy: string) {
+  const r = repeticionDe(d, d.fecha), empieza = primerDia({ ...r, fecha: d.fecha })
+  const claro = r.dias ? !r.cadaSemanas && d.fecha <= hoy : r.cadaMeses === 1 || r.cadaMeses === 12
+  const desde = empieza === hoy ? 'hoy' : empieza === sumarDias(hoy, 1) ? 'mañana' : `el ${nombreDia(empieza)}`
+  return [
+    textoRepeticion(r, d.fecha), !claro && `desde ${desde}`,
+    d.hasta && `hasta el ${nombreDia(d.hasta, { day: 'numeric', month: 'long', year: d.hasta.slice(0, 4) === hoy.slice(0, 4) ? undefined : 'numeric' })}`,
+  ].filter(Boolean).join(', ')
 }
 
 export const enMinutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5))
@@ -170,6 +186,12 @@ export function tocaEl(a: Repeticion & { desde: string; hasta?: string }, fecha:
   if (((f.getFullYear() - d.getFullYear()) * 12 + f.getMonth() - d.getMonth()) % a.cadaMeses!) return false
   if (a.puesto) return f.getDay() === d.getDay() && (a.puesto < 0 ? f.getDate() + 7 > diasDelMes(f) : Math.ceil(f.getDate() / 7) === a.puesto)
   return f.getDate() === Math.min(a.delMes ?? d.getDate(), diasDelMes(f))
+}
+
+/** La próxima vez que toca, desde ese día inclusive. Lo que no se repite puede estar a cualquier distancia. */
+export function proxima(a: Actividad, desde: string, hasta: number) {
+  if (!seRepite(a)) return a.desde >= desde ? a.desde : undefined
+  for (let n = 0, f = desde; n <= hasta; f = sumarDias(desde, ++n)) if (tocaEl(a, f)) return f
 }
 
 export const camposDe = ({ titulo, categoria, hora, minutos, prioridad, enlace, avisos, notas, pasos }: Campos): Campos =>
@@ -206,10 +228,27 @@ export const alternar = (p: Planner, o: Ocurrencia) => marcar(p, o, o.estado ===
 /** Algo de la bandeja que ya se hizo cuenta para hoy. */
 export const hacerHoy = (p: Planner, o: Ocurrencia, hoy: string) => marcar(pasar(p, o, hoy), { ...o, fecha: hoy }, 'hecha')
 
+/** Semana por medio se cuenta desde la primera vez que toca: la de los lunes, anotada un martes, empieza el lunes que viene. */
+export const primerDia = ({ fecha, dias, cadaSemanas }: Repeticion & { fecha: string }) => !fecha || !dias?.length || !cadaSemanas ? fecha
+  : [0, 1, 2, 3, 4, 5, 6].map(n => sumarDias(fecha, n)).find(f => dias.includes(aFecha(f).getDay())) ?? fecha
+
+/** Los pasos de una rutina empiezan sin tildar cada vez: lo tildado es de un día. */
+const plantilla = (d: Datos): Campos & Repeticion =>
+  ({ ...camposDe(d), ...(seRepite(d) && d.pasos && { pasos: d.pasos.map(({ texto }) => ({ texto })) }), ...repeticionDe(d, d.fecha) })
+
 export const crear = (p: Planner, d: Datos): Planner => ({
   ...p,
-  actividades: [...p.actividades, { ...camposDe(d), ...repeticionDe(d), id: nuevoId(), desde: d.fecha, orden: Date.now() }],
+  actividades: [...p.actividades, { ...plantilla(d), id: nuevoId(), desde: primerDia(d), ...(seRepite(d) && d.hasta && { hasta: d.hasta }), orden: Date.now() }],
 })
+
+export function tildar(p: Planner, o: Ocurrencia, paso: number): Planner {
+  const pasos = o.pasos?.map((x, i): Paso => i !== paso ? x : x.hecho ? { texto: x.texto } : { ...x, hecho: true })
+  const a = o.actividad, k = llave(a.id, o.fecha)
+  // Con datos propios de ese día, son los que se ven, aunque no se repita
+  return seRepite(a) || p.registros[k]?.campos
+    ? { ...p, registros: { ...p.registros, [k]: { ...p.registros[k], campos: { ...camposDe(o), pasos } } } }
+    : { ...p, actividades: p.actividades.map(x => x.id === a.id ? { ...x, pasos } : x) }
+}
 
 const sinRegistros = (p: Planner, id: string, desde = '') =>
   Object.fromEntries(Object.entries(p.registros).filter(([k]) => {
@@ -239,16 +278,15 @@ export function editar(p: Planner, o: Ocurrencia, datos: Datos, alcance: Alcance
   }
   // Se corta la rutina vieja en este día y la nueva sigue desde acá, conservando lo ya hecho.
   const cortada = borrar(p, o, 'siguientes')
-  const repite = repeticionDe(datos), diaDe = (f: string) => Number(f.slice(8))
+  const base = plantilla(datos), diaDe = (f: string) => Number(f.slice(8))
   // Lo del 31 sigue siendo del 31 aunque se cambie desde un mes más corto
   const numero = a.cadaMeses && datos.fecha === o.fecha ? a.delMes ?? diaDe(a.desde) : 0
-  if (repite.cadaMeses && !repite.puesto && numero > diaDe(datos.fecha)) repite.delMes = numero
+  if (base.cadaMeses && !base.puesto && !base.delMes && numero > diaDe(datos.fecha)) base.delMes = numero
   const nueva: Actividad = {
-    ...camposDe(datos),
-    ...repite,
+    ...base,
     id: cortada.actividades.some(x => x.id === a.id) ? nuevoId() : a.id,
-    desde: datos.fecha,
-    hasta: seRepite(datos) ? a.hasta : undefined,
+    desde: primerDia(datos),
+    hasta: !seRepite(datos) ? undefined : 'hasta' in datos ? datos.hasta : a.hasta,
     orden: a.orden,
     ...(a.lugar !== undefined && { lugar: a.lugar }),
   }
@@ -256,6 +294,10 @@ export function editar(p: Planner, o: Ocurrencia, datos: Datos, alcance: Alcance
   for (const [k, r] of Object.entries(p.registros)) {
     const [id, f] = k.split('|')
     if (id === a.id && f >= o.fecha && r.estado && tocaEl(nueva, f)) registros[llave(nueva.id, f)] = { estado: r.estado }
+  }
+  if (seRepite(datos) && datos.pasos?.some(x => x.hecho) && tocaEl(nueva, datos.fecha)) {
+    const k = llave(nueva.id, datos.fecha)
+    registros[k] = { ...registros[k], campos: camposDe(datos) }
   }
   return { ...p, actividades: [...cortada.actividades, nueva], registros }
 }

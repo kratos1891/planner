@@ -1,5 +1,5 @@
 import { emojiDe, Icono } from './iconos'
-import { enHora, enMinutos, type Categoria, type Ocurrencia } from './datos'
+import { enHora, enMinutos, esHabito, seRepite, type Categoria, type Ocurrencia } from './datos'
 
 const trazo = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
 
@@ -13,9 +13,9 @@ function sitio(enlace?: string) {
   } catch { return }
 }
 
-type Props = { compacta?: boolean; o: Ocurrencia; categorias: Categoria[]; alternar: () => void; abrir: () => void; enfocar: () => void }
+type Props = { compacta?: boolean; o: Ocurrencia; categorias: Categoria[]; alternar: () => void; abrir: () => void; enfocar: () => void; tildar: (paso: number) => void }
 
-export default function Tarjeta({ compacta, o, categorias, alternar, abrir, enfocar }: Props) {
+export default function Tarjeta({ compacta, o, categorias, alternar, abrir, enfocar, tildar }: Props) {
   const c = categorias.find(x => x.id === o.categoria)
   const hecha = o.estado === 'hecha', cerrada = !!o.estado
   const alta = o.prioridad === 'alta' && !cerrada
@@ -42,11 +42,29 @@ export default function Tarjeta({ compacta, o, categorias, alternar, abrir, enfo
           </button>
           {alta && <span className={`${pastilla} shrink-0 border-[#e5484d]/40 bg-[#e5484d]/20 text-alerta`}>⚡ Alta prioridad</span>}
         </div>
+        {o.notas && <p className="mt-1 line-clamp-2 text-[0.8rem] leading-4.5 break-words whitespace-pre-line text-suave">{o.notas}</p>}
+        {!!o.pasos?.length && (
+          <details className="group/pasos mt-1.5">
+            <summary className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-linea bg-fondo/40 px-2 py-1 text-xs text-suave hover:border-suave [&::-webkit-details-marker]:hidden">
+              <Icono de="pasos" className="size-3.5" />{o.pasos.filter(p => p.hecho).length} de {o.pasos.length} {o.pasos.length === 1 ? 'paso' : 'pasos'}<span aria-hidden="true" className="transition-transform group-open/pasos:rotate-180">▾</span>
+            </summary>
+            <ul className="mt-1">
+              {o.pasos.map((p, i) => (
+                <li key={i}>
+                  <button role="checkbox" aria-checked={!!p.hecho} onClick={() => tildar(i)} className="flex w-full items-start gap-2.5 py-1.5 text-left text-sm leading-5">
+                    <span className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded border-2 ${p.hecho ? 'border-marca bg-marca text-white' : 'border-suave/70'}`}>{p.hecho && <Icono de="tilde" className="size-2.5" />}</span>
+                    <span className={`min-w-0 break-words ${p.hecho ? 'text-suave line-through' : ''}`}>{p.texto}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           {lugar && <a href={o.enlace} target="_blank" rel="noopener noreferrer" className={`${pastilla} border-linea bg-fondo/40 hover:border-acento`}><span aria-hidden="true">🎥</span>{lugar}</a>}
           {c && <span className={pastilla} style={{ background: `color-mix(in oklab, ${c.color} 22%, transparent)`, borderColor: `color-mix(in oklab, ${c.color} 45%, transparent)`, color: `color-mix(in oklab, ${c.color} var(--tinta), var(--color-texto))` }}>{c.nombre}</span>}
-          {o.actividad.dias && <span className={`${pastilla} border-[#2fb5b5]/40 bg-[#2fb5b5]/20`}>Hábito</span>}
-          {!c && !lugar && !o.actividad.dias && !cerrada && <span className={`${pastilla} border-linea bg-linea/60`}>Pendiente</span>}
+          {seRepite(o.actividad) && <span className={`${pastilla} border-[#2fb5b5]/40 bg-[#2fb5b5]/20`}>{esHabito(o.actividad) ? 'Hábito' : 'Se repite'}</span>}
+          {!c && !lugar && !seRepite(o.actividad) && !cerrada && <span className={`${pastilla} border-linea bg-linea/60`}>Pendiente</span>}
           <span className="ml-auto flex items-center gap-3 text-xs text-suave">
             {!cerrada && <button onClick={enfocar} aria-label={`Iniciar temporizador: ${o.titulo}`} className={`hover:text-acento ${compacta ? '-my-1.5 px-2 py-1.5 text-sm' : ''}`}>▶{!compacta && ' Enfocar'}</button>}
             {compacta ? null : hecha ? <span><span className="text-[#3fb57b]">✓</span> Hecha</span> : o.estado === 'sin-hacer' ? <span>Sin hacer</span>

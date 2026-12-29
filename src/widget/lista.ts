@@ -1,5 +1,5 @@
 import { pideTutorial, responder, type Ultima } from '../reglas'
-import { bandeja, camposDe, clave, crear, delDia, hacerHoy, marcar, nombreDia, sumarDias, textoDias, type Actividad, type Ocurrencia, type Planner } from '../datos'
+import { bandeja, camposDe, clave, crear, delDia, esHabito, hacerHoy, marcar, nombreDia, seRepite, sumarDias, textoPlan, tildar, type Actividad, type Ocurrencia, type Planner } from '../datos'
 import { interpretar } from '../frase'
 import { aplanar, armar } from '../sincronizar'
 
@@ -14,12 +14,12 @@ export const planDe = (filas: Fila[]) => armar(Object.fromEntries(filas.map(f =>
 function porTiempo(p: Planner, ahora: Date) {
   const hoy = clave(ahora), deHoy = delDia(p, hoy)
   const vistas = new Set(deHoy.map(o => o.actividad.id))
-  const semana = Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i + 1))
-  const fechas = [...new Set([...semana, ...p.actividades.filter(a => !a.dias && a.desde > hoy).map(a => a.desde)])].sort()
+  const mes = Array.from({ length: 31 }, (_, i) => sumarDias(hoy, i + 1)) // el cumpleaños de dentro de un año, todavía no
+  const fechas = [...new Set([...mes, ...p.actividades.filter(a => !seRepite(a) && a.desde > hoy).map(a => a.desde)])].sort()
   return [
     ...deHoy.filter(o => !o.estado),
     ...fechas.flatMap(f => delDia(p, f).filter(o => {
-      if (o.estado || (o.actividad.dias && (vistas.has(o.actividad.id) || !semana.includes(f)))) return false
+      if (o.estado || (seRepite(o.actividad) && (vistas.has(o.actividad.id) || !mes.includes(f)))) return false
       vistas.add(o.actividad.id)
       return true
     })),
@@ -37,11 +37,11 @@ export function tareas(p: Planner, ahora = new Date()) {
 
 export type Grupo = { titulo: string; lista: Ocurrencia[] }
 
-/** Lo mismo que muestra el widget, completo y separado por día, más lo que quedó de ayer. Una rutina no: hoy vuelve a tocar. */
+/** Lo mismo que muestra el widget, completo y separado por día, más lo que quedó de ayer. Un hábito no: vuelve a tocar enseguida. */
 export function grupos(p: Planner, ahora = new Date()): Grupo[] {
   const hoy = clave(ahora)
   // De antes de ayer no hay seguridad: el widget no recibe si se hizo
-  const ayer = delDia(p, sumarDias(hoy, -1)).filter(o => !o.estado && !o.actividad.dias)
+  const ayer = delDia(p, sumarDias(hoy, -1)).filter(o => !o.estado && !esHabito(o.actividad))
   const armados: Grupo[] = ayer.length ? [{ titulo: 'Quedó de ayer', lista: ayer }] : []
   const titulo = (f: string) => !f ? 'Sin día' : f === hoy ? 'Hoy' : f === sumarDias(hoy, 1) ? 'Mañana' : nombreDia(f).replace(/^./, l => l.toUpperCase())
   if (aMano(p)) return [...armados, { titulo: 'En tu orden', lista: tareas(p, ahora) }].filter(g => g.lista.length)
@@ -86,8 +86,8 @@ export function anotar(p: Planner, textos: string[], ahora = new Date()) {
   const hoy = clave(ahora), dichos: string[] = []
   let q = p
   textos.map(t => interpretar(t, hoy, p.categorias)).filter(r => r.titulo).forEach((r, i) => {
-    const fecha = r.fecha ?? (r.hora || r.dias?.length ? hoy : '')
-    const dia = r.dias?.length ? textoDias(r.dias) : !fecha ? 'en la bandeja, sin día' : fecha === hoy ? 'hoy' : fecha === sumarDias(hoy, 1) ? 'mañana' : nombreDia(fecha)
+    const repite = seRepite(r), fecha = r.fecha ?? (r.hora || repite ? hoy : '')
+    const dia = repite ? textoPlan({ ...r, fecha }, hoy) : !fecha ? 'en la bandeja, sin día' : fecha === hoy ? 'hoy' : fecha === sumarDias(hoy, 1) ? 'mañana' : nombreDia(fecha)
     dichos.push(`${r.titulo}: ${dia}${r.hora ? ` a las ${r.hora}` : ''}`)
     q = crear(q, { ...r, fecha })
     // La bandeja muestra lo último primero: así la tanda queda en el orden en que se escribió
@@ -118,6 +118,10 @@ export function atender(p: Planner, dicho: string, ahora = new Date(), ultima?: 
 export const completar = (p: Planner, o: Ocurrencia, ahora = new Date()) =>
   cambios(p, o.fecha ? marcar(p, o, 'hecha') : hacerHoy(p, o, clave(ahora)))
 
+/** Un paso, si sigue siendo el mismo: pudo cambiar en el planner. */
+export const tildarPaso = (p: Planner, o: Ocurrencia, i: number, texto = o.pasos?.[i]?.texto) =>
+  o.pasos?.[i] && o.pasos[i].texto === texto ? cambios(p, tildar(p, o, i)) : []
+
 /** La misma tarea en lo último que se leyó: pudo cambiar de nombre o de hora, o ya no estar. */
 export const buscar = (p: Planner, id: string, fecha: string) =>
   (fecha ? delDia(p, fecha) : bandeja(p)).find(o => o.actividad.id === id)
@@ -137,7 +141,7 @@ export const volverAtras = (antes: Planner, hechos: Fila[]): Fila[] => {
 /** Cómo se escribe cuándo es, para poder cambiarlo. De un día que ya pasó no se sugiere nada. */
 export function cuandoEscrito(o: Ocurrencia, ahora = new Date()) {
   const hoy = clave(ahora)
-  if (o.actividad.dias) return o.hora ?? ''
+  if (seRepite(o.actividad)) return o.hora ?? ''
   if (!o.fecha || o.fecha < hoy) return ''
   const dia = o.fecha === hoy ? 'hoy' : o.fecha === sumarDias(hoy, 1) ? 'mañana' : `${Number(o.fecha.slice(8))}/${Number(o.fecha.slice(5, 7))}`
   return [dia, o.hora].filter(Boolean).join(' ')
@@ -147,10 +151,10 @@ export function cuandoEscrito(o: Ocurrencia, ahora = new Date()) {
 export function leerCuando(texto: string, o: Ocurrencia, ahora = new Date()): { fecha: string; hora?: string } | undefined {
   const hoy = clave(ahora), t = texto.trim()
   if (t === cuandoEscrito(o, ahora)) return { fecha: o.fecha, hora: o.hora }
-  if (!t) return { fecha: o.actividad.dias ? o.fecha : '' }
+  if (!t) return { fecha: seRepite(o.actividad) ? o.fecha : '' }
   const r = interpretar(`zzz ${t}`, hoy, [], ahora)
-  if (r.titulo.toLowerCase() !== 'zzz' || r.dias?.length || (!r.fecha && !r.hora) || (o.actividad.dias && !r.hora)) return
-  return { fecha: o.actividad.dias ? o.fecha : r.fecha ?? (o.fecha > hoy ? o.fecha : hoy), hora: r.hora }
+  if (r.titulo.toLowerCase() !== 'zzz' || seRepite(r) || (!r.fecha && !r.hora) || (seRepite(o.actividad) && !r.hora)) return
+  return { fecha: seRepite(o.actividad) ? o.fecha : r.fecha ?? (o.fecha > hoy ? o.fecha : hoy), hora: r.hora }
 }
 
 /** El nombre y la hora de una rutina cambian en todos sus días; el día, solo en lo que no se repite. */
@@ -160,7 +164,7 @@ export function reescribir(p: Planner, o: Ocurrencia, nuevo: { titulo: string; f
   const a = p.actividades.find(x => x.id === o.actividad.id)
   if (!a) return []
   const k = `${a.id}|${o.fecha}`, r = p.registros[k]
-  const cambiada: Actividad = a.dias ? { ...a, titulo, hora } : { ...a, titulo, hora, desde: nuevo.fecha || (hora ? clave(ahora) : '') }
+  const cambiada: Actividad = seRepite(a) ? { ...a, titulo, hora } : { ...a, titulo, hora, desde: nuevo.fecha || (hora ? clave(ahora) : '') }
   const q = {
     ...p,
     actividades: p.actividades.map(x => x === a ? cambiada : x),

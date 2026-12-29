@@ -28,6 +28,8 @@ export const temas: Tema[] = [
       pc: 'Tocá acá o apretá la tecla N. Escribís todo en una línea, por ejemplo “estudiar mañana 15:00 1h”, y el planner acomoda el día, la hora y la duración.',
       cel: 'Tocá el + y escribí todo en una línea, por ejemplo “estudiar mañana 15:00 1h”. El planner acomoda el día, la hora y la duración.' } },
     { desde: 4, titulo: 'Escribir con atajos', vista: 'hoy', texto: 'Decilo como te salga: “mañana casa de Leo a las 14 horas” y “casa de Leo 2 de la tarde mañana” son lo mismo. Antes de guardar ves cómo se entendió. “gimnasio lunes y jueves 19:00” crea una rutina. “#estudio” le pone categoría y “urgente” la marca como prioritaria. Si pegás un enlace, queda como botón. Con “Guardar y sumar otra” anotás varias seguidas, y con “Más opciones” completás todo a mano.' },
+    { desde: 8, titulo: 'Que se repita', vista: 'hoy', en: [marca('nueva'), 'button[aria-label="Nueva actividad"]'], texto: 'Decilo al anotar: “los martes y jueves”, “cada 3 días”, “semana por medio”, “el 10 de cada mes”, “el último viernes de cada mes” o “todos los años el 5 de marzo”. Con “hasta julio” le ponés un final. En “Más opciones” lo elegís con botones. Si después editás una, decidís si el cambio vale solo para ese día o también para los que siguen.' },
+    { desde: 8, titulo: 'Notas y pasos', vista: 'hoy', en: [marca('dia'), marca('dia-vacio')], texto: 'En “Más opciones”, o al tocar una actividad para editarla, le sumás notas y una lista de pasos. Si pegás una lista, cada renglón queda como un paso. En Hoy los tildás sin abrir nada: tocá “0 de 3 pasos”. En lo que se repite, los pasos empiezan sin tildar cada vez.' },
     { titulo: 'Si te equivocás', vista: 'hoy', texto: 'Después de agregar, mover o borrar aparece un cartel abajo con “Deshacer” durante unos segundos.' },
   ] },
   { id: 'hoy', icono: '☀️', nombre: 'Tu día', resumen: 'Completar, enfocarte y cerrar el día', pasos: [
@@ -36,7 +38,7 @@ export const temas: Tema[] = [
     { titulo: 'Resumen de hoy', vista: 'hoy', en: ['[aria-label="Resumen de hoy"]'], texto: 'Cuántas cosas tenés, cuántas son prioritarias, cuánto llevás hecho y tu racha de días seguidos completando algo.' },
     { titulo: 'Los próximos días', solo: 'cel', vista: 'hoy', en: [marca('dias')], texto: 'Tocá un día para ver cómo viene.' },
     { titulo: 'Tus horarios', solo: 'pc', vista: 'hoy', en: [marca('bloques')], texto: 'El día en bloques. Tocá un hueco para agregar algo a esa hora, o un bloque para editarlo.' },
-    { titulo: 'Hábitos', vista: 'hoy', en: [marca('habitos')], texto: 'Lo que cargues con “se repite” aparece acá. Marcá cada día que lo cumpliste, también los que ya pasaron.' },
+    { desde: 8, titulo: 'Hábitos', vista: 'hoy', en: [marca('habitos')], texto: 'Lo que hacés seguido, por semana o cada pocos días, aparece acá. Marcá cada día que lo cumpliste, también los que ya pasaron. Lo que se repite por mes o por año no cuenta como hábito.' },
     { titulo: 'Cerrar el día', vista: 'hoy', en: [marca('cerrar'), marca('dia-vacio')], texto: 'Al terminar, te pregunta por lo que quedó pendiente: si pasa a mañana y a qué hora, o si queda sin hacer. Si te olvidás, te lo pregunta al día siguiente.' },
   ] },
   { id: 'semana', icono: '🗓️', nombre: 'La semana', resumen: 'Arrastrar y acomodar horarios', pasos: [
@@ -67,7 +69,7 @@ export const temas: Tema[] = [
     { titulo: 'Hablarle', vista: 'hoy', en: ['nav button[aria-label="Hablarle al planner"]', marca('voz')], texto: {
       pc: 'Tocá el micrófono o apretá la tecla V, y hablá. También podés escribirle en “Preguntar a Planner AI”.',
       cel: 'Tocá el micrófono y hablá, o tocá el texto para escribirle.' } },
-    { desde: 4, titulo: 'Qué podés pedirle', vista: 'hoy', texto: 'Hablale con tus palabras y en el orden que quieras: “anotá dentista mañana a las 3”, “¿qué tengo hoy?”, “¿cuándo estoy libre el viernes?”, “que no me olvide de llamar a Ana”, “sacar la ropa en dos horas”, “ya hice gimnasio”, “pasá estudiar al jueves” o “deshacer”.' },
+    { desde: 8, titulo: 'Qué podés pedirle', vista: 'hoy', texto: 'Hablale con tus palabras y en el orden que quieras: “anotá dentista mañana a las 3”, “pagar el alquiler el 10 de cada mes”, “¿qué tengo hoy?”, “¿cuándo estoy libre el viernes?”, “que no me olvide de llamar a Ana”, “sacar la ropa en dos horas”, “ya hice gimnasio”, “pasá estudiar al jueves” o “deshacer”.' },
     { titulo: 'Voz y respuestas', vista: 'perfil', seccion: 'voz', en: ['[role="tabpanel"]'], texto: 'Acá elegís si responde en voz alta y si te cuenta el día al entrar. Con Voice Studio usa la voz que elijas en tu PC, y con Groq responde preguntas de cualquier tema.' },
   ] },
   { id: 'avisos', icono: '🔔', nombre: 'Los avisos', resumen: 'Que te avise antes de cada cosa', pasos: [
@@ -94,7 +96,7 @@ export const temas: Tema[] = [
     { desde: 2, titulo: 'Scriptable: el widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'Es una app gratis del iPhone que muestra tus tareas en la pantalla de inicio. Se prepara una sola vez, con los pasos de acá abajo.',
       porque: 'Apple no deja que una página web ponga widgets, solo las apps. Hacer una app propia pide una Mac y una cuenta de Apple de 99 dólares por año. Scriptable ya es una app y nos presta ese lugar.',
       enlace: { texto: 'Ver Scriptable en la App Store', url: 'https://apps.apple.com/app/id1405459188' } },
-    { desde: 5, titulo: 'Usar el widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'Tocalo y se abre la lista con todas tus tareas, separadas por día. El círculo marca una como hecha y se puede deshacer. Tocá el nombre para cambiarlo, o para cambiar cuándo es. Con Agregar escribís una nueva: “dentista mañana 15:00”. Para salir, tocá la X.',
+    { desde: 8, titulo: 'Usar el widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'Tocalo y se abre la lista con todas tus tareas, separadas por día. El círculo marca una como hecha y se puede deshacer. Tocá el nombre para ver sus notas, cambiarlo o cambiar cuándo es. Si tiene pasos, tocá “0/3” para verlos y tildarlos. Con Agregar escribís una nueva: “dentista mañana 15:00”. Para salir, tocá la X.',
       porque: 'en el widget chico el iPhone permite un solo toque para todo el cuadro, por eso abre la lista. En el mediano y el grande cada parte tiene el suyo: el círculo marca, el nombre abre esa tarea, + anota varias juntas y el micrófono escucha.' },
     { desde: 5, titulo: 'Cuándo se actualiza el widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'Lo que cambiás en el planner se guarda al momento, pero el dibujo de la pantalla de inicio puede tardar media hora en mostrarlo. Para verlo ya, tocá el widget: la lista siempre trae lo último, y al cerrarla el widget se vuelve a dibujar.',
       porque: 'el iPhone decide cada cuánto se redibuja un widget para cuidar la batería, y una página no puede apurarlo.' },

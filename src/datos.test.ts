@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { acomodar } from './semana'
-import { alternar, bandeja, borrar, borrarCategoria, crear, delDia, editar, habitos, hacerHoy, marcar, migrar, numeroDeSemana, numeros, pasar, plannerInicial, sinResolver, textoDias, textoMinutos, type Planner } from './datos'
+import { alternar, bandeja, borrar, borrarCategoria, crear, delDia, editar, habitos, hacerHoy, marcar, migrar, numeroDeSemana, numeros, pasar, plannerInicial, proxima, sinResolver, sumarDias, textoDias, textoMinutos, tildar, type Datos, type Planner } from './datos'
 
 const lun = '2026-12-28', mar = '2026-12-29', mie = '2026-12-30', jue = '2026-12-31'
 const todos = [0, 1, 2, 3, 4, 5, 6]
@@ -127,4 +127,61 @@ it('numera las semanas como el calendario', () => {
 it('mover no pierde la prioridad ni el enlace', () => {
   const p = crear(plannerInicial, { titulo: 'Reunión', fecha: lun, prioridad: 'alta', enlace: 'https://meet.google.com/x' })
   expect(delDia(pasar(p, delDia(p, lun)[0], mar), mar)[0]).toMatchObject({ prioridad: 'alta', enlace: 'https://meet.google.com/x' })
+})
+
+describe('repetir', () => {
+  const con = (d: Partial<Datos>) => crear(plannerInicial, { titulo: 'X', fecha: mar, ...d })
+  const cuando = (p: Planner, desde: string, n: number) => Array.from({ length: n }, (_, i) => sumarDias(desde, i)).filter(f => delDia(p, f).length)
+  it('semana por medio cuenta desde la primera vez que toca', () => {
+    expect(con({ dias: [1], cadaSemanas: 2 }).actividades[0]).toMatchObject({ desde: '2027-01-04', dias: [1], cadaSemanas: 2 })
+    expect(cuando(con({ dias: [1], cadaSemanas: 2 }), mar, 30)).toEqual(['2027-01-04', '2027-01-18'])
+    expect(cuando(con({ dias: [1, 4], cadaSemanas: 2 }), mar, 30)).toEqual(['2026-12-31', '2027-01-11', '2027-01-14', '2027-01-25'])
+  })
+  it('cada 7 o 14 días se guarda por semana, para poder cambiarle el día', () => {
+    expect(con({ cadaDias: 14 }).actividades[0]).toMatchObject({ dias: [2], cadaSemanas: 2 })
+    expect(con({ cadaDias: 7 }).actividades[0]).toMatchObject({ dias: [2] })
+    expect(con({ cadaDias: 3 }).actividades[0]).toMatchObject({ cadaDias: 3 })
+  })
+  it('termina el día elegido, y editarla no le saca el final salvo que se pida', () => {
+    const p = con({ dias: todos, hasta: jue })
+    expect(cuando(p, mar, 10)).toEqual([mar, mie, jue])
+    const o = delDia(p, mar)[0], d = { titulo: 'Y', fecha: mar, dias: todos }
+    expect(editar(p, o, d, 'siguientes').actividades[0].hasta).toBe(jue)
+    expect(editar(p, o, { ...d, hasta: undefined }, 'siguientes').actividades[0].hasta).toBeUndefined()
+  })
+  it('lo del 31 sigue siendo del 31 aunque se cambie en febrero, y se puede pasar al último día', () => {
+    const p = con({ fecha: '2026-12-31', cadaMeses: 1 }), feb = '2027-02-28', o = delDia(p, feb)[0]
+    expect(editar(p, o, { titulo: 'Y', fecha: feb, cadaMeses: 1 }, 'siguientes').actividades.at(-1)).toMatchObject({ desde: feb, delMes: 31 })
+    const q = con({ fecha: '2026-12-30', cadaMeses: 1 }), u = delDia(q, feb)[0]
+    expect(editar(q, u, { titulo: 'Y', fecha: feb, cadaMeses: 1, delMes: 31 }, 'siguientes').actividades.at(-1)).toMatchObject({ delMes: 31 })
+  })
+  it('la próxima vez, aunque falte mucho', () => {
+    expect(proxima(con({ fecha: '2026-03-05', cadaMeses: 12 }).actividades[0], mar, 366)).toBe('2027-03-05')
+    expect(proxima(con({ fecha: '2026-03-05', cadaMeses: 12 }).actividades[0], mar, 31)).toBeUndefined()
+    expect(proxima(con({ fecha: '2027-08-05' }).actividades[0], mar, 31)).toBe('2027-08-05')
+  })
+})
+
+describe('pasos', () => {
+  const pasos = [{ texto: 'Pan' }, { texto: 'Leche', hecho: true }]
+  const listos = (p: Planner, f: string) => (f ? delDia(p, f) : bandeja(p))[0].pasos?.map(x => !!x.hecho)
+  it('se tildan y se destildan, con día o en la bandeja', () => {
+    for (const fecha of [mar, '']) {
+      const p = crear(plannerInicial, { titulo: 'Súper', fecha, pasos }), o = (q: Planner) => (fecha ? delDia(q, fecha) : bandeja(q))[0]
+      expect(listos(p, fecha)).toEqual([false, true])
+      expect(listos(tildar(p, o(p), 0), fecha)).toEqual([true, true])
+      expect(listos(tildar(p, o(p), 1), fecha)).toEqual([false, false])
+      expect(tildar(p, o(p), 0).registros).toEqual({})
+    }
+  })
+  it('en una rutina son de cada día, y cambiar la lista de siempre conserva lo de hoy', () => {
+    let p = crear(plannerInicial, { titulo: 'Mañana', fecha: mar, dias: todos, pasos })
+    expect([listos(p, mar), listos(p, mie)]).toEqual([[false, false], [false, false]])
+    p = tildar(p, delDia(p, mar)[0], 0)
+    expect([listos(p, mar), listos(p, mie)]).toEqual([[true, false], [false, false]])
+    const o = delDia(p, mar)[0]
+    p = editar(p, o, { titulo: 'Temprano', fecha: mar, dias: todos, pasos: [...o.pasos!, { texto: 'Mate' }] }, 'siguientes')
+    expect([listos(p, mar), listos(p, mie)]).toEqual([[true, false, false], [false, false, false]])
+    expect([mar, mie].map(f => delDia(p, f)[0].titulo)).toEqual(['Temprano', 'Temprano'])
+  })
 })

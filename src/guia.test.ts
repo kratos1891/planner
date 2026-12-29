@@ -14,7 +14,7 @@ const titulos = pasos.map(p => p.titulo)
 const piezas: Record<string, string | null> = {
   App: null, main: null, iconos: null, Rescate: null, Ilustracion: null, Entrada: null, Avatar: null, Actualizacion: 'GitHub: la página',
   Navegacion: 'El menú', BarraMovil: 'El menú', Ayuda: 'Volver a esta ayuda', Recorrido: 'Este es tu planner',
-  CargaRapida: 'Agregar algo', Editor: 'Escribir con atajos',
+  CargaRapida: 'Agregar algo', Editor: 'Escribir con atajos', Repetir: 'Que se repita', Pasos: 'Notas y pasos',
   Hoy: 'Tu día', Fila: 'Tu día', Tarjeta: 'Tu día', Temporizador: 'Enfocarte', BloquesDeHoy: 'Tus horarios', Costado: 'Hábitos', Pregunta: 'Cerrar el día',
   Semana: 'Acomodar arrastrando', Vistas: 'Filtros', Bandeja: 'Anotar sin pensar', Calendario: 'El mes', Progreso: 'Tu semana en números',
   Asistente: 'Hablarle', Preguntar: 'Hablarle', AjustesVoz: 'Voz y respuestas',

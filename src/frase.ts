@@ -1,6 +1,6 @@
-import { aFecha, clave, sumarDias, type Campos, type Categoria } from './datos'
+import { aFecha, clave, seRepite, sumarDias, type Campos, type Categoria, type Repeticion } from './datos'
 
-export type Interpretada = Campos & { fecha?: string; dias?: number[] }
+export type Interpretada = Campos & Repeticion & { fecha?: string; hasta?: string }
 
 const dos = (n: number) => String(n).padStart(2, '0')
 const aHora = (min: number) => `${dos(Math.floor(min / 60) % 24)}:${dos(min % 60)}`
@@ -25,6 +25,30 @@ const DIA = '(?:domingos?|lunes|martes|miercoles|jueves|viernes|sabados?)'
 const MES = `(?:${meses.join('|')}|setiembre)`
 const numeroDia = (s: string) => nombresDia.findIndex(d => s.startsWith(d.slice(0, 4)))
 const numeroMes = (s: string) => s === 'setiembre' ? 8 : meses.indexOf(s)
+
+// "el primer lunes", "el 2do martes", "los últimos viernes"
+const PUESTO = '(?:primer(?:os?)?|1(?:ero|er|ro|°|º)|segundos?|2(?:do|°|º)|tercer(?:os?)?|3(?:ero|er|ro|°|º)|cuartos?|4(?:to|°|º)|ultimos?)'
+const numeroPuesto = (s: string) => s[0] === 'u' ? -1 : /^\d/.test(s) ? Number(s[0]) : ['p', 's', 't', 'c'].indexOf(s[0]) + 1
+
+// Cada cuánto. Cada fila: cómo se dice, cómo se dice con una sola palabra al final (", mensual"), qué cuenta y cuánto.
+const CUANTOS = `(?<c>\\d{1,3}(?!\\d)|${NUM})`
+const alternado = (u: string, un: string, otro: string) => `(?:(?:${un}|1) )?${u} si,? (?:y )?(?:(?:${un}|1|(?:el |la )?${otro}) )?(?:${u} )?no`
+const cadencias: [string, string, 'cadaDias' | 'cadaMeses', number][] = [
+  [`cada ${CUANTOS} semanas`, '', 'cadaDias', 7],
+  [`semana(?: de)? por medio|${alternado('semana', 'una', 'otra')}|cada (?:15|quince) dias|cada quincena|quincenalmente`, 'quincenal', 'cadaDias', 14],
+  ['(?:cada|todas las) semanas?|una vez (?:por|a la|cada) semana|semanalmente', 'semanal', 'cadaDias', 7],
+  [`(?:un )?dia(?: de)? por medio|${alternado('dia', 'un', 'otro')}|cada otro dia`, '', 'cadaDias', 2],
+  [`cada ${CUANTOS} dias`, '', 'cadaDias', 1],
+  [`mes(?: de)? por medio|${alternado('mes', 'un', 'otro')}|cada bimestre|bimestralmente`, 'bimestral', 'cadaMeses', 2],
+  ['cada trimestre|trimestralmente', 'trimestral', 'cadaMeses', 3],
+  ['cada cuatrimestre|cuatrimestralmente', 'cuatrimestral', 'cadaMeses', 4],
+  ['cada semestre|semestralmente', 'semestral', 'cadaMeses', 6],
+  [`cada ${CUANTOS} mes(?:es)?`, '', 'cadaMeses', 1],
+  ['(?:cada|todos los) mes(?:es)?|una vez (?:por|al|cada) mes|mensualmente', 'mensual', 'cadaMeses', 1],
+  [`cada ${CUANTOS} anos`, '', 'cadaMeses', 12],
+  [`ano(?: de)? por medio|${alternado('ano', 'un', 'otro')}`, '', 'cadaMeses', 24],
+  ['(?:cada|todos los) anos?(?! nuevo)|una vez (?:por|al|cada) ano|anualmente', 'anual', 'cadaMeses', 12],
+]
 
 const HS = '(?:horas?|hrs?|hs?)\\b\\.?'
 const PARTE = '(?:manana|tarde|noche|madrugada)'
@@ -137,13 +161,72 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[],
     r.hora = aHora(f.getHours() * 60 + f.getMinutes())
   })
 
-  // Repetición
+  const [año, mesHoy, diaHoy] = hoy.split('-').map(Number)
+  const semanal = aFecha(hoy).getDay()
+  const largoDe = (meses: number) => new Date(año, mesHoy + meses, 0).getDate() // de este mes, o de tantos meses después
+
+  sacar(`\\b(?:a partir|empezando|comenzando|arrancando)(?: del?| desde)?(?= (?:el |este )?(?:hoy|manana|pasado|proximo|dia|la semana|${DIA}|\\d{1,2}(?:/| de )|\\d{1,2}\\s*(?:$|,)))`, () => {})
+
+  // Repetición. Primero cada cuánto…
+  const contar = (s: string) => /^\d/.test(s) ? Number(s) : aNumero(s)
+  cadencias.some(([dicho, sola, campo, por]) =>
+    sacar(`(?:\\b(?:de )?(?:${dicho})${sola && `|(?:\\b(?:de )?(?:forma|manera) |,\\s*)${sola}`})\\b`, (_, g) => {
+      const v = (g.c ? contar(g.c) : 1) * por
+      if (v < 1 || v > (campo === 'cadaDias' ? 366 : 240)) return false
+      r[campo] = v
+    }))
+  // …que a veces lo dice el día: "cada 5 de marzo", "todos los 10", "cada primer lunes"
+  const CADA = '\\b(?:cada|todos los) '
+  if (!seRepite(r)) void (
+    sacar(`${CADA}(?:dias? )?(?=(?:primero|${NUM})(?:ro|ero|°|º)? de ${MES}\\b|\\d{1,2}/\\d{1,2}\\b|${PUESTO} ${DIA} de ${MES}\\b)`, () => { r.cadaMeses = 12 })
+    || sacar(`${CADA}(?=${PUESTO} (?:${DIA}|finde|fin de semana)\\b|(?:fin(?:es)?|principios?|mitad(?:es)?) de mes\\b)|\\b(?=${PUESTO} ${DIA} de mes\\b)`, () => { r.cadaMeses = 1 })
+    // "cada día 10 páginas" es de todos los días: sin "del mes", el número tiene que cerrar la frase o ir antes de la hora o de un verbo
+    || sacar(`${CADA}(?:dias? )?(?<d>primero|\\d{1,2}(?!\\d))(?:(?:ro|ero|°|º)? del? mes\\b|(?=\\s*(?:$|,|a las?\\b|al mediodia\\b|\\w+[aei]r(?:me|se|la|lo|las|los|les?)?\\b)))`, (_, g) => {
+      r.cadaMeses = 1
+      return elNumero(g.d!)
+    })
+  )
+  /** La primera vez que toca ese número, desde hoy. En un mes más corto es el último día. */
+  function elNumero(dicho: string) {
+    const d = dicho === 'primero' ? 1 : aNumero(dicho)
+    if (d < 1 || d > 31) return false
+    const meses = Math.min(d, largoDe(0)) < diaHoy ? 1 : 0, largo = largoDe(meses)
+    r.fecha = clave(new Date(año, mesHoy - 1 + meses, Math.min(d, largo)))
+    if (d > largo) r.delMes = d
+  }
+  /** El segundo martes, el último viernes: el primero que caiga desde hoy, en ese mes si se dijo cuál. */
+  const enPuesto = (puesto: number, dia: number, mes = -1) => {
+    for (let i = 0; i < 24; i++) {
+      const primero = new Date(año, mesHoy - 1 + i, 1), ultimo = largoDe(i)
+      if (mes >= 0 && primero.getMonth() !== mes) continue
+      const cae = 1 + ((dia - primero.getDay() + 7) % 7), d = puesto > 0 ? cae + (puesto - 1) * 7 : cae + Math.floor((ultimo - cae) / 7) * 7
+      const f = clave(new Date(año, mesHoy - 1 + i, d))
+      if (f >= hoy) return f
+    }
+  }
+  const PUESTO_DIA = `(?:(?:el|los|cada|todos los) )?(?<o>${PUESTO}) (?<d>${DIA}|finde|fin de semana)`
   const varios = `${DIA}(?:(?:\\s*,\\s*|\\s+)(?:[ye]\\s+)?(?:los\\s+|el\\s+)?${DIA})`
   const juntar = (s: string) => { r.dias = [...new Set(s.match(new RegExp(DIA, 'g'))!.map(numeroDia))] }
-  void (
-    sacar('\\b(?:de )?(?:todos los dias habiles|(?:todos )?(?:los )?dias de semana|dias habiles|entre semana)\\b', () => { r.dias = [1, 2, 3, 4, 5] })
+  const aparte = /\b(primer|ultimo) dia habil\b|\bdel? (?:dia )?(\d{1,2}) al (?:dia )?\d{1,2}\b/.exec(n)
+  if (r.cadaMeses) void (
+    sacar(`\\b${PUESTO_DIA}(?: del? mes)?(?: del? (?<mes>${MES}))?\\b`, (_, g) => {
+      r.puesto = numeroPuesto(g.o!)
+      r.fecha = enPuesto(r.puesto, g.d![0] === 'f' ? 6 : numeroDia(g.d!), g.mes ? numeroMes(g.mes) : undefined)
+    })
+    // "el último día hábil" (que no se sabe sin los feriados) y "del 1 al 10" quedan escritos, y va el día más cercano
+    || (aparte && elNumero(aparte[2] ?? (aparte[1] === 'primer' ? '1' : '31')) !== false)
+    || sacar('\\b(?:(?:el|los|a|para) )?(?:ultimos? dias?|fin(?:es)?(?! de semana))\\b(?: del? mes\\b)?', () => elNumero('31'))
+    || sacar('\\b(?:(?:el|los|a|para) )?(?:(?<d>principios?|comienzos?)|mitad(?:es)?|mediados)\\b(?: del? mes\\b)?', (_, g) => elNumero(g.d ? '1' : '15'))
+    || sacar(`\\b(?:(?:el|los) (?:dias? )?|dias? )(?<d>primero|${NUM})\\b(?: del? mes\\b)?(?!\\s*(?:[:/%]|de\\b|${HS}))`, (_, g) => elNumero(g.d!))
+  )
+  // …y después qué días de la semana
+  else void (
+    sacar(`\\b(?:(?:un|el|los|cada) )?(${DIA})(?: de)? por medio\\b`, m => { juntar(m[1]); r.cadaDias = 14 })
+    || sacar(`\\b(?:un )?(${DIA}) si,? (?:y )?(?:(?:el )?otro|un|${DIA})(?: ${DIA})? no\\b`, m => { juntar(m[1]); r.cadaDias = 14 })
+    || sacar(`\\bcada ${CUANTOS} (${DIA})\\b`, (m, g) => { juntar(m[2]); r.cadaDias = contar(g.c!) * 7 })
+    || sacar('\\b(?:de )?(?:todos los dias habiles|(?:todos )?(?:los )?dias de semana|dias habiles|entre semana)\\b', () => { r.dias = [1, 2, 3, 4, 5] })
     || sacar('\\b(?:todos los dias|cada dia|a diario|diariamente)\\b', () => { r.dias = [0, 1, 2, 3, 4, 5, 6] })
-    || sacar(`\\btodas las (mananas|tardes|noches)\\b`, m => { r.dias = [0, 1, 2, 3, 4, 5, 6]; momento = m[1].slice(0, -1) })
+    || sacar('\\b(?:todas las|cada) (manana|tarde|noche)s?\\b', m => { r.dias = [0, 1, 2, 3, 4, 5, 6]; momento = m[1] })
     || sacar(`\\b(?:de\\s+|desde el\\s+)?(${DIA})\\s+(?:a|hasta el)\\s+(${DIA})\\b`, m => {
       const a = numeroDia(m[1]), b = numeroDia(m[2])
       r.dias = Array.from({ length: ((b - a + 7) % 7) + 1 }, (_, i) => (a + i) % 7)
@@ -152,7 +235,25 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[],
     || sacar(`\\b(?:todos los|cada|los)\\s+(?:${varios}+|${DIA})\\b`, m => juntar(m[0]))
     // "martes y jueves": más de un día es una rutina aunque no diga "los"
     || sacar(`\\b(?:el\\s+)?${varios}+\\b`, m => juntar(m[0]))
+    // "semana por medio el martes": ahí un solo día también se repite, salvo que diga desde cuándo
+    || (r.cadaDias && r.cadaDias % 7 === 0 && sacar(`(?<!\\b(?:desde|desde el) )\\b(?:el )?${DIA}\\b(?!\\s+(?:(?:el|dia) )*(?:\\d|que viene|proximo))`, m => juntar(m[0])))
   )
+  if (r.dias && r.cadaDias) {
+    if (r.cadaDias % 7 === 0 && r.cadaDias > 7) r.cadaSemanas = r.cadaDias / 7
+    delete r.cadaDias
+  }
+  // Hasta cuándo: "hasta el 30 de junio", "hasta fines de julio"
+  if (seRepite(r)) {
+    sacar(`\\bhasta (?:todo )?(?:fin(?:es)? de )?(?<mes>${MES}|(?<=fin(?:es)? de )ano)\\b(?: del? (?<a>\\d{4})\\b)?`, (_, g) => {
+      const mes = g.mes === 'ano' ? 11 : numeroMes(g.mes!)
+      r.hasta = clave(new Date(g.a ? Number(g.a) : año + (mes + 1 < mesHoy ? 1 : 0), mes + 1, 0))
+    })
+    for (let k = 5; k >= 0 && !r.hasta; k--) sacar(`\\bhasta (?!las? )(?<x>\\S+(?:\\s+\\S+){${k}})(?!\\S)`, (_, g) => {
+      const d = interpretar(`zzz ${g.x}`, hoy, [], ahora)
+      if (!d.fecha || d.hora || d.titulo.toLowerCase() !== 'zzz') return false
+      r.hasta = d.fecha
+    })
+  }
 
   const a = reloj('1'), b = reloj('2'), c = reloj()
 
@@ -181,7 +282,8 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[],
 
   // Hora
   if (!r.hora) {
-    const fijar = (_: RegExpExecArray, g: Grupos) => {
+    const fijar = (m: RegExpExecArray, g: Grupos) => {
+      if (/\bhasta\s*$/.test(n.slice(0, m.index))) return false // "hasta las 10" es cuándo termina, no cuándo empieza
       const min = minutosDelDia(g)
       if (min === null) return false
       r.hora = aHora(min)
@@ -224,7 +326,7 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[],
   // Duración
   if (!r.minutos) {
     const durar = (min: number) => { if (!(min >= 1 && min <= 1440)) return false; r.minutos = Math.round(min) }
-    const POR = '\\b(?:(?:por|durante|(?:que )?dura(?:nte)?|de) )?'
+    const POR = '(?<!\\bcada )\\b(?:(?:por|durante|(?:que )?dura(?:nte)?|de) )?'
     void (
       sacar(`${POR}(?:(${NUM})\\s*)?(?:horas?|hs?) y (media|cuarto)\\b`, m => durar((m[1] ? aNumero(m[1]) : 1) * 60 + aNumero(m[2])))
       || sacar(`${POR}(${NUM})\\s*(?:horas?|hs?)\\s*(?:y\\s+)?(${NUM})(?:\\s*(?:minutos|min|m))?\\b(?!\\s*(?:[:/]|hs?\\b|de\\b|am\\b|pm\\b))`, m =>
@@ -236,8 +338,6 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[],
   }
 
   // Día
-  const [año, mesHoy, diaHoy] = hoy.split('-').map(Number)
-  const semanal = aFecha(hoy).getDay()
   const armar = (d: number, mes: number, a?: string) => {
     const f = new Date(a ? Number(a.padStart(4, '20')) : año, mes, d)
     if (d < 1 || mes < 0 || mes > 11 || f.getDate() !== d) return false
@@ -255,7 +355,10 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[],
   const deOrden = (s: string) => s === 'primero' ? 1 : aNumero(s)
   const PROXIMA = '(?:la (?:semana (?:que viene|proxima|siguiente)|proxima semana|otra semana))'
   if (!r.fecha) void (
-    sacar(`${PRE}${SEM}(?<![\\w:/]|\\bal )${ORD}\\s+(?:del? )?(?:mes de )?(?<mes>${MES})(?:\\s+(?:del? )?(?<a>\\d{4}))?\\b`, (_, g) => armar(deOrden(g.d!), numeroMes(g.mes!), g.a))
+    sacar(`\\b(?:para )?${PUESTO_DIA} (?:del? (?:este )?mes(?<q> que viene| proximo)?|del? (?<mes>${MES}))\\b`, (_, g) => {
+      r.fecha = enPuesto(numeroPuesto(g.o!), g.d![0] === 'f' ? 6 : numeroDia(g.d!), g.q ? mesHoy % 12 : g.mes ? numeroMes(g.mes) : undefined)
+    })
+    || sacar(`${PRE}${SEM}(?<![\\w:/]|\\bal )${ORD}\\s+(?:del? )?(?:mes de )?(?<mes>${MES})(?:\\s+(?:del? )?(?<a>\\d{4}))?\\b`, (_, g) => armar(deOrden(g.d!), numeroMes(g.mes!), g.a))
     || sacar(`${PRE}${SEM}(?<![\\w:/])(?<d>\\d{1,2})/(?<mes>\\d{1,2})(?:/(?<a>\\d{4}|\\d{2}))?(?![\\w/])`, (_, g) => armar(Number(g.d), Number(g.mes) - 1, g.a))
     || sacar(`${PRE}${SEM}(?<![\\w:/-])(?<d>\\d{1,2})-(?<mes>\\d{1,2})(?:-(?<a>\\d{4}|\\d{2}))?(?![\\w-])`, (m, g) =>
       // "5-2" puede ser un resultado: hace falta algo más que diga que es una fecha
@@ -305,13 +408,13 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[],
     sacar(`\\b(?:a|por|en|durante) la (${PARTE})\\b|\\bde (noche|tarde|madrugada)\\b|\\b(?:bien )?(temprano|tempranito)\\b`, m => { momento = m[1] ?? m[2] ?? 'manana' })
     if (!momento) momento = /\bdesayun/.test(n) ? 'manana' : /\bcen(?:a|as|ar|amos)\b/.test(n) && /^(?:[789]|1[01]|siete|ocho|nueve|diez|once)$/.test(suelta.h!) ? 'noche' : ''
     // "a las 8", dicho a las dos de la tarde, es a la noche
-    const pasada = !momento && !r.dias && (!r.fecha || r.fecha === hoy) && clave(ahora) === hoy && r.hora! < aHora(ahora.getHours() * 60 + ahora.getMinutes())
+    const pasada = !momento && !seRepite(r) && (!r.fecha || r.fecha === hoy) && clave(ahora) === hoy && r.hora! < aHora(ahora.getHours() * 60 + ahora.getMinutes())
     if (pasada && /^(?:[7-9]|1[01]|siete|ocho|nueve|diez|once)$/.test(suelta.h!)) momento = 'noche'
     const min = momento ? minutosDelDia(suelta, '', momento) : null
     if (min !== null) r.hora = aHora(min)
   }
 
-  let titulo = limpiarTitulo(resto, !!(r.fecha || r.hora || r.dias))
+  let titulo = limpiarTitulo(resto, !!(r.fecha || r.hora || seRepite(r)))
   if (!titulo || /^[^\p{L}\p{N}]+$/u.test(titulo)) return { titulo: texto.trim() } // era solo una fecha u hora: no hay qué interpretar
   // "a la tarde ir al súper" se lee mejor empezando por la tarea
   const parte = new RegExp(`^((?:a|por|en) la ${PARTE}),? (?=\\S)`, 'i').exec(simple(titulo))

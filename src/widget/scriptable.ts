@@ -1,8 +1,8 @@
 // PLANNER-WIDGET. Corre en la app Scriptable del iPhone. El código que se pega ahí (ver codigo.ts)
 // baja este archivo cada vez, así que el widget se actualiza junto con el planner.
-import { anotar, atender, buscar, completar, cuandoEs, cuandoEscrito, desmarcar, grupos, hechasHoy, leerCuando, planDe, reescribir, tareas, volverAtras, type Fila } from './lista'
+import { anotar, atender, buscar, completar, cuandoEs, cuandoEscrito, desmarcar, grupos, hechasHoy, leerCuando, planDe, reescribir, tareas, tildarPaso, volverAtras, type Fila } from './lista'
 import type { Ultima } from '../reglas'
-import { textoDias, type Ocurrencia, type Planner } from '../datos'
+import { seRepite, textoRepeticion, type Ocurrencia, type Planner } from '../datos'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const Request: any, FileManager: any, ListWidget: any, Font: any, Color: any, LinearGradient: any, Point: any, Alert: any, URLScheme: any, Script: any, App: any, UUID: any, Dictation: any, Speech: any, SFSymbol: any, Size: any, UITable: any, UITableRow: any, Timer: any, config: any, args: any
@@ -174,15 +174,16 @@ const pausa = (ms: number) => new Promise<void>(ok => { Timer.schedule(ms, false
 
 /** Cambia nombre y momento en un solo cartel. Sin respuesta, se volvió atrás. */
 async function editar(o: Ocurrencia): Promise<{ titulo: string; fecha: string; hora?: string } | 'hecha' | undefined> {
-  const dias = o.actividad.dias
+  const repite = seRepite(o.actividad)
   let titulo = o.titulo, cuando = cuandoEscrito(o)
-  let mensaje = dias ? `Se repite ${textoDias(dias)}. El cambio vale para todos sus días.` : 'Abajo va cuándo: “hoy 18:00”, “viernes a las 6” o vacío para dejarla sin día.'
+  const detalle = [o.notas, o.pasos?.map(p => `${p.hecho ? '✓' : '○'} ${p.texto}`).join('\n')].filter(Boolean).join('\n\n')
+  let mensaje = repite ? `Se repite ${textoRepeticion(o.actividad, o.actividad.desde)}. El cambio vale para todos sus días.` : 'Abajo va cuándo: “hoy 18:00”, “viernes a las 6” o vacío para dejarla sin día.'
   for (;;) {
     const a = new Alert()
     a.title = 'Editar tarea'
-    a.message = mensaje
+    a.message = [detalle, mensaje].filter(Boolean).join('\n\n')
     a.addTextField('Nombre', titulo)
-    a.addTextField(dias ? 'Hora' : 'Cuándo', cuando)
+    a.addTextField(repite ? 'Hora' : 'Cuándo', cuando)
     a.addAction('Guardar')
     a.addAction('Marcar como hecha')
     a.addCancelAction('Volver')
@@ -193,7 +194,7 @@ async function editar(o: Ocurrencia): Promise<{ titulo: string; fecha: string; h
     cuando = String(a.textFieldValue(1) ?? '')
     const leido = leerCuando(cuando, o)
     if (titulo && leido) return { titulo, ...leido }
-    mensaje = titulo ? `No entendí cuándo. Probá con “${dias ? '18:00' : 'mañana 18:00'}”.` : 'Falta el nombre.'
+    mensaje = titulo ? `No entendí cuándo. Probá con “${repite ? '18:00' : 'mañana 18:00'}”.` : 'Falta el nombre.'
   }
 }
 
@@ -209,6 +210,7 @@ async function ver(c: Conexion, aviso?: Aviso, ultima?: Ultima, abierta?: { id: 
   }
   await Promise.race([leer(), pausa(5000)])
 
+  const abiertas = new Set<string>() // las que muestran sus pasos
   const tabla = new UITable()
   tabla.showSeparators = true
   const suave = Color.gray()
@@ -260,12 +262,20 @@ async function ver(c: Conexion, aviso?: Aviso, ultima?: Ultima, abierta?: { id: 
   }
   function tarea(o: Ocurrencia, conDia: boolean) {
     const hecha = o.estado === 'hecha', cuando = conDia ? cuandoEs(o) : o.hora ?? ''
-    const abajo = [o.prioridad === 'alta' && 'Importante', plan.categorias.find(x => x.id === o.categoria)?.nombre, o.actividad.dias && `se repite ${textoDias(o.actividad.dias)}`].filter(Boolean).join(' · ')
+    const abajo = [o.prioridad === 'alta' && 'Importante', plan.categorias.find(x => x.id === o.categoria)?.nombre, seRepite(o.actividad) && `se repite ${textoRepeticion(o.actividad, o.actividad.desde)}`].filter(Boolean).join(' · ')
+    const pasos = o.pasos ?? [], k = `${o.actividad.id}|${o.fecha}`, abierta = abiertas.has(k)
     const marcar = hecha ? () => desmarcarla(o) : () => marcarla(o)
     const r = fila((abajo ? 62 : 52) + (o.titulo.length > 32 ? 20 : 0), hecha ? marcar : () => abrir(o))
     boton(r, hecha ? '✓' : '○', 12, marcar).leftAligned()
-    texto(r, o.titulo, cuando ? 63 : 88, Font.systemFont(17), hecha ? suave : undefined, abajo || undefined)
+    texto(r, o.titulo, 88 - (cuando ? 25 : 0) - (pasos.length ? 20 : 0), Font.systemFont(17), hecha ? suave : undefined, abajo || undefined)
+    if (pasos.length) boton(r, `${pasos.filter(p => p.hecho).length}/${pasos.length} ${abierta ? '▴' : '▾'}`, 20, async () => { if (!abiertas.delete(k)) abiertas.add(k) }).centerAligned()
     if (cuando) texto(r, cuando, 25, Font.systemFont(15), suave).rightAligned()
+    if (abierta) pasos.forEach((p, i) => {
+      const tocar = () => tildarla(o, i), r = fila(p.texto.length > 36 ? 58 : 42, tocar)
+      texto(r, ' ', 10, Font.systemFont(16))
+      boton(r, p.hecho ? '✓' : '○', 12, tocar).leftAligned()
+      texto(r, p.texto, 78, Font.systemFont(16), p.hecho ? suave : undefined)
+    })
   }
 
   const refrescar = () => { dibujar(); if (presentada) tabla.reload() }
@@ -294,6 +304,11 @@ async function ver(c: Conexion, aviso?: Aviso, ultima?: Ultima, abierta?: { id: 
     aviso = estaba ? { texto: `Hecha: ${o.titulo}`, boton: 'Deshacer', tocar: async () => { plan = await guardar(volverAtras(antes, hechos)); aviso = undefined } } : cambio
   }
   async function desmarcarla(o: Ocurrencia) { aviso = (await sobre(o, desmarcar)).estaba ? undefined : cambio }
+  async function tildarla(o: Ocurrencia, i: number) {
+    const texto = o.pasos![i].texto
+    const { hechos } = await sobre(o, (p, x) => tildarPaso(p, x, i, texto))
+    aviso = hechos.length ? undefined : cambio
+  }
   async function abrir(o: Ocurrencia) {
     const nuevo = await editar(o)
     if (!nuevo) return
