@@ -45,6 +45,7 @@ const explicaciones: Record<string, string> = {
   filtrada: 'Esa contraseña ya apareció en robos de datos de otras páginas. Elige otra.',
   same_password: 'Esa ya es tu contraseña. Elige otra.',
   user_already_exists: 'Ese correo ya tiene cuenta. Inicia sesión o recupera la contraseña.',
+  signup_disabled: 'Este planner no acepta cuentas nuevas. Si ya tienes una, inicia sesión con el mismo correo.',
   reauthentication_needed: 'Por seguridad, cierra sesión, vuelve a entrar y prueba otra vez.',
   mfa_verification_failed: 'Ese número no es el correcto. Cambia cada 30 segundos: usa el que se ve ahora.',
   otp_expired: 'Ese enlace ya se usó o venció. Si era para confirmar tu correo, prueba iniciar sesión. Si era para la contraseña, pide otro.',
