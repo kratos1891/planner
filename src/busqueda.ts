@@ -1,6 +1,6 @@
-import { bandeja, ocurrenciaDe, proxima, seRepite, sumarDias, tocaEl, type Actividad, type Campos, type Ocurrencia, type Planner } from './datos'
-import { serieDe } from './eventos'
-import { interpretar, simple } from './frase'
+import { bandeja, ocurrenciaDe, proxima, seRepite, sumarDias, tocaEl, type Actividad, type Campos, type Ocurrencia, type Planner } from './datos.ts'
+import { serieDe } from './eventos.ts'
+import { interpretar, simple } from './frase.ts'
 
 export type Grupo = 'proximas' | 'bandeja' | 'anteriores'
 /** `trozo`: el renglón de las notas o de los pasos donde está lo buscado, si no está en el título. */

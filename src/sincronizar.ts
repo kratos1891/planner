@@ -1,5 +1,5 @@
-import { perfilInicial, type Perfil } from './perfil'
-import { plannerInicial, type Actividad, type Categoria, type Planner, type Registro, type Sesion } from './datos'
+import { perfilInicial, type Perfil } from './perfil.ts'
+import { plannerInicial, type Actividad, type Categoria, type Planner, type Registro, type Sesion } from './datos.ts'
 
 // La nube guarda filas sueltas (clave, datos). `datos` nulo = borrado.
 export type Fila = { clave: string; datos: unknown; actualizado: string }

@@ -1,10 +1,10 @@
-import type { Mensaje } from '../supabase/functions/asistente/groq'
-import { clave, seRepite, type Planner } from './datos'
-import type { Eventos } from './eventos'
-import { agenda, preparar } from './libre'
-import { pideTutorial, responder, type Ultima } from './reglas'
-import { aplanar } from './sincronizar'
-import { cambios, type Fila } from './widget/lista'
+import type { Mensaje } from '../supabase/functions/asistente/groq.ts'
+import { clave, seRepite, type Planner } from './datos.ts'
+import type { Eventos } from './eventos.ts'
+import { agenda, preparar } from './libre.ts'
+import { pideTutorial, responder, type Ultima } from './reglas.ts'
+import { aplanar } from './sincronizar.ts'
+import { cambios, type Fila } from './widget/lista.ts'
 
 /** Lo que el enlace de Siri recuerda de un pedido al otro. Se guarda junto con él. */
 export type Memoria = { cuando?: number; dicho?: string; texto?: string; ultima?: Ultima; antes?: Fila[]; creadas?: string[]; charla?: Mensaje[] }

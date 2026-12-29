@@ -1,10 +1,10 @@
 import {
   alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, nuevoId, numeros, plannerInicial, proxima, seRepite, sinResolver, sumarDias, textoPlan,
   type Datos, type Ocurrencia, type Planner, type Vista,
-} from './datos'
-import { encontrar, encontrarEventos } from './busqueda'
-import { juntar, queSiguen, seguidos, termina, type Eventos } from './eventos'
-import { aNumero, esPedido, interpretar, NUM, simple } from './frase'
+} from './datos.ts'
+import { encontrar, encontrarEventos } from './busqueda.ts'
+import { juntar, queSiguen, seguidos, termina, type Eventos } from './eventos.ts'
+import { aNumero, esPedido, interpretar, NUM, simple } from './frase.ts'
 
 export type Ultima = { id: string; fecha: string }
 export type Respuesta = {

@@ -144,3 +144,16 @@ it('avisa si Google no contestó, y con una clave que no es no toca nada', async
 it('los eventos se ponen en la hora de cada lugar', () => {
   expect(repartir([{ id: 'c', nombre: 'C', eventos: [{ id: 'a|1', titulo: 'A', inicio: new Date(2026, 11, 29, 13).toISOString(), fin: new Date(2026, 11, 29, 14).toISOString() }] }]).get(hoy)?.[0].hora).toBe('13:00')
 })
+
+it('Supabase puede bajar del repositorio todo lo que usa: cada archivo se importa con su extensión', () => {
+  const codigo = Object.fromEntries(Object.entries(import.meta.glob(['./**/*.ts', '../supabase/functions/**/*.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>)
+    .map(([f, t]) => [new URL(f, 'file:///src/').pathname, t]))
+  const usados = ['/supabase/functions/siri/index.ts']
+  for (const f of usados) for (const [, ruta] of codigo[f].matchAll(/from '([^']+)'/g)) {
+    if (ruta === 'ical.js') continue // está en deno.json
+    const otro = new URL(ruta, `file://${f}`).pathname
+    expect(codigo[otro], `${f} importa ${ruta}`).toBeTypeOf('string')
+    if (!usados.includes(otro)) usados.push(otro)
+  }
+  expect(usados).toContain('/src/busqueda.ts')
+})

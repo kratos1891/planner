@@ -1,5 +1,5 @@
-import { alternar, bandeja, borrar, camposDe, crear, delDia, editar, hacerHoy, largoNotas, largoPaso, maximoPasos, nombreDia, puestoDe, seRepite, sumarDias, vistas, type Ocurrencia, type Planner, type Repeticion, type Vista } from './datos'
-import { seguidos, type Eventos } from './eventos'
+import { alternar, bandeja, borrar, camposDe, crear, delDia, editar, hacerHoy, largoNotas, largoPaso, maximoPasos, nombreDia, puestoDe, seRepite, sumarDias, vistas, type Ocurrencia, type Planner, type Repeticion, type Vista } from './datos.ts'
+import { seguidos, type Eventos } from './eventos.ts'
 
 /** Lo que devuelve el modelo. Nada de esto se da por bueno sin revisarlo. */
 export type Accion = Partial<Record<'tipo' | 'id' | 'titulo' | 'fecha' | 'hora' | 'categoria' | 'vista' | 'unidad' | 'hasta' | 'notas', string | null> & { minutos: number | null; cada: number | null; puesto: number | null; dias: number[] | null; pasos: string[] | null }>

@@ -1,4 +1,4 @@
-import { aFecha, clave, seRepite, sumarDias, type Campos, type Categoria, type Repeticion } from './datos'
+import { aFecha, clave, seRepite, sumarDias, type Campos, type Categoria, type Repeticion } from './datos.ts'
 
 export type Interpretada = Campos & Repeticion & { fecha?: string; hasta?: string }
 

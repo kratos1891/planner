@@ -2,12 +2,12 @@
 //   GET ?k=CLAVE&t=lo que se dijo → qué contestar, en texto. Sin nada dicho, cuenta el día.
 // También sirve mandar lo dicho en el cuerpo (POST), como texto o dentro de un JSON.
 // La clave se crea en el planner (AjustesSiri.tsx). Acá solo se guarda su huella, en una fila de la cuenta: ver filaSiri.
-// Usa las mismas reglas que la app, por eso se arma junto con el planner: ver index.ts.
-import { clave as diaDe, sumarDias } from '../../../src/datos'
-import { repartir, type Leido } from '../../../src/eventos'
-import { atenderSiri, filaSiri, type Memoria } from '../../../src/siri'
-import { armar } from '../../../src/sincronizar'
-import type { Fila } from '../../../src/widget/lista'
+// Usa las mismas reglas que la app. Cuando cambian hay que volver a subirla: ver CLAUDE.md.
+import { clave as diaDe, sumarDias } from '../../../src/datos.ts'
+import { repartir, type Leido } from '../../../src/eventos.ts'
+import { atenderSiri, filaSiri, type Memoria } from '../../../src/siri.ts'
+import { armar } from '../../../src/sincronizar.ts'
+import type { Fila } from '../../../src/widget/lista.ts'
 import { conversar } from '../asistente/groq.ts'
 import { traer, type Conectado } from '../calendario/bajar.ts'
 

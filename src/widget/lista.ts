@@ -1,8 +1,8 @@
-import { pideTutorial, responder, type Ultima } from '../reglas'
-import { bandeja, camposDe, clave, crear, delDia, esHabito, hacerHoy, marcar, nombreDia, porHora, seRepite, sumarDias, textoPlan, tildar, type Actividad, type Ocurrencia, type Planner } from '../datos'
-import { copiado, queSiguen, seguidos, serieDe, type Eventos } from '../eventos'
-import { interpretar } from '../frase'
-import { aplanar, armar } from '../sincronizar'
+import { pideTutorial, responder, type Ultima } from '../reglas.ts'
+import { bandeja, camposDe, clave, crear, delDia, esHabito, hacerHoy, marcar, nombreDia, porHora, seRepite, sumarDias, textoPlan, tildar, type Actividad, type Ocurrencia, type Planner } from '../datos.ts'
+import { copiado, queSiguen, seguidos, serieDe, type Eventos } from '../eventos.ts'
+import { interpretar } from '../frase.ts'
+import { aplanar, armar } from '../sincronizar.ts'
 
 export type Fila = { clave: string; datos: unknown }
 

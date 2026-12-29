@@ -17,8 +17,9 @@ Un cambio que se nota al usar la app no está terminado hasta que `src/guia.ts` 
 
 ## Lo que corre fuera de la página
 
-`src/widget/scriptable.ts` (el iPhone lo baja solo) y `supabase/functions/siri` usan las mismas reglas que la app.
-Supabase guarda su copia al subir la función. Si cambia algo de lo que usa, `npm run build` se corta y dice qué versión poner en `supabase/functions/siri/index.ts`; después de publicar hay que volver a subir esa función, o Siri sigue con las reglas viejas.
+- El widget (`src/widget/scriptable.ts`) se publica con la página, y el iPhone lo baja solo.
+- Las funciones de `supabase/functions` no se publican solas. Después de subir el cambio a GitHub, se suben a Supabase con su `deno.json`, si tiene, y un `index.ts` de una línea que las baja de ese commit: `import 'https://raw.githubusercontent.com/kratos1891/planner/COMMIT/supabase/functions/NOMBRE/index.ts'`.
+- `siri` usa las reglas de la app (`src/siri.ts` y lo que importa). Si cambian y no se vuelve a subir, Siri sigue con las viejas.
 
 ## Seguridad
 

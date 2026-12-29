@@ -1,4 +1,4 @@
-import { perfilInicial, type Perfil } from './perfil'
+import { perfilInicial, type Perfil } from './perfil.ts'
 
 /** Las pantallas, en el orden del menú. */
 export const vistas = ['hoy', 'semana', 'bandeja', 'calendario', 'progreso', 'perfil'] as const

@@ -1,6 +1,6 @@
-import type { Evento } from '../supabase/functions/calendario/leer'
-import { clave, enHora, enMinutos, horario, nombreDia, porHora, sumarDias, type Ocurrencia } from './datos'
-import { simple } from './frase'
+import type { Evento } from '../supabase/functions/calendario/leer.ts'
+import { clave, enHora, enMinutos, horario, nombreDia, porHora, sumarDias, type Ocurrencia } from './datos.ts'
+import { simple } from './frase.ts'
 
 /** Un calendario de Google conectado. `fallo`: por qué no se pudo leer la última vez. */
 export type Calendario = { id: string; nombre: string; fallo?: string }
