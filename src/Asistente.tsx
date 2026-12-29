@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { responder, saludo, type Ultima } from './asistente'
 import type { Planner } from './datos'
 import { agenda, preparar } from './libre'
@@ -13,7 +14,7 @@ type Props = {
   nombre: string
   listo: boolean // los datos ya bajaron: antes no se sabe qué hay para hoy
   usuario?: string
-  conBoton: boolean // hay un botón + al lado, en el celular
+  boton?: 'pildora' | 'micro' // cómo aparece en el celular; en PC está en el menú
   ir: (v: Vista) => void
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
   deshacer?: () => void
@@ -35,11 +36,12 @@ export type Mando = { hablar: () => void; preguntar: (texto: string) => void }
 
 const cada = 30 * 60_000 // no repite el saludo al recargar
 
-export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, nombre, listo, usuario, conBoton, ir, cambiar, deshacer }, mando) {
+export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, nombre, listo, usuario, boton, ir, cambiar, deshacer }, mando) {
   const [abierto, setAbierto] = useState(false)
   const [estado, setEstado] = useState<Estado>('quieto')
   const [dicho, setDicho] = useState('')
   const [respuesta, setRespuesta] = useState('')
+  const campo = useRef<HTMLInputElement>(null)
   const escucha = useRef<Escucha>()
   const ultima = useRef<Ultima>()
   const charla = useRef<{ role: 'user' | 'assistant'; content: string }[]>([])
@@ -182,13 +184,18 @@ export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, n
 
   return (
     <>
-      <button onClick={() => void hablar()} aria-label={estado === 'escuchando' ? 'Terminar de hablar' : 'Hablarle al planner'} title="Hablar (V)"
-        className={`fixed bottom-20 z-30 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full border shadow-xl md:hidden ${conBoton ? 'right-21' : 'right-4'} ${estado === 'escuchando' ? 'border-acento bg-acento text-fondo' : 'border-acento bg-panel text-acento'}`}>
-        {estado === 'escuchando' && <span className="oyendo absolute inset-0 rounded-full bg-acento" />}
-        <Microfono />
-      </button>
+      {boton && (
+        <div className={`fixed right-21 bottom-18 z-30 mb-[env(safe-area-inset-bottom)] flex items-center md:hidden ${boton === 'pildora' ? 'pregunta rounded-full' : ''}`}>
+          <button onClick={() => void hablar()} aria-label={estado === 'escuchando' ? 'Terminar de hablar' : 'Hablarle al planner'}
+            className={`relative grid size-12 place-items-center rounded-full ${boton === 'micro' ? 'border border-linea shadow-xl' : ''} ${estado === 'escuchando' ? 'bg-acento text-fondo' : boton === 'micro' ? 'bg-panel text-acento' : 'text-suave'}`}>
+            {estado === 'escuchando' && <span className="oyendo absolute inset-0 rounded-full bg-acento" />}
+            <Microfono />
+          </button>
+          {boton === 'pildora' && <button onClick={() => { flushSync(() => setAbierto(true)); campo.current?.focus() }} className="h-12 pr-5 text-[0.95rem] text-suave">Preguntar a Planner AI…</button>}
+        </div>
+      )}
       {abierto && (
-        <section aria-label="Asistente" className="entra fixed inset-x-4 bottom-37 z-30 mb-[env(safe-area-inset-bottom)] rounded-3xl border border-linea bg-panel p-4 shadow-2xl md:left-auto md:right-6 md:bottom-20 md:w-96">
+        <section aria-label="Asistente" className="entra fixed inset-x-4 bottom-34 z-30 mb-[env(safe-area-inset-bottom)] rounded-3xl border border-linea bg-panel p-4 shadow-2xl md:left-auto md:right-6 md:bottom-20 md:w-96">
           <div className="flex items-start gap-3">
             <p role="status" className="min-h-6 flex-1 text-sm font-bold text-acento">{textos[estado]}</p>
             {(estado === 'hablando' || estado === 'pensando') && <button onClick={parar} className="text-sm text-suave underline underline-offset-4">Callar</button>}
@@ -198,7 +205,7 @@ export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, n
           {respuesta && <p aria-live="polite" className="mt-2 max-h-52 overflow-y-auto text-lg leading-snug break-words">{respuesta}</p>}
           {!dicho && !respuesta && <p className="mt-1 text-suave">{puedeEscuchar() ? 'Decime algo como “estudiar mañana a las 3” o “qué tengo hoy”.' : problemas['sin-soporte']}</p>}
           <form onSubmit={enviar} className="mt-3 flex gap-2">
-            <input name="pedido" aria-label="Escribile al planner" placeholder="O escribilo acá" autoComplete="off" maxLength={300} className="campo" />
+            <input ref={campo} name="pedido" aria-label="Escribile al planner" placeholder="O escribilo acá" autoComplete="off" maxLength={300} className="campo" />
             <button className="boton">Enviar</button>
           </form>
         </section>

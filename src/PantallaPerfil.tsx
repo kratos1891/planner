@@ -5,6 +5,7 @@ import { numeros, type Planner } from './datos'
 import EncuadrarFoto from './EncuadrarFoto'
 import { exportar } from './Cuenta'
 import { Icono } from './iconos'
+import { useMovil } from './useMovil'
 import { emojis, temas, type Perfil } from './perfil'
 import { conectar, useAjustesDeVoz } from './voz'
 
@@ -34,6 +35,7 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
   const { racha, mejor, total } = numeros(plan, hoy)
   const a = perfil.avatar
 
+  const movil = useMovil()
   const { studio } = useAjustesDeVoz()
   const [conVoz, setConVoz] = useState<boolean>()
   useEffect(() => {
@@ -51,6 +53,10 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
 
   return (
     <>
+      <div className="-mx-4 mb-5 flex items-center border-b border-linea px-4 pb-2 md:hidden">
+        <p className="mr-auto text-xl font-bold">Perfil & Ajustes</p>
+        <button onClick={() => setSeccion('aspecto')} aria-label="Ajustes de aspecto" className="-mr-2 grid size-11 place-items-center text-suave"><Icono de="rueda" className="size-6" /></button>
+      </div>
       <header className="flex items-center gap-5">
         <label className="group relative shrink-0 cursor-pointer rounded-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-acento">
           <Avatar perfil={perfil} nombre={nombre} foto={foto} className="aro size-26 text-5xl transition-opacity group-hover:opacity-80" />
@@ -93,8 +99,8 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="min-w-0">
-      <div role="tablist" aria-label="Secciones del perfil" className="grid grid-cols-5 gap-1 rounded-2xl border border-linea bg-panel p-1">
-        {secciones.map(s => (
+      <div role="tablist" aria-label="Secciones del perfil" className="grid grid-cols-4 gap-1 rounded-2xl border md:grid-cols-5 border-linea bg-panel p-1">
+        {secciones.filter(s => !movil || s !== 'categorías').map(s => (
           <button key={s} role="tab" aria-selected={seccion === s} onClick={() => setSeccion(s)}
             className={`min-h-10 rounded-xl border text-xs sm:text-sm ${seccion === s ? 'border-marca bg-marca/25 font-bold' : 'border-transparent text-suave hover:text-texto'}`}>{titulos[s]}</button>
         ))}
@@ -108,8 +114,8 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
                 <div key={t} className="relative flex flex-col-reverse overflow-hidden rounded-2xl border border-linea p-3 md:p-4"
                   style={{ background: `radial-gradient(9rem 7rem at 88% 40%, color-mix(in oklab, ${color} 20%, transparent), transparent), var(--color-panel)` }}>
                   <dt className="text-xs text-suave sm:text-sm">{t}</dt>
-                  <dd className="text-2xl font-bold tabular-nums">{n}{icono === 'copa' && <span className="max-md:hidden"> {n === 1 ? 'día' : 'días'}</span>}</dd>
-                  <span className="absolute top-3 right-3 md:top-5 md:right-5" style={{ color }}><Icono de={icono} className="size-4 md:size-6" /></span>
+                  <dd className="text-xl font-bold whitespace-nowrap tabular-nums md:text-2xl"><span aria-hidden="true" className="mr-1.5 text-lg md:hidden" style={{ color }}>{icono === 'fuego' ? '🔥' : icono === 'copa' ? '🏆' : '✓'}</span>{n}{icono === 'copa' && <span> {n === 1 ? 'día' : 'días'}</span>}</dd>
+                  <span className="absolute top-5 right-5 max-md:hidden" style={{ color }}><Icono de={icono} className="size-4 md:size-6" /></span>
                 </div>
               ))}
             </dl>
@@ -123,27 +129,28 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
               <div className="flex flex-wrap gap-2">
                 {conGoogle && <button aria-pressed={a.tipo === 'google'} onClick={() => editar({ avatar: { tipo: 'google' } })} className="elegible">Foto de Google</button>}
                 <button aria-pressed={a.tipo === 'inicial' || (!conGoogle && a.tipo === 'google')} onClick={() => editar({ avatar: { tipo: 'inicial' } })} className="elegible">Inicial</button>
-                <label className={`elegible cursor-pointer focus-within:border-acento ${a.tipo === 'foto' ? 'border-acento bg-acento/15 font-bold text-texto' : ''}`}><span className="inline-flex items-center gap-2">Subir foto<Icono de="subir" /></span>
+                <label className={`elegible cursor-pointer focus-within:border-acento ${a.tipo === 'foto' ? 'border-acento bg-acento/15 font-bold text-texto' : ''}`}><span className="inline-flex items-center gap-2">Subir{!movil && ' foto'}<Icono de="subir" /></span>
                   {elegirFoto}
                 </label>
               </div>
               <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-8 md:gap-3">
                 {emojis.map(e => (
                   <button key={e} aria-label={`Usar ${e}`} aria-pressed={a.tipo === 'emoji' && a.valor === e} onClick={() => editar({ avatar: { tipo: 'emoji', valor: e } })}
-                    className="elegible aspect-square p-0 text-3xl md:text-4xl">{e}</button>
+                    className="elegible aspect-[4/3] p-0 sm:aspect-square text-3xl md:text-4xl">{e}</button>
                 ))}
               </div>
             </fieldset>
           </>
         )}
-        {seccion === 'aspecto' && <Aspecto perfil={perfil} editar={editar} />}
+        {seccion === 'aspecto' && <><Aspecto perfil={perfil} editar={editar} />{movil && <div className="mt-8"><h2 className="text-lg font-bold">Categorías</h2>{categorias}</div>}</>}
         {seccion === 'voz' && voz}
-        {seccion === 'categorías' && categorias}
+        {seccion === 'categorías' && !movil && categorias}
         {seccion === 'cuenta' && cuenta}
       </div>
       </div>
 
-      <aside className="tarjeta" aria-label="Sincronización y ajustes">
+      <p className="rounded-xl border border-linea bg-panel px-4 py-3 text-sm text-suave md:hidden">Sincronización: <span className={estado?.bien ? 'text-[#3fc380]' : 'text-texto'}>{estado ? estado.bien ? 'Conectado' : estado.texto : 'Sin cuenta'}</span> · Voz local: <span className={conVoz ? 'text-[#3fc380]' : 'text-texto'}>{conVoz ? 'Sí' : 'No'}</span></p>
+      <aside className="tarjeta max-md:hidden" aria-label="Sincronización y ajustes">
         <h2 className="mb-1 font-bold">Sincronización & Ajustes</h2>
         <button className={renglon} onClick={() => setSeccion('cuenta')}><span className="text-suave">Sincronización</span>
           <span className="flex items-center gap-2 text-right">{estado?.texto ?? 'Solo en este dispositivo'}<span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${estado?.bien ? 'bg-[#3fc380]' : 'bg-[#e8b84a]'}`} /></span></button>

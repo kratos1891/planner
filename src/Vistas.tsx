@@ -7,10 +7,10 @@ export type Filtro = { ocultas: string[]; sinHechas: boolean } // '' en ocultas 
 export const sinFiltro: Filtro = { ocultas: [], sinHechas: false }
 export const pasaFiltro = (f: Filtro) => (o: Ocurrencia) => !f.ocultas.includes(o.categoria ?? '') && !(f.sinHechas && o.estado === 'hecha')
 
-type Props = { modo: Modo; elegir: (m: Modo) => void; filtro: Filtro; filtrar: (f: Filtro) => void; categorias: Categoria[] }
+type Props = { modo: Modo; elegir: (m: Modo) => void; filtro: Filtro; filtrar: (f: Filtro) => void; categorias: Categoria[]; soloFiltro?: boolean }
 
 /** Día, Semana o Mes, y qué se muestra en cada uno. */
-export default function Vistas({ modo, elegir, filtro, filtrar, categorias }: Props) {
+export default function Vistas({ modo, elegir, filtro, filtrar, categorias, soloFiltro }: Props) {
   const [abierto, setAbierto] = useState(false)
   const activos = filtro.ocultas.length + Number(filtro.sinHechas)
   useEffect(() => {
@@ -22,17 +22,17 @@ export default function Vistas({ modo, elegir, filtro, filtrar, categorias }: Pr
   const opcion = 'flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-sm hover:bg-ficha'
 
   return (
-    <div className="ml-auto flex items-center gap-2">
-      <div role="group" aria-label="Ver por" className="flex rounded-xl border border-linea bg-panel p-0.5 text-sm">
+    <div className={`flex items-center gap-2 md:ml-auto ${soloFiltro ? '' : 'max-md:w-full max-md:justify-between'}`}>
+      {!soloFiltro && <div role="group" aria-label="Ver por" className="flex rounded-xl border border-linea bg-panel p-0.5 text-sm">
         {([['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']] as const).map(([m, t]) => (
           <button key={m} aria-pressed={modo === m} onClick={() => elegir(m)}
-            className={`rounded-lg px-3 py-1.5 md:py-1 ${modo === m ? 'bg-linea font-bold' : 'text-suave hover:text-texto'}`}>{t}</button>
+            className={`rounded-lg px-3 py-1.5 md:py-1 ${m === 'dia' ? 'max-md:hidden' : m === 'mes' ? 'max-md:-order-1' : ''} ${modo === m ? 'bg-linea font-bold' : 'text-suave hover:text-texto'}`}>{t}</button>
         ))}
-      </div>
+      </div>}
       <div className="relative">
-        <button aria-expanded={abierto} onClick={() => setAbierto(!abierto)}
-          className={`flex items-center gap-2 rounded-xl border bg-panel px-3 py-2 text-sm md:py-1.5 ${activos ? 'border-acento' : 'border-linea text-suave hover:text-texto'}`}>
-          <Icono de="filtro" />Filtros{activos > 0 && <span className="rounded-full bg-marca px-1.5 text-xs font-bold text-white">{activos}</span>}
+        <button aria-label="Filtros" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}
+          className={soloFiltro ? `relative grid size-10 place-items-center ${activos ? 'text-acento' : 'text-suave'}` : `flex items-center gap-2 rounded-xl border bg-panel px-3 py-2 text-sm md:py-1.5 ${activos ? 'border-acento' : 'border-linea text-suave hover:text-texto'}`}>
+          {soloFiltro ? <Icono de="ajustes" className="size-5.5" /> : <><Icono de="filtro" />Filtros</>}{activos > 0 && <span className={`rounded-full bg-marca px-1.5 text-xs ${soloFiltro ? 'absolute -top-0.5 -right-0.5' : ''} font-bold text-white`}>{activos}</span>}
         </button>
         {abierto && (
           <>
@@ -58,7 +58,7 @@ export default function Vistas({ modo, elegir, filtro, filtrar, categorias }: Pr
 }
 
 export const Mover = ({ de, antes, hoy, despues }: { de: string; antes: () => void; hoy: () => void; despues: () => void }) => (
-  <div className="flex gap-2">
+  <div className="flex gap-2 max-md:[&>button]:px-3 max-md:[&>button]:py-1.5">
     <button className="boton px-3.5" aria-label={`${de} anterior`} onClick={antes}>‹</button>
     <button className="boton" onClick={hoy}>Hoy</button>
     <button className="boton px-3.5" aria-label={`${de} siguiente`} onClick={despues}>›</button>

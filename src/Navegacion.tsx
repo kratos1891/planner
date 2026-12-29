@@ -28,7 +28,7 @@ export default function Navegacion({ vista, ir, nueva, hablar, pie, cuentas }: P
   const suave = ['calendario', 'progreso', 'perfil'].includes(vista)
   return (
     <nav style={{ '--i': vistas.indexOf(vista) } as React.CSSProperties}
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-linea bg-fondo/90 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-t-0 md:border-r md:bg-panel/45 md:p-0">
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-linea bg-[color-mix(in_oklab,var(--color-panel)_92%,transparent)] px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-t-0 md:border-r md:bg-panel/45 md:p-0">
       <div className="md:p-3.5">
         <p className="mt-1 mb-5 hidden items-center gap-2 pl-1 text-xl font-bold md:flex">
           <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" className="w-9" />Planner
@@ -38,17 +38,17 @@ export default function Navegacion({ vista, ir, nueva, hablar, pie, cuentas }: P
           <span aria-hidden="true" className="text-xl leading-none font-normal">+</span>Nueva actividad <kbd className="ml-auto rounded-md bg-white/20 px-1.5 py-0.5 font-sans text-xs">N</kbd>
         </button>
         <div className="relative grid auto-rows-fr grid-cols-6 md:grid-cols-1">
-          <span aria-hidden="true" className={`${suave ? 'max-md:bg-marca md:bg-ficha' : 'bg-marca'} absolute top-0 left-0 h-full w-1/6 translate-x-[calc(var(--i)*100%)] rounded-xl transition-[transform,background-color] duration-300 ease-out md:h-1/6 md:w-full md:translate-x-0 md:translate-y-[calc(var(--i)*100%)]`} />
+          <span aria-hidden="true" className={`${suave ? 'md:bg-ficha' : 'md:bg-marca'} absolute top-0 left-0 h-full w-1/6 translate-x-[calc(var(--i)*100%)] rounded-xl max-md:h-0.5 max-md:rounded-none max-md:bg-acento transition-[transform,background-color] duration-300 ease-out md:h-1/6 md:w-full md:translate-x-0 md:translate-y-[calc(var(--i)*100%)]`} />
           {vistas.map(v => {
             const n = cuentas[v] ?? 0
             return (
               <button key={v} onClick={() => ir(v)} aria-current={vista === v ? 'page' : undefined}
-                className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.65rem] md:min-h-10 md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-sm ${vista === v ? `font-bold text-white ${suave ? 'md:font-medium md:text-texto' : ''}` : 'text-suave hover:text-texto'}`}>
-                <svg viewBox="0 0 24 24" className="size-5.5 shrink-0 md:size-4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{iconos[v]}</svg>
+                className={`relative flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.65rem] md:min-h-10 md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-sm ${vista === v ? `max-md:text-acento ${suave ? 'md:font-medium md:text-texto' : 'md:font-bold md:text-white'}` : 'text-suave hover:text-texto'}`}>
+                <svg viewBox="0 0 24 24" className={`size-5.5 shrink-0 md:size-4.5 ${vista === v ? 'max-md:fill-acento/25' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{iconos[v]}</svg>
                 <span className={`capitalize ${largos[v] ? 'md:hidden' : ''}`}>{v}</span>
                 {largos[v] && <span className="hidden text-left text-[0.82rem] whitespace-nowrap md:inline">{largos[v]}</span>}
                 {n > 0 && (
-                  <span className={`absolute top-0.5 left-[calc(50%+0.4rem)] min-w-4 rounded-full px-1 text-center font-bold md:static md:ml-auto md:min-w-6 md:py-0.5 md:text-xs ${vista === v ? 'bg-white text-[#24408f]' : 'bg-linea text-texto'}`}>
+                  <span className={`absolute top-0.5 left-[calc(50%+0.4rem)] min-w-4 rounded-full px-1 text-center font-bold md:static md:ml-auto md:min-w-6 md:py-0.5 md:text-xs ${vista === v ? 'bg-white text-[#24408f] max-md:bg-marca max-md:text-white' : 'bg-linea text-texto'}`}>
                     <span className="sr-only">, faltan </span>{n > 99 ? '99+' : n}
                   </span>
                 )}

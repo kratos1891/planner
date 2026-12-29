@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
+import { useMovil } from './useMovil'
 import { useClima } from './clima'
 import { Icono } from './iconos'
 import { horario } from './Tarjeta'
 import Vistas, { Mover, pasaFiltro, type Filtro, type Modo } from './Vistas'
-import { bandeja, clave, delDia, enHora, enMinutos, nombreDia, numeroDeSemana, textoMinutos, type Ocurrencia, type Planner } from './datos'
+import { aFecha, bandeja, clave, delDia, enHora, enMinutos, nombreDia, numeroDeSemana, semanaDe, sumarDias, textoMinutos, type Ocurrencia, type Planner } from './datos'
 import { acomodar, lunesDe, SIN_DURACION } from './semana'
 import { useArrastre, type Destino } from './useArrastre'
 
@@ -24,7 +25,9 @@ type Props = {
 const parte = (min: number) => `${(min / 1440) * 100}%`
 
 /** La columna tiene las 24 horas. En PC se estira para que de 8 a 24 entre en la pantalla. */
-export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, modo, elegir, filtro, filtrar }: Props) {
+export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, modo: pedido, elegir, filtro, filtrar }: Props) {
+  const movil = useMovil()
+  const modo = movil ? 'dia' : pedido // en el celular, un día por vez y los siete arriba
   const caja = useRef<HTMLDivElement>(null)
   const { arrastre, empezar, recien } = useArrastre(caja, mover)
   const { clima } = useClima()
@@ -38,6 +41,8 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
   const minuto = ahora.getHours() * 60 + ahora.getMinutes()
   const destino = arrastre?.destino
   const ver = (f: string) => delDia(plan, f).filter(pasaFiltro(filtro))
+  const siete = movil ? semanaDe(primero) : []
+  const irA = (f: string) => setDia(aFecha(f))
   const todas = dias.flatMap(ver)
   const faltan = todas.filter(o => !o.estado).length
 
@@ -67,7 +72,33 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
   const chip = 'rounded-full border border-linea bg-panel px-2.5 py-0.5 text-xs text-suave'
 
   return (
-    <div className="flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] min-h-110 flex-col md:h-[calc(100dvh-2.5rem)]" onContextMenu={e => { if (arrastre) e.preventDefault() }}>
+    <div className="flex h-[calc(100dvh-4.6rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] min-h-110 flex-col md:h-[calc(100dvh-2.5rem)]" onContextMenu={e => { if (arrastre) e.preventDefault() }}>
+      {movil ? (
+        <>
+          <div className="flex items-center gap-1">
+            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" className="w-9" />
+            <h1 className="mr-auto ml-1 text-xl font-bold">Semana</h1>
+            <button aria-label="Semana anterior" onClick={() => irA(sumarDias(primero, -7))} className="grid h-10 w-8 place-items-center text-2xl text-suave">‹</button>
+            <button onClick={() => setDia(new Date())} aria-label="Volver a hoy" className="text-[0.95rem] font-medium whitespace-nowrap">{nombreDia(siete[0], { day: 'numeric', month: 'short' })} - {nombreDia(siete[6], { day: 'numeric', month: 'short' })}</button>
+            <button aria-label="Semana siguiente" onClick={() => irA(sumarDias(primero, 7))} className="grid h-10 w-8 place-items-center text-2xl text-suave">›</button>
+            <Vistas soloFiltro modo={modo} elegir={elegir} filtro={filtro} filtrar={filtrar} categorias={plan.categorias} />
+          </div>
+          <section data-dia="" aria-label="Bandeja" className={`mt-2 flex min-h-10 max-w-full items-center gap-2 self-start overflow-x-auto rounded-xl border border-linea bg-ficha px-3 py-1.5 text-sm transition-colors ${sobre('')}`}>
+            <Icono de="bandeja" className="size-4 text-suave" /><h2 className="shrink-0 text-suave">{esperando.length ? `${esperando.length} en bandeja:` : 'Bandeja vacía'}</h2>
+            {esperando.map(o => ficha(o, 'max-w-44 shrink-0'))}
+          </section>
+          <div className="-mx-4 mt-3 grid grid-cols-7 border-y border-linea bg-panel pl-12">
+            {siete.map(f => (
+              <button key={f} data-dia={f} data-conserva="" onClick={() => irA(f)} aria-pressed={f === primero} aria-current={f === hoy ? 'date' : undefined} aria-label={nombreDia(f)}
+                className={`flex min-h-15 flex-col items-center justify-center gap-1 transition-colors ${destino?.fecha === f && f !== primero ? 'bg-acento/25' : f === primero ? 'bg-marca/20' : ''}`}>
+                <span className={`text-xs first-letter:uppercase ${f === primero ? 'font-bold' : 'text-suave'}`}>{nombreDia(f, { weekday: 'short' }).replace('.', '')}{f === hoy && ` ${Number(f.slice(8))}`}</span>
+                {f === hoy ? <span className="rounded-full bg-marca px-2 text-xs leading-5 font-bold text-white">Hoy</span>
+                  : <span className={`text-sm leading-5 font-bold ${f === primero ? 'text-acento' : ''}`}>{Number(f.slice(8))}</span>}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-dashed border-linea pb-3">
         <h1 className="text-xl font-bold tracking-tight first-letter:uppercase md:text-2xl">
           {modo === 'dia' ? nombreDia(primero) : `${nombreDia(dias[0], { day: 'numeric', month: 'short' })} al ${nombreDia(dias[6], { day: 'numeric', month: 'short' })}`}
@@ -86,21 +117,22 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
         <p className="text-sm text-suave max-md:hidden">{todas.length} {todas.length === 1 ? 'actividad programada' : 'actividades programadas'} · {faltan} {faltan === 1 ? 'pendiente' : 'pendientes'}</p>
         <Vistas modo={modo} elegir={elegir} filtro={filtro} filtrar={filtrar} categorias={plan.categorias} />
       </div>
+      </>}
 
-      <div ref={caja} className="relative mt-2 flex-1 overflow-auto overscroll-contain rounded-2xl border border-linea bg-panel/60 [container-type:size]">
+      <div ref={caja} className="relative flex-1 overflow-auto overscroll-contain border-linea bg-panel/60 max-md:-mx-4 md:mt-2 md:rounded-2xl md:border [container-type:size]">
         <div className="grid w-max min-w-full" style={{ gridTemplateColumns: `3rem repeat(${salto}, minmax(6.6rem, 1fr))` }}>
-          <div className="sticky top-0 left-0 z-30 border-b border-linea bg-panel" />
+          <div className={`sticky top-0 left-0 z-30 border-linea bg-panel ${movil && !ver(primero).some(o => !o.hora) ? '' : 'border-b'}`} />
           {dias.map(f => {
             const os = ver(f), sinHora = os.filter(o => !o.hora), min = os.reduce((n, o) => n + (o.minutos ?? 0), 0)
             return (
-              <div key={f} data-dia={f} className="sticky top-0 z-20 min-w-0 border-b border-l border-linea bg-panel">
-                <div className={`h-full space-y-1 p-1 transition-colors ${sobre(f)}`}>
-                  <button onClick={() => nueva(f)} aria-label={`Agregar el ${nombreDia(f)}`} aria-current={f === hoy ? 'date' : undefined}
+              <div key={f} data-dia={f} className={`sticky top-0 z-20 min-w-0 border-linea bg-panel ${movil && !sinHora.length ? '' : 'border-b border-l'}`}>
+                <div className={`h-full space-y-1 transition-colors ${movil && !sinHora.length ? '' : 'p-1'} ${sobre(f)}`}>
+                  {!movil && <button onClick={() => nueva(f)} aria-label={`Agregar el ${nombreDia(f)}`} aria-current={f === hoy ? 'date' : undefined}
                     className={`relative w-full rounded-lg border-2 py-1 ${f === hoy ? 'border-marca bg-marca/15' : 'border-transparent hover:bg-ficha'}`}>
                     {f === hoy && <span className="absolute top-1.5 left-2 flex items-center gap-1 text-xs text-acento max-xl:hidden"><span className="size-1.5 rounded-full bg-acento" />Hoy</span>}
                     <span className="block text-sm leading-5 font-bold first-letter:uppercase">{nombreDia(f, { weekday: 'short' }).replace('.', '')} {Number(f.slice(8))}</span>
                     <span className="block text-xs text-suave">{os.length ? `${min ? `${(min / 60).toFixed(1).replace('.0', '')} h · ` : ''}${os.length} tar` : 'Libre'}</span>
-                  </button>
+                  </button>}
                   {sinHora.length > 0 && <div className="max-h-16 space-y-1 overflow-y-auto">{sinHora.map(o => ficha(o, 'w-full'))}</div>}
                 </div>
               </div>
@@ -123,12 +155,12 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
                   const s = columnas === 1 ? señal(o) : undefined, largo = fin - inicio
                   return (
                     <div key={o.actividad.id} className={`absolute p-px md:px-1 ${apagada(o)}`}
-                      style={{ top: parte(inicio), height: parte(largo), left: `${(columna / columnas) * 100}%`, width: `${100 / columnas}%` }}>
+                      style={{ top: parte(inicio), height: parte(largo), left: `${(columna / columnas) * 100}%`, paddingRight: movil && columna === columnas - 1 ? 16 : undefined, width: `${100 / columnas}%` }}>
                       <button onPointerDown={e => empezar(e, o, 'mover')} onClick={tocar(() => abrir(o))} style={tono(o)}
                         aria-label={`Editar ${o.titulo}, ${o.hora}`} className={`${comun} flex size-full cursor-grab flex-col justify-start leading-4 md:px-2 ${largo >= 75 ? 'py-1' : ''}`}>
-                        {largo >= 50 && <span className="flex w-full shrink-0 items-center text-[0.7rem] leading-3.5 tabular-nums opacity-85"><span className="truncate">{horario(o)}</span>{s && <span className="ml-auto max-xl:hidden"><Icono de={s} className="size-3.5" /></span>}</span>}
+                        {largo >= 50 && <span className="flex w-full shrink-0 items-center text-[0.7rem] leading-3.5 tabular-nums opacity-85"><span className="truncate">{horario(o)}</span>{s && <span className="ml-auto max-xl:hidden max-md:block"><Icono de={s} className="size-3.5" /></span>}</span>}
                         <span className={`w-full text-[0.82rem] font-medium ${largo < 100 ? 'shrink-0 truncate' : 'break-words'} ${o.estado === 'hecha' ? 'line-through' : ''}`}>{o.titulo}</span>
-                        {largo >= 100 && <span className="w-full truncate text-[0.7rem] opacity-85">{plan.categorias.find(c => c.id === o.categoria)?.nombre}</span>}
+                        {largo >= (movil ? 60 : 100) && <span className="w-full truncate text-[0.7rem] opacity-85">{plan.categorias.find(c => c.id === o.categoria)?.nombre}</span>}
                       </button>
                       <span aria-hidden="true" onPointerDown={e => empezar(e, o, 'estirar')}
                         className="arrastrable group/borde absolute inset-x-0 bottom-0 grid h-2 cursor-ns-resize touch-none place-items-center">
@@ -143,7 +175,7 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
                 )}
                 {dias.includes(hoy) && (
                   <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-acento" style={{ top: parte(minuto) }}>
-                    {(salto === 1 || (innerWidth < 768 ? f === hoy : i === 3)) && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-md bg-marca px-2 text-xs leading-5 font-bold whitespace-nowrap text-white shadow-lg">Ahora {enHora(minuto)}</span>}
+                    {(salto === 1 || i === 3) && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-md bg-marca px-2 text-xs leading-5 font-bold whitespace-nowrap text-white shadow-lg">Ahora {enHora(minuto)}</span>}
                   </div>
                 )}
               </div>

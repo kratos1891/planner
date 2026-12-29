@@ -2,19 +2,23 @@ import { useState, type ReactNode } from 'react'
 import BloquesDeHoy from './BloquesDeHoy'
 import Costado, { textoRacha } from './Costado'
 import Pregunta from './Pregunta'
+import BarraMovil from './BarraMovil'
+import { useMovil } from './useMovil'
 import Preguntar from './Preguntar'
 import Tarjeta from './Tarjeta'
 import { Icono } from './iconos'
 import type { Vista } from './Navegacion'
 import { useClima } from './clima'
 import { festejar } from './movimiento'
-import { alternar, clave, delDia, marcar, nombreDia, numeroDeSemana, numeros, pasar, sinResolver, sumarDias, type Ocurrencia, type Planner } from './datos'
+import { alternar, clave, delDia, marcar, nombreDia, numeroDeSemana, enHora, numeros, pasar, sinResolver, sumarDias, type Ocurrencia, type Planner } from './datos'
 
 type Props = {
   plan: Planner
   ahora: Date
   nombre: string
   avatar: ReactNode
+  avatarChico: ReactNode
+  verDia: (fecha: string) => void
   ir: (v: Vista) => void
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
   nueva: (fecha?: string, hora?: string) => void
@@ -24,9 +28,10 @@ type Props = {
   hablar: () => void
 }
 
-export default function Hoy({ plan, ahora, nombre, avatar, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
+export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verDia, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
   const [cerrando, setCerrando] = useState(false)
   const { clima, activar } = useClima()
+  const movil = useMovil()
   const hoy = clave(ahora)
   const lista = delDia(plan, hoy)
   const pendientes = lista.filter(o => !o.estado)
@@ -64,8 +69,90 @@ export default function Hoy({ plan, ahora, nombre, avatar, ir, cambiar, nueva, a
   const h = ahora.getHours()
   const saludo = h < 6 || h >= 20 ? 'Buenas noches' : h < 13 ? 'Buenos días' : 'Buenas tardes'
 
-
   const dato = 'flex shrink-0 items-center gap-2 rounded-lg border border-linea bg-panel px-3 py-1.5 text-sm'
+
+  const reloj = enHora(h * 60 + ahora.getMinutes())
+  const proxima = pendientes.find(o => o.hora && o.hora >= reloj)
+  const tuDia = (
+    <>
+      {atrasadas.length > 0 && (
+        <section className="entra mb-2.5 rounded-xl bg-acento/10 p-3">
+          <h3 className="font-bold">¿Qué hacemos con lo que quedó?</h3>
+          {preguntas(atrasadas, hoy)}
+        </section>
+      )}
+      {lista.length === 0 && (
+        <div className="rounded-xl border border-linea bg-ficha p-6 text-center">
+          <p className="font-bold">No tenés nada para hoy</p>
+          <p className="mt-1 text-sm text-suave">Agregá lo que quieras hacer, con o sin hora.</p>
+        </div>
+      )}
+      <ul className="space-y-2 max-md:space-y-2.5">
+        {lista.map((o, i) => (
+          <li key={o.actividad.id} className="entra" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
+            <Tarjeta compacta={movil} o={o} categorias={plan.categorias} alternar={() => completar(o)} abrir={() => abrir(o)} enfocar={() => enfocar(o)} />
+          </li>
+        ))}
+      </ul>
+      {lista.length > 0 && (
+        <>
+          <button onClick={() => setCerrando(!cerrando)} aria-expanded={cerrando} className="mt-3 w-full py-1.5 text-sm text-suave hover:text-texto">Cerrar el día</button>
+          {cerrando && (
+            <div className="entra mt-1 rounded-xl bg-acento/10 p-3">
+              <p className="font-bold">
+                Completaste {hechas} de {lista.length}. {pendientes.length ? '¿Qué hacemos con el resto?' : 'No queda nada por decidir.'}
+              </p>
+              {preguntas(pendientes, sumarDias(hoy, 1))}
+            </div>
+          )}
+        </>
+      )}
+    </>
+  )
+  const rapida = (
+    <button onClick={() => nueva()} className="mt-3 flex w-full items-center gap-3 rounded-xl border border-dashed border-suave/50 bg-ficha px-3 py-2.5 text-left text-sm text-suave hover:border-acento hover:text-texto">
+      <span aria-hidden="true" className="text-lg leading-none">+</span><span>Agregar actividad rápido…<span className="max-md:hidden"> (Presioná N)</span></span>
+    </button>
+  )
+  const mensaje = (completo || plan.perfil.frase) && (
+    <p key={String(completo)} className={`entra mt-3 break-words ${completo ? 'font-bold text-acento' : 'text-suave'}`}>
+      {completo ? 'Día completo. ¡Bien ahí!' : plan.perfil.frase}
+    </p>
+  )
+
+  if (movil) return (
+    <>
+      <BarraMovil avatar={avatarChico} verPerfil={() => ir('perfil')} atrasadas={atrasadas.length} proxima={proxima && `Lo próximo: ${proxima.titulo}, a las ${proxima.hora}.`} />
+      <h1 className="text-2xl font-bold tracking-tight first-letter:uppercase">{nombreDia(hoy)}</h1>
+      <p className="mt-0.5 text-sm break-words text-suave">{saludo}{nombre && `, ${nombre}`}
+        {clima ? ` · ${clima.grados}°C ${clima.icono}` : activar && <> · <button onClick={activar} className="underline underline-offset-4">Ver el clima</button></>}</p>
+      {mensaje}
+      <ul aria-label="Resumen de hoy" className="mt-4 flex items-center justify-between rounded-xl border border-linea bg-panel px-3 py-2.5 text-[0.82rem] text-suave [&>li]:flex [&>li]:items-center [&>li]:gap-1.5 [&>li+li]:border-l [&>li+li]:border-linea [&>li+li]:pl-2.5 [&_b]:font-medium [&_b]:text-texto">
+        <li><Icono de="agenda" className="size-4 text-acento" /><span><b>{lista.length}</b> {lista.length === 1 ? 'Tarea' : 'Tareas'}</span></li>
+        <li><span aria-hidden="true">⚡</span><span><b>{importantes}</b> Enfoque</span></li>
+        <li><Icono de="tilde" className="size-4 text-[#3fc380]" /><span><b>{porciento}%</b> hecho</span></li>
+        <li aria-label={textoRacha(racha)}><span aria-hidden="true">🔥</span><b>{racha}</b></li>
+      </ul>
+      <div className="-mx-4 mt-4 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        {Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i)).map(f => (
+          <button key={f} onClick={() => { if (f !== hoy) verDia(f) }} aria-current={f === hoy ? 'date' : undefined} aria-label={nombreDia(f)}
+            className={`w-15.5 shrink-0 rounded-xl py-2 text-center ${f === hoy ? 'boton-marca text-white shadow-[0_4px_18px_-6px_var(--color-marca)]' : 'border border-linea bg-panel'}`}>
+            <span className={`block text-xs first-letter:uppercase ${f === hoy ? '' : 'text-suave'}`}>{nombreDia(f, { weekday: 'short' }).replace('.', '')}</span>
+            <span className="block text-lg leading-6 font-bold">{Number(f.slice(8))}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-5 mb-3 flex items-end justify-between gap-4">
+        <h2 className="text-lg font-bold">Tu Día (Hoy)</h2>
+        <div className="w-40 text-right text-xs text-suave">{hechas} de {lista.length} completadas
+          <span aria-hidden="true" className="mt-1 block h-1.5 overflow-hidden rounded-full bg-linea"><span className="degrade block h-full rounded-full transition-[width] duration-500" style={{ width: `${porciento}%` }} /></span>
+        </div>
+      </div>
+      {tuDia}
+      {rapida}
+      <div className="mt-5"><Costado soloHabitos plan={plan} hoy={hoy} racha={racha} cambiar={cambiar} abrir={abrir} verBandeja={() => ir('bandeja')} anotar={() => nueva('')} /></div>
+    </>
+  )
 
   return (
     <div className="mx-auto max-w-[100rem]">
@@ -88,11 +175,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, ir, cambiar, nueva, a
           <li className={dato}><span aria-hidden="true">🔥</span>{textoRacha(racha)}</li>
         </ul>
       </header>
-      {(completo || plan.perfil.frase) && (
-        <p key={String(completo)} className={`entra mt-3 break-words ${completo ? 'font-bold text-acento' : 'text-suave'}`}>
-          {completo ? 'Día completo. ¡Bien ahí!' : plan.perfil.frase}
-        </p>
-      )}
+      {mensaje}
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2 xl:h-[max(35rem,calc(100dvh-8.2rem))] xl:grid-cols-[1.55fr_1.57fr_1fr]">
         <section className="tarjeta flex min-h-0 flex-col">
@@ -105,42 +188,9 @@ export default function Hoy({ plan, ahora, nombre, avatar, ir, cambiar, nueva, a
             </span>
           </div>
           <div className="-mr-2 mt-2 min-h-0 flex-1 pr-2 xl:overflow-y-auto">
-            {atrasadas.length > 0 && (
-              <section className="entra mb-2.5 rounded-xl bg-acento/10 p-3">
-                <h3 className="font-bold">¿Qué hacemos con lo que quedó?</h3>
-                {preguntas(atrasadas, hoy)}
-              </section>
-            )}
-            {lista.length === 0 && (
-              <div className="rounded-xl border border-linea bg-ficha p-6 text-center">
-                <p className="font-bold">No tenés nada para hoy</p>
-                <p className="mt-1 text-sm text-suave">Agregá lo que quieras hacer, con o sin hora.</p>
-              </div>
-            )}
-            <ul className="space-y-2">
-              {lista.map((o, i) => (
-                <li key={o.actividad.id} className="entra" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-                  <Tarjeta o={o} categorias={plan.categorias} alternar={() => completar(o)} abrir={() => abrir(o)} enfocar={() => enfocar(o)} />
-                </li>
-              ))}
-            </ul>
-            {lista.length > 0 && (
-              <>
-                <button onClick={() => setCerrando(!cerrando)} aria-expanded={cerrando} className="mt-3 w-full py-1.5 text-sm text-suave hover:text-texto">Cerrar el día</button>
-                {cerrando && (
-                  <div className="entra mt-1 rounded-xl bg-acento/10 p-3">
-                    <p className="font-bold">
-                      Completaste {hechas} de {lista.length}. {pendientes.length ? '¿Qué hacemos con el resto?' : 'No queda nada por decidir.'}
-                    </p>
-                    {preguntas(pendientes, sumarDias(hoy, 1))}
-                  </div>
-                )}
-              </>
-            )}
+            {tuDia}
           </div>
-          <button onClick={() => nueva()} className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-suave/50 bg-ficha px-3 py-2.5 text-left text-sm text-suave hover:border-acento hover:text-texto">
-            <span aria-hidden="true" className="text-lg leading-none">+</span><span>Agregar actividad rápido…<span className="max-md:hidden"> (Presioná N)</span></span>
-          </button>
+          {rapida}
         </section>
 
         <section className="tarjeta flex min-h-0 flex-col">

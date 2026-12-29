@@ -21,7 +21,7 @@ import { cambiar as guardar, useAlmacen } from './almacen'
 import { conTransicion } from './movimiento'
 import { useAspecto } from './useAspecto'
 import { useNube } from './useNube'
-import { bandeja, borrar, clave, crear, delDia, editar, nombreDia, semanaDe, type Datos, type Ocurrencia, type Planner } from './datos'
+import { aFecha, bandeja, borrar, clave, crear, delDia, editar, nombreDia, semanaDe, type Datos, type Ocurrencia, type Planner } from './datos'
 
 export default function App() {
   const { guardado, fallo } = useAlmacen()
@@ -112,7 +112,7 @@ export default function App() {
         cuentas={{ hoy: faltan([hoy]), semana: faltan(semanaDe(hoy)), bandeja: bandeja(plan).length }}
         pie={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} />
 
-      <main className={`mx-auto w-full min-w-0 px-4 ${vista === 'semana' ? 'pt-4 md:px-6 md:pt-5' : vista === 'hoy' ? 'pt-6 pb-48 md:px-6 md:pb-4' : 'pt-6 pb-48 md:px-6 md:pb-20'}`}>
+      <main className={`mx-auto max-md:mt-[env(safe-area-inset-top)] w-full min-w-0 px-4 ${vista === 'semana' ? 'pt-3 md:px-6 md:pt-5' : vista === 'hoy' ? 'pt-4 pb-40 md:px-6 md:pt-6 md:pb-4' : 'pt-4 pb-40 md:px-6 md:pt-6 md:pb-20'}`}>
         {fallo && <p role="alert" className="mb-6 rounded-2xl border border-acento p-4">No se puede guardar en este navegador. Lo que cargues se pierde al cerrar.</p>}
         {vencida && (
           <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
@@ -121,7 +121,7 @@ export default function App() {
           </div>
         )}
         <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>
-        {vista === 'hoy' && <Hoy plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
+        {vista === 'hoy' && <Hoy avatarChico={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-9 text-lg" />} verDia={f => { setDia(aFecha(f)); elegir('dia') }} plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
           avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-16 text-3xl shadow-[0_0_26px_-4px_var(--color-marca)]" />} cambiar={cambiar} nueva={nueva} abrir={abrir} enfocar={setEnFoco} />}
         {vista === 'semana' && <Semana modo={modo} elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
           mover={(o, d) => cambiar(p => editar(p, o, { ...o, fecha: d.fecha, hora: d.hora, minutos: d.minutos }, 'dia'),
@@ -138,16 +138,16 @@ export default function App() {
         </div>
       </main>
 
-      {(vista === 'hoy' || vista === 'bandeja' || vista === 'calendario') && (
-        <button onClick={() => nueva()} aria-label="Nueva actividad"
-          className="fixed right-4 bottom-20 z-10 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full boton-marca text-3xl text-white shadow-xl md:hidden">+</button>
+      {(vista === 'hoy' || vista === 'bandeja' || vista === 'semana') && (
+        <button onClick={() => nueva(vista === 'semana' ? clave(dia) : undefined)} aria-label="Nueva actividad"
+          className="fixed right-4 bottom-18 z-10 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full boton-marca text-3xl text-white shadow-xl md:hidden">+</button>
       )}
 
       <Asistente ref={asistente} usuario={nube.sesion?.user.id} plan={plan} ahora={ahora} hoy={hoy} nombre={nombre} ir={ir} cambiar={cambiar} listo={nube.sesion === null || nube.estado !== 'sincronizando'}
-        conBoton={vista === 'hoy' || vista === 'bandeja' || vista === 'calendario'} deshacer={aviso ? () => conTransicion(() => aplicar(() => aviso.previo)) : undefined} />
+        boton={vista === 'hoy' ? 'pildora' : vista === 'bandeja' ? 'micro' : undefined} deshacer={aviso ? () => conTransicion(() => aplicar(() => aviso.previo)) : undefined} />
 
       {aviso && (
-        <div role="status" className="entra fixed bottom-20 left-4 z-30 flex max-w-[calc(100%-11rem)] md:max-w-md items-center gap-4 rounded-2xl border border-linea bg-panel px-4 py-3 shadow-xl md:bottom-6 md:left-62">
+        <div role="status" className={`entra fixed ${['hoy', 'semana', 'bandeja'].includes(vista) ? 'bottom-34' : 'bottom-18'} left-4 z-30 flex max-w-[calc(100%-2rem)] md:max-w-md items-center gap-4 rounded-2xl border border-linea bg-panel px-4 py-3 shadow-xl md:bottom-6 md:left-62`}>
           <span className="text-[#3fc380] max-md:hidden"><Icono de="tilde" className="size-4.5" /></span>
           <span className="min-w-0">{aviso.texto}</span>
           <button className="font-bold text-acento" onClick={() => conTransicion(() => aplicar(() => aviso.previo))}>Deshacer</button>

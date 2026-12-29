@@ -105,7 +105,7 @@
 .horas {
   background: linear-gradient(var(--color-linea) 1px, transparent 1px) 0 0 / 100% calc(100% / 24);
 }
-.alto-dia { height: 90rem; }
+.alto-dia { height: 80rem; }
 @media (width >= 48rem) { .alto-dia { height: max(50rem, calc((100cqh - 3.75rem) * 24 / 16.5)); } }
 .arrastrable { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 

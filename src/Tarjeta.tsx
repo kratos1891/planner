@@ -13,9 +13,9 @@ function sitio(enlace?: string) {
   } catch { return }
 }
 
-type Props = { o: Ocurrencia; categorias: Categoria[]; alternar: () => void; abrir: () => void; enfocar: () => void }
+type Props = { compacta?: boolean; o: Ocurrencia; categorias: Categoria[]; alternar: () => void; abrir: () => void; enfocar: () => void }
 
-export default function Tarjeta({ o, categorias, alternar, abrir, enfocar }: Props) {
+export default function Tarjeta({ compacta, o, categorias, alternar, abrir, enfocar }: Props) {
   const c = categorias.find(x => x.id === o.categoria)
   const hecha = o.estado === 'hecha', cerrada = !!o.estado
   const alta = o.prioridad === 'alta' && !cerrada
@@ -23,22 +23,22 @@ export default function Tarjeta({ o, categorias, alternar, abrir, enfocar }: Pro
   const pastilla = 'inline-flex max-w-full items-center gap-1.5 truncate rounded-full border px-2.5 py-0.5 text-xs font-medium'
   return (
     <div style={{ viewTransitionName: `f-${o.actividad.id}-${o.fecha}` }}
-      className={`group flex rounded-xl border bg-ficha transition-colors hover:border-suave ${alta ? 'border-suave/60' : 'border-linea'}`}>
+      className={`group flex rounded-xl border transition-colors ${compacta && hecha ? 'border-marca bg-marca/20' : `bg-ficha hover:border-suave ${alta ? 'border-suave/60 max-md:border-linea max-md:border-l-4 max-md:border-l-[#f0676b]' : 'border-linea'}`}`}>
       <button role="checkbox" aria-checked={hecha} aria-label={`Completar ${o.titulo}`} onClick={alternar} className="grid h-12 w-11 shrink-0 place-items-center">
         {hecha ? (
-          <span className="tilde relative grid size-5 place-items-center rounded-full bg-marca text-white">
+          <span className={`tilde relative grid size-5 place-items-center ${compacta ? 'rounded-md' : 'rounded-full'} bg-marca text-white`}>
             <span className="onda absolute inset-0 rounded-full border-2 border-marca" />
             <svg {...trazo} strokeWidth={3.5} className="size-3.5"><path className="trazo" d="m5 12.5 5 5L19 7.5" /></svg>
           </span>
-        ) : alta || emojiDe(c) ? <span aria-hidden="true" className="text-xl leading-none">{alta ? '⚡' : emojiDe(c)}</span>
-          : o.hora ? <Icono de="agenda" className="size-5 text-suave" />
+        ) : alta || (!compacta && emojiDe(c)) ? <span aria-hidden="true" className="text-xl leading-none">{alta ? '⚡' : emojiDe(c)}</span>
+          : !compacta && o.hora ? <Icono de="agenda" className="size-5 text-suave" />
             : <span className="size-5 rounded-md border-2 border-suave/70" />}
       </button>
       <div className="min-w-0 flex-1 py-2.5 pr-3">
         <div className="flex items-start gap-2">
           <button onClick={abrir} aria-label={`Editar ${o.titulo}`} className="min-w-0 flex-1 text-left">
-            <span className="block text-[0.95rem] leading-snug break-words"><span className={`tachable ${cerrada ? 'text-suave' : 'font-medium'} ${hecha ? 'tachado' : ''}`}>{o.titulo}</span></span>
-            {o.hora && <span className="mt-0.5 flex items-center gap-1.5 text-[0.8rem] leading-4.5 tabular-nums text-suave"><Icono de="reloj" className="size-3.5" />{horario(o)}</span>}
+            <span className="block text-[0.95rem] leading-snug break-words"><span className={`tachable ${cerrada ? 'text-suave' : 'font-medium'} ${hecha ? 'tachado' : ''}`}>{compacta && !cerrada && emojiDe(c) && <span aria-hidden="true">{emojiDe(c)} </span>}{o.titulo}</span></span>
+            {o.hora && <span className="mt-0.5 flex items-center gap-1.5 text-[0.8rem] leading-4.5 tabular-nums text-suave">{!compacta && <Icono de="reloj" className="size-3.5" />}{horario(o)}</span>}
           </button>
           {alta && <span className={`${pastilla} shrink-0 border-[#e5484d]/40 bg-[#e5484d]/20 text-alerta`}>⚡ Alta prioridad</span>}
         </div>
@@ -48,9 +48,9 @@ export default function Tarjeta({ o, categorias, alternar, abrir, enfocar }: Pro
           {o.actividad.dias && <span className={`${pastilla} border-[#2fb5b5]/40 bg-[#2fb5b5]/20`}>Hábito</span>}
           {!c && !lugar && !o.actividad.dias && !cerrada && <span className={`${pastilla} border-linea bg-linea/60`}>Pendiente</span>}
           <span className="ml-auto flex items-center gap-3 text-xs text-suave">
-            {!cerrada && <button onClick={enfocar} aria-label={`Iniciar temporizador: ${o.titulo}`} className="hover:text-acento max-md:py-1.5">▶ Enfocar</button>}
-            {hecha ? <span><span className="text-[#3fb57b]">✓</span> Hecha</span> : o.estado === 'sin-hacer' ? <span>Sin hacer</span>
-              : <button onClick={alternar} aria-label={`Marcar como hecha: ${o.titulo}`} className="hover:text-acento max-md:py-1.5">✓ Completar</button>}
+            {!cerrada && <button onClick={enfocar} aria-label={`Iniciar temporizador: ${o.titulo}`} className={`hover:text-acento ${compacta ? '-my-1.5 px-2 py-1.5 text-sm' : ''}`}>▶{!compacta && ' Enfocar'}</button>}
+            {compacta ? null : hecha ? <span><span className="text-[#3fb57b]">✓</span> Hecha</span> : o.estado === 'sin-hacer' ? <span>Sin hacer</span>
+              : <button onClick={alternar} aria-label={`Marcar como hecha: ${o.titulo}`} className="hover:text-acento">✓ Completar</button>}
           </span>
         </div>
       </div>

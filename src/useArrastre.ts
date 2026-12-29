@@ -51,6 +51,7 @@ export function useArrastre(caja: RefObject<HTMLElement>, soltar: (o: Ocurrencia
       }
       const zona = document.elementsFromPoint(x, y).find((n): n is HTMLElement => n instanceof HTMLElement && n.dataset.dia !== undefined)
       if (!zona) return actual?.destino ?? { fecha: o.fecha, hora: o.hora, minutos: o.minutos }
+      if (zona.dataset.conserva !== undefined && o.hora) return { fecha: zona.dataset.dia!, hora: o.hora, minutos: o.minutos }
       if (zona.dataset.horas === undefined) return { fecha: zona.dataset.dia!, minutos: o.minutos }
       const min = minutoEn(zona, y - agarre)
       return { fecha: zona.dataset.dia!, hora: enHora(Math.max(0, Math.min(1440 - Math.min(o.minutos ?? SIN_DURACION, 1440), min))), minutos: o.minutos }

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
-import { interpretar } from './frase'
+import { interpretar, simple } from './frase'
 import { Icono } from './iconos'
 import { bandeja, borrar, camposDe, clave, editar, enMinutos, hacerHoy, nombreDia, pasar, sumarDias, type Datos, type Ocurrencia, type Planner } from './datos'
+import { useMovil } from './useMovil'
+import Vistas, { pasaFiltro, sinFiltro } from './Vistas'
 import Preguntar from './Preguntar'
 
 type Props = {
@@ -25,7 +27,11 @@ export default function Bandeja({ plan, ahora, cambiar, agregar, abrir, verSeman
   const [texto, setTexto] = useState('')
   const [asignadas, setAsignadas] = useState(0)
   const campo = useRef<HTMLInputElement>(null)
-  const lista = bandeja(plan)
+  const movil = useMovil()
+  const [filtro, setFiltro] = useState(sinFiltro)
+  const [busqueda, setBusqueda] = useState<string>()
+  const todas = bandeja(plan)
+  const lista = todas.filter(o => pasaFiltro(filtro)(o) && simple(o.titulo).includes(simple(busqueda?.trim() ?? '')))
   const hoy = clave(ahora), mañana = sumarDias(hoy, 1)
   const chico = 'relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-linea bg-ficha px-2 py-2 text-sm hover:border-suave focus-within:border-acento md:py-1'
   const nativo = 'absolute inset-0 size-full cursor-pointer opacity-0'
@@ -37,17 +43,29 @@ export default function Bandeja({ plan, ahora, cambiar, agregar, abrir, verSeman
 
   return (
     <>
+      {movil ? (
+        <header>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight">Bandeja</h1>
+            <span className="mr-auto truncate rounded-full border border-linea bg-ficha px-2.5 py-0.5 text-xs text-suave">{todas.length} {todas.length === 1 ? 'pendiente' : 'pendientes'}</span>
+            <button aria-label="Buscar en la bandeja" aria-expanded={busqueda !== undefined} onClick={() => setBusqueda(busqueda === undefined ? '' : undefined)} className={`grid size-10 place-items-center ${busqueda === undefined ? 'text-suave' : 'text-acento'}`}><Icono de="lupa" className="size-5.5" /></button>
+            <Vistas soloFiltro modo="semana" elegir={() => {}} filtro={filtro} filtrar={setFiltro} categorias={plan.categorias} />
+          </div>
+          <p className="mt-1 text-sm text-suave">Lo que querés hacer pero todavía no tiene fecha ni hora.</p>
+          {busqueda !== undefined && <input type="search" autoFocus value={busqueda} onChange={e => setBusqueda(e.target.value)} aria-label="Buscar" placeholder="Buscar en la bandeja" className="campo entra mt-3" />}
+        </header>
+      ) : (
       <header className="flex flex-wrap items-start gap-4">
         <div className="mr-auto">
           <h1 className="text-2xl font-bold tracking-tight">Bandeja</h1>
           <p className="mt-1 text-sm text-suave">Lo que querés hacer pero todavía no tiene fecha ni hora.</p>
         </div>
         <p className="flex flex-wrap items-center gap-x-2 rounded-xl border border-linea bg-panel px-3 py-2 text-sm">
-          {lista.length} {lista.length === 1 ? 'actividad pendiente' : 'actividades pendientes'} <span className="text-suave">·</span> {asignadas} {asignadas === 1 ? 'asignada' : 'asignadas'} <span className="text-suave">·</span>
+          {todas.length} {todas.length === 1 ? 'actividad pendiente' : 'actividades pendientes'} <span className="text-suave">·</span> {asignadas} {asignadas === 1 ? 'asignada' : 'asignadas'} <span className="text-suave">·</span>
           <button onClick={verSemana} className="hover:text-acento">Organizar rápido</button>
         </p>
       </header>
-
+      )}
       <div className="mx-auto mt-6 max-w-160 space-y-5">
         <form className="tarjeta flex gap-3 p-3" onSubmit={e => {
           e.preventDefault()
@@ -59,15 +77,16 @@ export default function Bandeja({ plan, ahora, cambiar, agregar, abrir, verSeman
           <label className="campo flex min-w-0 flex-1 items-center gap-2.5 py-0 focus-within:border-acento">
             <Icono de="bandeja" className="size-4.5 text-suave" />
             <input ref={campo} value={texto} onChange={e => setTexto(e.target.value)} maxLength={200} aria-label="Nueva idea o tarea" autoComplete="off" enterKeyHint="done"
-              placeholder="Agregar nueva idea o tarea… (Presioná Enter)" className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none md:text-sm" />
+              placeholder={movil ? 'Agregar nueva idea o tarea…' : 'Agregar nueva idea o tarea… (Presioná Enter)'} className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none md:text-sm" />
+            <button aria-label="Guardar en la bandeja" className={`grid h-11 w-9 place-items-center md:hidden ${texto.trim() ? 'text-acento' : 'text-suave'}`}><Icono de="mas" className="size-5.5" /></button>
           </label>
-          <button className={`shrink-0 rounded-xl border px-4 text-sm font-medium ${texto.trim() ? 'boton-fuerte border-transparent' : 'border-linea bg-ficha text-suave'}`}>+ Guardar<span className="max-md:hidden"> en bandeja</span></button>
+          <button className={`max-md:hidden shrink-0 rounded-xl border px-4 text-sm font-medium ${texto.trim() ? 'boton-fuerte border-transparent' : 'border-linea bg-ficha text-suave'}`}>+ Guardar en bandeja</button>
         </form>
 
         {lista.length === 0 && (
           <div className="rounded-2xl border border-dashed border-linea p-8 text-center">
-            <p className="text-lg font-bold">No hay nada esperando</p>
-            <p className="mt-1 text-suave">Anotá algo apenas se te ocurra y dale un día después.</p>
+            <p className="text-lg font-bold">{todas.length ? 'Nada coincide con lo que buscás' : 'No hay nada esperando'}</p>
+            <p className={`mt-1 text-suave ${todas.length ? 'hidden' : ''}`}>Anotá algo apenas se te ocurra y dale un día después.</p>
           </div>
         )}
         <ul className="space-y-3">
@@ -117,10 +136,10 @@ export default function Bandeja({ plan, ahora, cambiar, agregar, abrir, verSeman
             <g transform="rotate(-9 24 28)" fill="var(--color-linea)"><rect x="4" y="6" width="38" height="46" rx="4" fill="var(--color-ficha)" /><rect x="8" y="11" width="30" height="9" rx="2" fill="var(--color-marca)" fillOpacity=".5" /><rect x="8" y="24" width="30" height="9" rx="2" /><rect x="8" y="37" width="30" height="9" rx="2" /></g>
             <path d="M50 10c12-3 18 3 18 14m-4-4 4 5 4-5" strokeDasharray="3 2.500" /><path d="m52 40 6-12h24l6 12v15H52zM52 40h11l3 5h8l3-5h11" fill="var(--color-ficha)" />
           </svg>
-          <span><b className="block">💡 Consejo:</b><span className="mt-1 block text-suave">Arrastrá tus tareas de la bandeja al calendario semanal para bloquear tu tiempo.</span></span>
+          <span><b className="block">💡 Consejo:</b><span className="mt-1 block text-suave">Arrastrá o programá tus tareas de la bandeja en el calendario semanal para reservar tu tiempo.</span></span>
         </button>
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-suave">
-          {plan.categorias.map(c => <button key={c.id} className="py-1 hover:text-texto" aria-label={`Anotar en ${c.nombre}`}
+        <p className="flex gap-x-4 gap-y-1 text-sm text-suave max-md:-mx-4 max-md:gap-x-2.5 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none] md:flex-wrap">
+          {plan.categorias.map(c => <button key={c.id} className="shrink-0 py-1 hover:text-texto max-md:rounded-full max-md:border max-md:border-linea max-md:bg-panel max-md:px-3" aria-label={`Anotar en ${c.nombre}`}
             onClick={() => { setTexto(t => `${t.replace(/\s*#\S*/g, '').trim()} #${c.nombre.split(' ')[0].toLowerCase()} `.trimStart()); campo.current?.focus() }}>#{c.nombre.split(' ')[0]}</button>)}
         </p>
       </div>
@@ -135,7 +154,7 @@ function AsignarHora({ titulo, className, nativo, desplegar, elegir }: { titulo:
   const listo = () => { if (hora) elegir(hora) }
   return (
     <span className="inline-flex gap-1">
-      <label className={className}><Icono de="reloj" />{hora || 'Asignar hora'}
+      <label className={className}><Icono de="reloj" />{hora || <span><span className="max-md:hidden">Asignar </span><span className="max-md:capitalize">hora</span></span>}
         <input type="time" aria-label={`Asignar hora a ${titulo}`} value={hora} className={nativo} onClick={desplegar}
           onChange={e => setHora(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); listo() } }} />
       </label>
