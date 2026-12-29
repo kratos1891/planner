@@ -5,7 +5,7 @@ import type { Ultima } from '../reglas'
 import { textoDias, type Ocurrencia, type Planner } from '../datos'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-declare const Request: any, FileManager: any, ListWidget: any, Font: any, Color: any, LinearGradient: any, Point: any, Alert: any, URLScheme: any, Script: any, App: any, UUID: any, Dictation: any, Speech: any, SFSymbol: any, Size: any, UITable: any, UITableRow: any, UITableCell: any, Timer: any, config: any, args: any
+declare const Request: any, FileManager: any, ListWidget: any, Font: any, Color: any, LinearGradient: any, Point: any, Alert: any, URLScheme: any, Script: any, App: any, UUID: any, Dictation: any, Speech: any, SFSymbol: any, Size: any, UITable: any, UITableRow: any, Timer: any, config: any, args: any
 
 declare const __VERSION__: string // la pone vite.config.ts
 
@@ -211,7 +211,7 @@ async function ver(c: Conexion, aviso?: Aviso, ultima?: Ultima, abierta?: { id: 
 
   const tabla = new UITable()
   tabla.showSeparators = true
-  const suave = Color.gray(), celeste = new Color('#5b7cf7')
+  const suave = Color.gray()
   const fila = (alto: number, tocar?: () => Promise<unknown>) => {
     const r = new UITableRow()
     r.height = alto

@@ -25,7 +25,7 @@ const piezas: Record<string, string | null> = {
 /** Cada servicio externo que usa la app, y cómo empieza el título del paso que dice qué es y por qué está. */
 const servicios: Record<string, string> = {
   'afgxyxxnobldqaxcesei.supabase.co': 'Supabase', 'api.groq.com': 'Groq', 'console.groq.com': 'Groq', 'api.open-meteo.com': 'Open-Meteo',
-  'apps.apple.com': 'Scriptable', 'kratos1891.github.io': 'GitHub', '127.0.0.1': 'Voice Studio', localhost: 'Voice Studio',
+  'api.pwnedpasswords.com': 'Have I Been Pwned', 'apps.apple.com': 'Scriptable', 'kratos1891.github.io': 'GitHub', '127.0.0.1': 'Voice Studio', localhost: 'Voice Studio',
 }
 const noSonServicios = ['meet.google.com', 'www.w3.org'] // ejemplo en un campo y formato de los dibujos
 
@@ -40,7 +40,7 @@ it('cada servicio externo está explicado, con su porqué', () => {
   const usados = new Set(Object.values({ ...app, ...afuera }).flatMap(t => [...t.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)/gi)].map(m => m[1])))
   expect([...usados].filter(h => !(h in servicios) && !noSonServicios.includes(h)), 'Servicio nuevo sin explicar en el tema “externos”').toEqual([])
   const externos = temas.find(t => t.id === 'externos')!.pasos
-  for (const s of new Set([...Object.values(servicios), 'Google']))
+  for (const s of new Set([...Object.values(servicios), 'Google', 'Brevo'])) // estos dos los llama Supabase
     expect(externos.find(p => p.titulo.startsWith(`${s}:`))?.porque, `Falta explicar ${s} y por qué se usa`).toBeTruthy()
   expect(externos.filter(p => !p.porque).map(p => p.titulo)).toEqual([])
 })

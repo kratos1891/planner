@@ -4,6 +4,11 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
+import { politica } from './src/politica'
+
+const nube = process.env.VITE_SUPABASE_URL ?? /https:\/\/\w+\.supabase\.co/.exec(readFileSync('src/config.ts', 'utf8'))![0]
+const huella = (texto: string) => `'sha256-${createHash('sha256').update(texto).digest('base64')}'`
 
 // Todo va dentro de index.html. Con archivos separados, una página guardada en caché podía
 // pedir los de una versión ya reemplazada y quedar en blanco.
@@ -15,16 +20,21 @@ const enUnSoloArchivo: Plugin = {
     const html = archivos['index.html']
     if (html?.type !== 'asset') throw new Error('Falta index.html')
     let texto = String(html.source)
+    const huellas = { script: [] as string[], style: [] as string[] }
     for (const [ruta, a] of Object.entries(archivos)) {
-      const adentro = a.type === 'chunk' ? `<script type="module">${a.code.replace(/<\/(script)/gi, '<\\/$1')}</script>`
-        : ruta.endsWith('.css') ? `<style>${String(a.source).replace(/url\(\.\//g, 'url(./assets/')}</style>` : ''
-      if (!adentro) continue
-      const etiqueta = new RegExp(a.type === 'chunk' ? `<script[^>]*${ruta}[^>]*></script>` : `<link[^>]*${ruta}[^>]*>`)
+      const programa = a.type === 'chunk'
+      if (!programa && !ruta.endsWith('.css')) continue
+      const adentro = programa ? a.code.replace(/<\/(script)/gi, '<\\/$1') : String(a.source).replace(/url\(\.\//g, 'url(./assets/')
+      const etiqueta = new RegExp(programa ? `<script[^>]*${ruta}[^>]*></script>` : `<link[^>]*${ruta}[^>]*>`)
       if (!etiqueta.test(texto)) throw new Error(`index.html no usa ${ruta}`)
-      texto = texto.replace(etiqueta, () => adentro)
+      huellas[programa ? 'script' : 'style'].push(huella(adentro))
+      texto = texto.replace(etiqueta, () => programa ? `<script type="module">${adentro}</script>` : `<style>${adentro}</style>`)
       delete archivos[ruta]
     }
-    html.source = texto
+    const regla = `<meta http-equiv="Content-Security-Policy" content="${politica(nube, huellas.script.join(' '), huellas.style.join(' '))}" />`
+    const antes = '<meta charset="UTF-8" />'
+    if (!texto.includes(antes)) throw new Error('No hay dónde poner la política de seguridad')
+    html.source = texto.replace(antes, () => `${antes}\n    ${regla}`)
   },
 }
 

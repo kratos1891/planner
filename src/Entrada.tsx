@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import FormClave from './FormClave'
 import Ilustracion from './Ilustracion'
 import { claseHoja, useHoja } from './useHoja'
@@ -10,44 +10,56 @@ type Props = { nube: ReturnType<typeof useNube>; volver?: () => void }
 const textos: Record<Paso, { titulo: string; bajada: string; boton: string }> = {
   entrar: { titulo: 'Iniciar sesión en Planner', bajada: 'Organiza tu semana y tareas', boton: 'Iniciar sesión' },
   registro: { titulo: 'Crear cuenta en Planner', bajada: 'Tu semana, igual en la PC y en el celular', boton: 'Crear cuenta' },
-  olvido: { titulo: 'Recuperar contraseña', bajada: 'Te enviamos un enlace para elegir una nueva', boton: 'Enviar enlace' },
+  olvido: { titulo: 'Recuperar contraseña', bajada: 'Te enviamos un código para elegir una nueva', boton: 'Enviar código' },
 }
+
+const sinConexion = 'No se pudo conectar. Prueba de nuevo.'
 
 const paginas: Record<string, string> = {
   'Acerca de': 'Planner es un organizador personal para la semana, las tareas y las rutinas, en la PC y en el celular.',
-  Ayuda: 'Si olvidaste tu contraseña, toca “¿Has olvidado la contraseña?” y sigue el enlace que llega por correo. Revisa también el correo no deseado. Dentro de la app, la tecla Q abre una actividad nueva.',
-  Privacidad: 'Se guardan tu correo, el nombre y la foto de tu cuenta, y lo que cargas en el planner. Cada cuenta solo puede ver lo suyo. No hay publicidad ni seguimiento. Los datos se guardan en Supabase. Si usas el dictado del navegador, Google o Apple pueden procesar ese audio. Si el asistente está conectado a Groq, recibe tus preguntas libres, las actividades cercanas y, sin Voice Studio, tu voz.',
+  Ayuda: 'Al crear una cuenta, o si tocas “¿Has olvidado la contraseña?”, llega un código a tu correo. Escríbelo en la pantalla donde lo pediste. Revisa también el correo no deseado. Si entraste con Google, usa siempre ese botón. Una vez dentro, el planner tiene su propio tutorial en Ayuda.',
+  Privacidad: 'Se guardan tu correo, el nombre y la foto de tu cuenta, y lo que cargas en el planner. Cada cuenta solo puede ver lo suyo. No hay publicidad ni seguimiento. Los datos se guardan en Supabase, y la contraseña queda cifrada: nadie puede leerla. Los códigos por correo los reparte Brevo, que recibe tu dirección. Al elegir una contraseña se revisa si fue robada en otras páginas: a Have I Been Pwned viaja solo el principio de su huella, nunca la contraseña. Si usas el dictado del navegador, Google o Apple pueden procesar ese audio. Si el asistente está conectado a Groq, recibe tus preguntas libres, las actividades cercanas y, sin Voice Studio, tu voz.',
   Términos: 'Planner es un proyecto personal y gratuito, sin garantías. Puedes descargar una copia de tus datos cuando quieras desde Perfil, Cuenta.',
   Contacto: 'Para avisar de un problema, abre un aviso en la página del proyecto: github.com/kratos1891/planner/issues',
   Características: 'Vista de hoy, semana con arrastre, bandeja de pendientes, rutinas, carga en una línea, temporizador, racha y temas.',
 }
 
+/** Lo que hace falta mientras se espera el código del correo. La contraseña queda solo en memoria. */
+type Espera = { tipo: 'registro' | 'olvido'; email: string; clave: string; enviado: number }
+
 export default function Entrada({ nube, volver }: Props) {
   const [paso, setPaso] = useState<Paso>('entrar')
   const [correo, setCorreo] = useState('')
-  const [fallo, setFallo] = useState(nube.falloAlVolver)
-  const [aviso, setAviso] = useState('')
+  const [fallo, setFallo] = useState(nube.alVolver.fallo)
+  const [aviso, setAviso] = useState(nube.alVolver.aviso)
   const [ocupado, setOcupado] = useState(false)
   const [pagina, setPagina] = useState<string>()
+  const [espera, setEspera] = useState<Espera>()
   const t = textos[paso]
 
   const ir = (p: Paso) => { setPaso(p); setFallo(''); setAviso('') }
-  const intentar = async (f: () => Promise<string>, bien = '') => {
+  const intentar = async (f: () => Promise<string>, alFinal?: () => void) => {
     setOcupado(true)
     setFallo('')
     setAviso('')
-    const p = await f().catch(() => 'No se pudo conectar. Prueba de nuevo.')
+    const p = await f().catch(() => sinConexion)
     setOcupado(false)
     setFallo(p)
-    if (!p) setAviso(bien)
+    if (!p) alFinal?.()
   }
   const enviar = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const d = new FormData(e.currentTarget)
     const clave = String(d.get('clave') ?? ''), email = correo.trim()
-    if (paso === 'entrar') void intentar(() => nube.entrarConClave(email, clave))
-    else if (paso === 'registro') void intentar(() => nube.registrar(String(d.get('nombre')).trim(), email, clave), `Enviamos un correo a ${email}. Abre el enlace para activar tu cuenta.`)
-    else void intentar(() => nube.pedirClave(email), `Si ${email} tiene cuenta, en unos minutos llega el enlace. Revisa también el correo no deseado.`)
+    const esperar = (tipo: Espera['tipo'], enviado = Date.now()) => setEspera({ tipo, email, clave, enviado })
+    if (paso === 'registro') void intentar(() => nube.registrar(String(d.get('nombre')).trim(), email, clave), () => esperar('registro'))
+    else if (paso === 'olvido') void intentar(() => nube.pedirClave(email), () => esperar('olvido'))
+    else void intentar(async () => {
+      const p = await nube.entrarConClave(email, clave)
+      if (p !== nube.faltaConfirmar) return p
+      esperar('registro', 0) // el código se mandó al crear la cuenta: se puede pedir otro ya
+      return ''
+    })
   }
 
   const enlace = 'text-[#7ea6ff] hover:underline'
@@ -74,13 +86,17 @@ export default function Entrada({ nube, volver }: Props) {
 
       <section className="flex min-h-dvh flex-col border-linea bg-[#111622] px-6 py-8 lg:border-l lg:px-9">
         <div className="lg:hidden">{marca}<p className="mt-6 text-3xl leading-tight font-bold tracking-tight">Organiza tu semana, conquista <span className="metas">tus metas</span>.</p></div>
-        <div key={paso} className="entra mx-auto my-auto w-full max-w-md py-8 lg:max-w-none">
+        <div key={nube.recuperando ? 'clave' : espera ? 'codigo' : paso} className="entra mx-auto my-auto w-full max-w-md py-8 lg:max-w-none">
           {nube.recuperando ? (
             <>
               <h2 className="text-2xl font-bold">Elige una contraseña nueva</h2>
-              <p className="mt-1 text-suave">Para {nube.sesion?.user.email}</p>
-              <FormClave cambiar={nube.cambiarClave} />
+              <p className="mt-1 break-words text-suave">Para {nube.recuperando}</p>
+              <FormClave cambiar={nube.recuperar} listo={() => { setEspera(undefined); ir('entrar'); setAviso('Contraseña guardada. Inicia sesión con ella.') }} />
             </>
+          ) : espera ? (
+            <PedirCodigo nube={nube} {...espera} enlace={enlace}
+              cambiar={() => { setEspera(undefined); ir(espera.tipo) }}
+              entrar={fallo => { setEspera(undefined); ir('entrar'); setFallo(fallo) }} />
           ) : (
             <>
               <h2 className="text-2xl font-bold">{t.titulo}</h2>
@@ -123,6 +139,92 @@ export default function Entrada({ nube, volver }: Props) {
       </section>
       {pagina && <Pagina titulo={pagina} cerrar={() => setPagina(undefined)} />}
     </div>
+  )
+}
+
+const minuto = 60_000
+
+type PropsCodigo = Espera & { nube: Props['nube']; enlace: string; cambiar: () => void; entrar: (fallo: string) => void }
+
+/**
+ * Pide el código que llegó por correo. Al crear la cuenta, además pregunta cada pocos segundos si ya se
+ * confirmó desde otro dispositivo: en ese caso entra sola.
+ */
+function PedirCodigo({ nube, tipo, email, clave, enviado: alEntrar, enlace, cambiar, entrar }: PropsCodigo) {
+  const [enviado, setEnviado] = useState(alEntrar)
+  const [ahora, setAhora] = useState(Date.now)
+  const [fallo, setFallo] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const registro = tipo === 'registro'
+  const faltan = Math.ceil((enviado + minuto - ahora) / 1000) // Supabase manda uno por minuto como mucho
+
+  const enviar = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const codigo = String(new FormData(e.currentTarget).get('codigo')).replace(/\D/g, '')
+    setOcupado(true)
+    setAviso('')
+    setFallo(await (registro ? nube.confirmar : nube.verificarClave)(email, codigo).catch(() => sinConexion))
+    setOcupado(false)
+  }
+  const reenviar = async () => {
+    setFallo('')
+    const p = await (registro ? nube.reenviar : nube.pedirClave)(email).catch(() => sinConexion)
+    if (p) return setFallo(p)
+    setEnviado(Date.now())
+    setAhora(Date.now())
+    setAviso('Enviamos otro. Usa el del último correo.')
+  }
+
+  useEffect(() => {
+    const id = setInterval(() => setAhora(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+
+  useEffect(() => {
+    if (!registro) return
+    const desde = Date.now()
+    let id = 0, vivo = true, mirando = false
+    const mirar = async () => {
+      if (mirando || !vivo) return
+      mirando = true
+      clearTimeout(id)
+      const r = await nube.confirmado(email, clave).catch(() => null)
+      mirando = false
+      if (!vivo || r === '') return
+      if (r) return entrar(r)
+      const paso = Date.now() - desde // pasada una hora el código ya venció
+      if (paso < 60 * minuto) id = window.setTimeout(() => void mirar(), paso < 10 * minuto ? 5000 : 20_000)
+    }
+    const visible = () => { if (!document.hidden) void mirar() }
+    id = window.setTimeout(() => void mirar(), 1500)
+    document.addEventListener('visibilitychange', visible)
+    return () => { vivo = false; clearTimeout(id); document.removeEventListener('visibilitychange', visible) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enviado])
+
+  return (
+    <>
+      <h2 className="text-2xl font-bold">Revisa tu correo</h2>
+      <p className="mt-1 break-words text-suave">{registro
+        ? <>Escribe el código que enviamos a <b className="text-texto">{email}</b></>
+        : <>Si <b className="text-texto">{email}</b> tiene cuenta, le enviamos un código. Escríbelo aquí.</>}</p>
+      <form onSubmit={e => void enviar(e)} className="mt-5 space-y-3">
+        <input name="codigo" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,12}" maxLength={12} title="El código tiene solo números"
+          aria-label="Código" placeholder="000000" className="campo text-center text-2xl font-bold tracking-[0.35em] tabular-nums placeholder:font-normal placeholder:text-suave/40" />
+        {fallo && <p role="alert" className="rounded-xl border border-[#f08a8a]/50 bg-[#f08a8a]/10 px-3 py-2">{fallo}</p>}
+        {aviso && <p role="status" className="rounded-xl border border-[#5fd6a8]/50 bg-[#5fd6a8]/10 px-3 py-2">{aviso}</p>}
+        <button disabled={ocupado} className="mt-2 w-full rounded-xl bg-[#1a66f5] py-3 font-bold text-white hover:bg-[#2f76ff] disabled:opacity-60">{ocupado ? 'Un momento…' : 'Confirmar'}</button>
+      </form>
+      <p className="mt-5 text-center text-suave">¿No llegó? Mira en el correo no deseado.</p>
+      <p className="mt-1 flex flex-wrap justify-center gap-x-5 gap-y-2">
+        <button disabled={faltan > 0} onClick={() => void reenviar()} className={`${enlace} tabular-nums disabled:text-suave disabled:no-underline`}>{faltan > 0 ? `Enviar otro en ${faltan} s` : 'Enviar otro'}</button>
+        <button onClick={cambiar} className={enlace}>Cambiar el correo</button>
+      </p>
+      <p className="mt-5 text-center text-sm text-suave">{registro
+        ? 'Si el correo trae un enlace en vez de un código, ábrelo donde quieras y esta pantalla entra sola.'
+        : 'Si el correo trae un enlace en vez de un código, ábrelo y elige ahí la contraseña.'}</p>
+    </>
   )
 }
 

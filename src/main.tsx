@@ -5,6 +5,10 @@ import App from './App'
 import Rescate from './Rescate'
 import './index.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode><Rescate><App /></Rescate><Actualizacion /></StrictMode>,
-)
+// Dentro de otra página, un marco invisible podría robar toques. GitHub Pages no permite prohibirlo, así que ahí no se dibuja.
+if (window.top !== window) document.body.textContent = 'Abrí el planner en su propia pestaña.'
+else {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode><Rescate><App /></Rescate><Actualizacion /></StrictMode>,
+  )
+}

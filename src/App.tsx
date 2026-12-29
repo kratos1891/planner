@@ -93,7 +93,7 @@ export default function App() {
     if (vio && !(perfil.guiaVista && perfil.guiaEdicion >= edicion)) guardar(g => ({ ...g, plan: { ...g.plan, perfil: { ...g.plan.perfil, guiaVista: true, guiaEdicion: edicion } } }))
   }
   // La primera vez se ofrece solo; hay que esperar los datos para saber si ya se le ofreció en otro dispositivo
-  const alDia = nube.sesion ? nube.estado === 'al-dia' && !nube.recuperando : !nube.disponible
+  const alDia = nube.sesion ? nube.estado === 'al-dia' : !nube.disponible
   useEffect(() => { if (alDia && !perfil.guiaVista) setAyuda(a => a ?? 'bienvenida') }, [alDia, perfil.guiaVista])
   const fechaNueva = vista === 'calendario' ? clave(dia) : vista === 'hoy' ? hoy : ''
   const nueva = (fecha = fechaNueva, hora?: string) => setCargando({ fecha, hora })
@@ -119,12 +119,13 @@ export default function App() {
     return () => removeEventListener('keydown', tecla)
   }, [fechaNueva])
 
-  // Quien ya entró en este dispositivo sigue viendo sus datos aunque no haya internet
+  // Quien ya entró en este dispositivo sigue viendo sus datos aunque no haya internet. Si la sesión
+  // se cerró desde otro lado, no: hay que volver a entrar
   const vencida = nube.disponible && !!guardado.nube && nube.sesion === null
-  if (nube.disponible && !nube.sesion && (entrando || !guardado.nube)) {
-    return nube.sesion === undefined ? null : <Entrada nube={nube} volver={guardado.nube && (() => setEntrando(false))} />
+  if (nube.recuperando) return <Entrada nube={nube} />
+  if (nube.disponible && !nube.sesion && (entrando || !guardado.nube || nube.cerrada)) {
+    return nube.sesion === undefined ? null : <Entrada nube={nube} volver={guardado.nube && !nube.cerrada ? () => setEntrando(false) : undefined} />
   }
-  if (nube.sesion && nube.recuperando) return <Entrada nube={nube} />
 
   const faltan = (fechas: string[]) => fechas.reduce((n, f) => n + delDia(plan, f).filter(o => !o.estado).length, 0)
 

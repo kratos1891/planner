@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { delDia, enHora, enMinutos, type Ocurrencia, type Planner } from './datos'
+import { delDia, enHora, type Ocurrencia, type Planner } from './datos'
 import { acomodar } from './semana'
 import { horario } from './Tarjeta'
 

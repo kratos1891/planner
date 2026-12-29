@@ -2,7 +2,9 @@ import { useState } from 'react'
 import AjustesWidget from './AjustesWidget'
 import FormClave from './FormClave'
 import { claseHoja, useHoja } from './useHoja'
-import { completar, type Planner } from './datos'
+import { esteDispositivo } from './avisos'
+import { leerCopia } from './copia'
+import type { Planner } from './datos'
 import type { EstadoNube, useNube } from './useNube'
 
 export const textoEstado: Record<EstadoNube, string> = {
@@ -31,16 +33,22 @@ type Props = {
 
 export default function Cuenta({ plan, nube, entrar, reemplazar, cambiar }: Props) {
   const [clave, setClave] = useState(false)
+  const [otras, setOtras] = useState(false)
+  const [cierres, setCierres] = useState(0)
   const [mensaje, setMensaje] = useState('')
+  const [falloCopia, setFalloCopia] = useState('')
+
+  const cerrarOtras = async () => {
+    const bien = await esteDispositivo().then(nube.cerrarOtras).catch(() => false)
+    setCierres(cierres + 1) // el widget también se desconectó
+    setMensaje(bien ? 'Listo, tu cuenta quedó abierta solo acá. Si creés que alguien entró, cambiá también la contraseña.' : 'No se pudieron cerrar. Revisá tu conexión y probá de nuevo.')
+  }
 
   const importar = async (archivo?: File) => {
     if (!archivo) return
-    try {
-      const p = JSON.parse(await archivo.text())
-      if (!Array.isArray(p.actividades) || !Array.isArray(p.categorias) || typeof p.registros !== 'object') throw new Error()
-      reemplazar(completar(p))
-      setMensaje('')
-    } catch { setMensaje('Ese archivo no es una copia del planner.') }
+    const p = leerCopia(await archivo.text().catch(() => ''))
+    if (p) reemplazar(p)
+    setFalloCopia(p ? '' : 'Ese archivo no es una copia del planner.')
   }
 
   return (
@@ -56,6 +64,7 @@ export default function Cuenta({ plan, nube, entrar, reemplazar, cambiar }: Prop
                   <p role="status" className="text-sm text-suave">{textoEstado[nube.estado]}</p>
                 </div>
                 <button className="boton" onClick={() => { setMensaje(''); setClave(true) }}>Cambiar contraseña</button>
+                <button className="boton" onClick={() => { setMensaje(''); setOtras(true) }}>Cerrar las demás sesiones</button>
                 <button className="boton" onClick={async () =>
                   setMensaje(await nube.salir() ? '' : 'Hay cambios sin subir. Conectate a internet antes de salir para no perderlos.')}>Salir</button>
               </>
@@ -66,10 +75,11 @@ export default function Cuenta({ plan, nube, entrar, reemplazar, cambiar }: Prop
               </>
             )}
           </div>
+          {mensaje && <p role="alert" className="mt-3">{mensaje}</p>}
         </>
       )}
 
-      {nube.sesion && <AjustesWidget plan={plan} cambiar={cambiar} />}
+      {nube.sesion && <AjustesWidget key={cierres} plan={plan} cambiar={cambiar} />}
 
       <h2 className="mt-8 mb-3 text-lg font-bold">Copia de tus datos</h2>
       <div className="flex flex-wrap gap-2">
@@ -80,7 +90,8 @@ export default function Cuenta({ plan, nube, entrar, reemplazar, cambiar }: Prop
         </label>
       </div>
       <p className="mt-2 text-sm text-suave">Restaurar reemplaza todo lo que hay ahora{nube.sesion ? ', también en tus otros dispositivos' : ''}.</p>
-      {mensaje && <p role="alert" className="mt-3">{mensaje}</p>}
+      {falloCopia && <p role="alert" className="mt-3">{falloCopia}</p>}
+      {otras && <CerrarOtras cerrar={() => setOtras(false)} listo={() => { setOtras(false); void cerrarOtras() }} />}
       {clave && <CambiarClave cambiar={nube.cambiarClave} cerrar={() => setClave(false)} listo={() => { setClave(false); setMensaje('Contraseña guardada. Ya podés entrar con tu correo y esa contraseña.') }} />}
     </>
   )
@@ -91,8 +102,20 @@ function CambiarClave({ cambiar, cerrar, listo }: { cambiar: (c: string) => Prom
   return (
     <dialog {...hoja} aria-label="Cambiar contraseña" className={claseHoja}>
       <h2 className="text-xl font-bold">Cambiar contraseña</h2>
-      <p className="mt-1 text-suave">Si entrás con Google, sirve para poder entrar también con tu correo.</p>
+      <p className="mt-1 text-suave">Si entrás con Google, sirve para poder entrar también con tu correo. Al guardarla, tus otros dispositivos te van a pedir que vuelvas a entrar.</p>
       <FormClave cambiar={cambiar} listo={listo} />
+      <button onClick={() => void salir()} className="boton mt-3 w-full">Cancelar</button>
+    </dialog>
+  )
+}
+
+function CerrarOtras({ cerrar, listo }: { cerrar: () => void; listo: () => void }) {
+  const { hoja, salir } = useHoja(cerrar)
+  return (
+    <dialog {...hoja} aria-label="Cerrar las demás sesiones" className={claseHoja}>
+      <h2 className="text-xl font-bold">Cerrar las demás sesiones</h2>
+      <p className="mt-2 text-suave">Sirve si perdiste un dispositivo o creés que alguien entró. Tu cuenta queda abierta solo acá: en los demás hay que volver a entrar, dejan de llegar los avisos y el widget del iPhone se desconecta.</p>
+      <button onClick={listo} className="boton-fuerte mt-4 w-full">Cerrar las demás</button>
       <button onClick={() => void salir()} className="boton mt-3 w-full">Cancelar</button>
     </dialog>
   )

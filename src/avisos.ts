@@ -58,6 +58,10 @@ const registro = async () => {
   return listo.pushManager
 }
 
+/** La dirección a la que llegan los avisos de este dispositivo, si están activos. */
+export const esteDispositivo = async () =>
+  (await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription())?.endpoint
+
 async function suscribir() {
   const push = await registro()
   const s = await push.getSubscription() ?? await push.subscribe({ userVisibleOnly: true, applicationServerKey: (await pedir()).clave })

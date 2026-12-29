@@ -67,6 +67,14 @@ export function cambiar(f: (g: Guardado) => Guardado) {
   avisar()
 }
 
+/** Al salir no queda en este dispositivo nada de la cuenta: ni el plan, ni copias viejas, ni la zona del clima. */
+export function vaciar() {
+  cambiar(() => ({ plan: plannerInicial }))
+  for (const k of [`${nombre}-ilegible`, 'planner-v2', 'planner-tareas', 'planner-metas', 'planner-entrenos', 'planner-clima', 'planner-saludo']) {
+    try { localStorage.removeItem(k) } catch { /* bloqueado */ }
+  }
+}
+
 const suscribir = (f: () => void) => {
   const oir = (e: StorageEvent) => { if (e.key === nombre) f() }
   oyentes.add(f)

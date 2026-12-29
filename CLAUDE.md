@@ -14,3 +14,9 @@ Un cambio que se nota al usar la app no está terminado hasta que `src/guia.ts` 
 - En los pasos nuevos o que cambiaron, poné `desde` con la edición siguiente (la más alta que haya, más uno; la misma para todo el cambio). Así la app lo anuncia con un punto en Ayuda y ofrece ver solo eso.
 
 `src/guia.test.ts` corta la publicación si hay una pantalla, una marca o un servicio externo sin explicar.
+
+## Seguridad
+
+- La página publicada lleva una política (`src/politica.ts`) que solo deja hablar con los servicios anotados ahí. En desarrollo no se aplica: un servicio, imagen o audio de afuera que falte funciona en `npm run dev` y falla publicado.
+- El repositorio es público: ninguna clave va en el código. La de Supabase que está en `src/config.ts` es la publicable, y lo que protege los datos son las reglas de cada tabla.
+- Una sesión que llega en la dirección de la página nunca abre la cuenta (ver `vuelta` en `src/useNube.ts`).
