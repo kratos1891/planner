@@ -134,6 +134,25 @@ export const volverAtras = (antes: Planner, hechos: Fila[]): Fila[] => {
   return hechos.filter(f => f.clave in previas || f.clave.startsWith('registro|')).map(f => ({ clave: f.clave, datos: previas[f.clave] ?? {} }))
 }
 
+/** Cómo se escribe cuándo es, para poder cambiarlo. De un día que ya pasó no se sugiere nada. */
+export function cuandoEscrito(o: Ocurrencia, ahora = new Date()) {
+  const hoy = clave(ahora)
+  if (o.actividad.dias) return o.hora ?? ''
+  if (!o.fecha || o.fecha < hoy) return ''
+  const dia = o.fecha === hoy ? 'hoy' : o.fecha === sumarDias(hoy, 1) ? 'mañana' : `${Number(o.fecha.slice(8))}/${Number(o.fecha.slice(5, 7))}`
+  return [dia, o.hora].filter(Boolean).join(' ')
+}
+
+/** Lo contrario: "viernes a las 6", "18:00" (sigue en su día) o nada, que es sin día. Sin respuesta, no se entendió. */
+export function leerCuando(texto: string, o: Ocurrencia, ahora = new Date()): { fecha: string; hora?: string } | undefined {
+  const hoy = clave(ahora), t = texto.trim()
+  if (t === cuandoEscrito(o, ahora)) return { fecha: o.fecha, hora: o.hora }
+  if (!t) return { fecha: o.actividad.dias ? o.fecha : '' }
+  const r = interpretar(`zzz ${t}`, hoy, [], ahora)
+  if (r.titulo.toLowerCase() !== 'zzz' || r.dias?.length || (!r.fecha && !r.hora) || (o.actividad.dias && !r.hora)) return
+  return { fecha: o.actividad.dias ? o.fecha : r.fecha ?? (o.fecha > hoy ? o.fecha : hoy), hora: r.hora }
+}
+
 /** El nombre y la hora de una rutina cambian en todos sus días; el día, solo en lo que no se repite. */
 export function reescribir(p: Planner, o: Ocurrencia, nuevo: { titulo: string; fecha: string; hora?: string }, ahora = new Date()): Fila[] {
   const titulo = nuevo.titulo.trim(), hora = nuevo.hora || undefined

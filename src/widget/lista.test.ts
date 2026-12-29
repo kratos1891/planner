@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { aMano, anotar, atender, buscar, completar, cuandoEs, desmarcar, grupos, hechasHoy, ordenar, planDe, reescribir, tareas, volverAtras, type Fila } from './lista'
+import { aMano, anotar, atender, buscar, completar, cuandoEs, cuandoEscrito, desmarcar, grupos, hechasHoy, leerCuando, ordenar, planDe, reescribir, tareas, volverAtras, type Fila } from './lista'
 import { alternar, bandeja, borrar, borrarCategoria, camposDe, crear, delDia, editar, marcar, pasar, type Alcance, type Datos, type Planner } from '../datos'
 import { mezclar, pendientes, type Guardado } from '../sincronizar'
 
@@ -197,4 +197,23 @@ it('marcar algo que ya cambió de nombre no le devuelve el viejo', () => {
   expect(delDia(n.plan, hoy)[0]).toMatchObject({ titulo: 'Disco nuevo', estado: 'hecha' })
   n.enLaApp(p => borrar(p, de(p, 'b', hoy), 'dia'))
   expect(buscar(n.widget, 'b', '')).toBeUndefined()
+})
+
+it.each<[string, string, object | undefined]>([
+  ['s', 'hoy 14:00', { fecha: hoy, hora: '14:00' }], ['s', '16:30', { fecha: hoy, hora: '16:30' }], ['s', 'mañana', { fecha: mañana, hora: undefined }],
+  ['s', 'el viernes a las 6 de la tarde', { fecha: '2027-01-01', hora: '18:00' }], ['s', '15/1 9:00', { fecha: '2027-01-15', hora: '09:00' }], ['s', '', { fecha: '' }],
+  ['s', 'cualquier cosa', undefined], ['s', 'mañana pan', undefined], ['s', 'lunes y jueves', undefined],
+  ['r', '21:00', { fecha: hoy, hora: '21:00' }], ['r', 'a las 7 de la mañana', { fecha: hoy, hora: '07:00' }], ['r', '', { fecha: hoy }], ['r', 'mañana', undefined],
+  ['b', '', { fecha: '', hora: undefined }], ['b', '18:00', { fecha: hoy, hora: '18:00' }],
+])('desde la lista: entiende el “cuándo” escrito (%s: “%s”)', (id, texto, da) => {
+  const p = nube([suelta, rutina, sinDia]).widget
+  expect(leerCuando(texto, buscar(p, id, id === 'b' ? '' : hoy)!, ahora)).toEqual(da)
+})
+
+it('desde la lista: el “cuándo” sugerido se vuelve a leer igual', () => {
+  for (const [desde, hora] of [[hoy, '14:00'], [mañana, undefined], ['2027-01-03', '09:30'], ['2026-12-28', '10:00'], ['', undefined]] as const) {
+    const o = buscar(nube([{ ...suelta, desde, hora }]).widget, 's', desde)!
+    expect(leerCuando(cuandoEscrito(o, ahora), o, ahora)).toEqual({ fecha: desde, hora })
+    if (desde >= hoy) expect(leerCuando(`${cuandoEscrito(o, ahora)} `, { ...o, hora: 'otra' }, ahora)).toEqual({ fecha: desde, hora })
+  }
 })
