@@ -244,3 +244,9 @@ it('anota lo que se repite y cuenta cómo lo entendió', () => {
   expect(r.cambios.map(c => c.datos)).toEqual([expect.objectContaining({ desde: '2027-01-10', cadaMeses: 1 }), expect.objectContaining({ desde: hoy, cadaDias: 3 })])
   expect(atender(planDe(filas), 'anotá pagar la luz el último viernes de cada mes', ahora).texto).toBe('Anoté Pagar la luz todos los meses, el último viernes.')
 })
+
+it('la hora de una rutina o de otro día se toma como se escribió, aunque hoy ya haya pasado', () => {
+  const n = nube([suelta, { ...suelta, id: 'x', desde: mañana }, rutina]), tarde = new Date(2026, 11, 29, 14, 0)
+  const lee = (id: string, f: string) => leerCuando('9:00', buscar(n.widget, id, f)!, tarde)?.hora
+  expect([lee('r', hoy), lee('x', mañana), lee('s', hoy)]).toEqual(['09:00', '09:00', '21:00'])
+})

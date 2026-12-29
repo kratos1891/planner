@@ -121,8 +121,11 @@ function limpiarTitulo(texto: string, ubicada: boolean) {
   return t
 }
 
-/** Entiende frases como "estudiar mañana 15:00 1h #estudio", en cualquier orden y dichas de muchas formas. */
-export function interpretar(texto: string, hoy: string, categorias: Categoria[], ahora = new Date()): Interpretada {
+/**
+ * Entiende frases como "estudiar mañana 15:00 1h #estudio", en cualquier orden y dichas de muchas formas.
+ * `supuesto` es el día que se toma si no se dice otro: de eso depende que "a las 9" ya haya pasado.
+ */
+export function interpretar(texto: string, hoy: string, categorias: Categoria[], ahora = new Date(), supuesto = hoy): Interpretada {
   let resto = texto.trim()
   for (let antes = ''; antes !== resto;) resto = sinRodeos(antes = resto)
   let n = simple(resto)
@@ -408,7 +411,7 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[],
     sacar(`\\b(?:a|por|en|durante) la (${PARTE})\\b|\\bde (noche|tarde|madrugada)\\b|\\b(?:bien )?(temprano|tempranito)\\b`, m => { momento = m[1] ?? m[2] ?? 'manana' })
     if (!momento) momento = /\bdesayun/.test(n) ? 'manana' : /\bcen(?:a|as|ar|amos)\b/.test(n) && /^(?:[789]|1[01]|siete|ocho|nueve|diez|once)$/.test(suelta.h!) ? 'noche' : ''
     // "a las 8", dicho a las dos de la tarde, es a la noche
-    const pasada = !momento && !seRepite(r) && (!r.fecha || r.fecha === hoy) && clave(ahora) === hoy && r.hora! < aHora(ahora.getHours() * 60 + ahora.getMinutes())
+    const pasada = !momento && !seRepite(r) && (r.fecha ?? supuesto) === hoy && clave(ahora) === hoy && r.hora! < aHora(ahora.getHours() * 60 + ahora.getMinutes())
     if (pasada && /^(?:[7-9]|1[01]|siete|ocho|nueve|diez|once)$/.test(suelta.h!)) momento = 'noche'
     const min = momento ? minutosDelDia(suelta, '', momento) : null
     if (min !== null) r.hora = aHora(min)

@@ -109,3 +109,9 @@ it('anota lo que se repite y encuentra lo que falta mucho', () => {
   expect(di('¿cuándo es el cumple de Leo?', p).texto).toBe('Cumple de Leo es el miércoles, 3 de marzo, sin hora.')
   expect(responder('borrá cumple de Leo', p, ahora, hoy).texto).toBe('Borré Cumple de Leo, solo el miércoles, 3 de marzo.')
 })
+
+it('a la tarde, "a las 9" es de la noche si es de hoy y de la mañana si es de otro día', () => {
+  expect(ver(tras('pasá el dentista a las 9'), '2026-12-31')).toContain('Dentista 09:00')
+  expect(ver(tras('pasá estudiar a las 9'), hoy)).toContain('Estudiar química 21:00')
+  expect(ver(tras('pasá estudiar al viernes a las 9'), '2027-01-01')).toContain('Estudiar química 09:00')
+})

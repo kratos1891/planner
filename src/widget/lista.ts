@@ -152,7 +152,7 @@ export function leerCuando(texto: string, o: Ocurrencia, ahora = new Date()): { 
   const hoy = clave(ahora), t = texto.trim()
   if (t === cuandoEscrito(o, ahora)) return { fecha: o.fecha, hora: o.hora }
   if (!t) return { fecha: seRepite(o.actividad) ? o.fecha : '' }
-  const r = interpretar(`zzz ${t}`, hoy, [], ahora)
+  const r = interpretar(`zzz ${t}`, hoy, [], ahora, seRepite(o.actividad) ? '' : o.fecha > hoy ? o.fecha : hoy)
   if (r.titulo.toLowerCase() !== 'zzz' || seRepite(r) || (!r.fecha && !r.hora) || (seRepite(o.actividad) && !r.hora)) return
   return { fecha: seRepite(o.actividad) ? o.fecha : r.fecha ?? (o.fecha > hoy ? o.fecha : hoy), hora: r.hora }
 }

@@ -194,14 +194,16 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
   if (pide(MOVER)) {
     // Se corta en la primera preposición desde la que solo queda un día o una hora
     for (const m of n.matchAll(/\b(?:para|al?|hasta)\b/g)) {
-      const destino = interpretar(`x ${t.slice(m.index).replace(/^al\b/i, 'el')}`, hoy, [])
+      const destino = interpretar(`x ${t.slice(m.index).replace(/^al\b/i, 'el')}`, hoy, [], ahora)
       if (/^al? las? .+ a las? /.test(simple(t.slice(m.index)))) continue // "de mañana a las 14 a las 16": el destino es el último
       if (!/^x$/i.test(destino.titulo) || (!destino.fecha && !destino.hora)) continue
       const origen = interpretar(`x ${t.slice(0, m.index)}`, hoy, [])
       const titulo = origen.titulo.replace(/^x\s*/i, '')
       const o = fichas(titulo).length ? buscar(p, titulo, hoy, origen.fecha) : recordar(p, ultima)
       if (!o) return no(titulo)
-      const hora = destino.hora ?? o.hora, fecha = destino.fecha ?? (o.fecha || hoy)
+      const fecha = destino.fecha ?? (o.fecha || hoy)
+      // Dicho a la tarde, "a las 9" de otro día es de la mañana: recién acá se sabe qué día es
+      const hora = (destino.hora && interpretar(`x ${t.slice(m.index)}`, hoy, [], ahora, fecha).hora) ?? o.hora
       return {
         texto: `Pasé ${o.titulo} para ${cuando(fecha, hoy)}${hora ? ` a ${horaHablada(hora)}` : ''}.`,
         cambio: q => editar(q, o, { ...camposDe(o), minutos: destino.minutos ?? o.minutos, hora, fecha }, 'dia'),

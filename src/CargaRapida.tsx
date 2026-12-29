@@ -26,7 +26,7 @@ export default function CargaRapida({ fecha, hora, hoy, categorias, guardar, sum
   const campo = useRef<HTMLInputElement>(null)
   const [supuesta, setSupuesta] = useState(fecha)
 
-  const r = interpretar(texto, hoy, categorias), repite = seRepite(r)
+  const r = interpretar(texto, hoy, categorias, new Date(), supuesta || hoy), repite = seRepite(r)
   const conHora = r.hora ?? hora
   const d: Datos = { ...r, hora: conHora, fecha: r.fecha ?? (supuesta || (conHora || repite ? hoy : '')) }
   const c = categorias.find(x => x.id === r.categoria)
