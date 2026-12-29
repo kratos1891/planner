@@ -1,37 +1,191 @@
-export const categorias = {
-  estudio: { nombre: 'Estudio', color: '#7fb4e8' },
-  entreno: { nombre: 'Entreno', color: '#7fd1a8' },
-  proyectos: { nombre: 'Proyectos', color: '#b7a0f0' },
-  ocio: { nombre: 'Ocio', color: '#e8b87a' },
-}
+export type Categoria = { id: string; nombre: string; color: string }
 
-export type Tarea = {
-  id: number
+export type Campos = {
   titulo: string
-  categoria: keyof typeof categorias
-  hora?: string      // "HH:MM"; sin hora = tarea flexible
+  categoria?: string // id de la categoría
+  hora?: string      // "HH:MM"; sin hora = cuando puedas
   minutos?: number
-  hechas?: string[]  // fechas en que se completó (AAAA-MM-DD)
-  fecha?: string     // tarea de un solo día (AAAA-MM-DD)
-  saltadas?: string[] // días en que una rutina se pasó a otro
-  dias?: number[]    // 0 = domingo; sin dias = todos los días
 }
 
-// Datos de prueba: en el paso 2 vendrán de Supabase
-export const tareasIniciales: Tarea[] = [
-  { id: 1, titulo: 'Ejercicio', dias: [1, 3, 5], categoria: 'entreno', hora: '08:00', minutos: 60 },
-  { id: 2, titulo: 'Avanzar en el proyecto', categoria: 'proyectos', hora: '10:00', minutos: 120 },
-  { id: 3, titulo: 'Estudiar', dias: [1, 2, 3, 4, 5], categoria: 'estudio', hora: '15:00', minutos: 90 },
-  { id: 4, titulo: 'Jugar', categoria: 'ocio', hora: '21:00', minutos: 60 },
-  { id: 5, titulo: 'Leer 20 minutos', categoria: 'estudio' },
-  { id: 6, titulo: 'Ordenar pendientes', categoria: 'proyectos' },
+// Una actividad es de un solo día (sin `dias`) o una rutina que se repite.
+export type Actividad = Campos & {
+  id: string
+  desde: string      // su día, o el primero de la rutina (AAAA-MM-DD)
+  dias?: number[]    // 0 = domingo
+  hasta?: string
+}
+
+// Lo que pasó con una actividad en un día puntual, sin tocar los demás días.
+export type Estado = 'hecha' | 'sin-hacer' | 'movida' | 'borrada'
+export type Registro = { estado?: Estado; campos?: Campos }
+
+export type Planner = {
+  actividades: Actividad[]
+  registros: Record<string, Registro> // "id|fecha"
+  categorias: Categoria[]
+}
+
+export type Ocurrencia = Campos & { actividad: Actividad; fecha: string; estado?: Estado }
+export type Alcance = 'dia' | 'siguientes'
+export type Datos = Campos & { fecha: string; dias?: number[] }
+
+export const paleta = [
+  '#7fb4e8', '#7fd1a8', '#b7a0f0', '#e8b87a', '#f09a8c',
+  '#6fd0d6', '#ec9ac8', '#d8cf6e', '#a5b0c4', '#9bcb6b',
 ]
 
-export const delDia = (tareas: Tarea[], f: Date) =>
-  tareas.filter(t => t.fecha
-    ? t.fecha === clave(f)
-    : (!t.dias || t.dias.includes(f.getDay())) && !t.saltadas?.includes(clave(f)))
+export const plannerInicial: Planner = {
+  actividades: [],
+  registros: {},
+  categorias: [
+    { id: 'estudio', nombre: 'Estudio', color: paleta[0] },
+    { id: 'entreno', nombre: 'Entreno', color: paleta[1] },
+    { id: 'proyectos', nombre: 'Proyectos', color: paleta[2] },
+    { id: 'ocio', nombre: 'Ocio', color: paleta[3] },
+    { id: 'casa', nombre: 'Casa y trámites', color: paleta[4] },
+    { id: 'salud', nombre: 'Salud', color: paleta[5] },
+    { id: 'social', nombre: 'Social', color: paleta[6] },
+  ],
+}
 
-export const clave = (f: Date) => f.toLocaleDateString('sv')
+// crypto.randomUUID no existe al abrir la app por http desde el celular
+export const nuevoId = () => {
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 15) | 64
+  b[8] = (b[8] & 63) | 128
+  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
 
-export const estaHecha = (t: Tarea, f: Date) => t.hechas?.includes(clave(f)) ?? false
+const dos = (n: number) => String(n).padStart(2, '0')
+export const clave = (f: Date) => `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}`
+export const aFecha = (c: string) => {
+  const [a, m, d] = c.split('-').map(Number)
+  return new Date(a, m - 1, d)
+}
+export const sumarDias = (c: string, n: number) => {
+  const f = aFecha(c)
+  return clave(new Date(f.getFullYear(), f.getMonth(), f.getDate() + n))
+}
+export const nombreDia = (c: string, opciones: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' }) =>
+  aFecha(c).toLocaleDateString('es-UY', opciones)
+
+const llave = (id: string, fecha: string) => `${id}|${fecha}`
+
+const tocaEl = (a: Actividad, fecha: string) =>
+  a.dias
+    ? fecha >= a.desde && (!a.hasta || fecha <= a.hasta) && a.dias.includes(aFecha(fecha).getDay())
+    : fecha === a.desde
+
+const camposDe = ({ titulo, categoria, hora, minutos }: Campos): Campos => ({ titulo, categoria, hora, minutos })
+
+export function delDia(p: Planner, fecha: string): Ocurrencia[] {
+  return p.actividades
+    .filter(a => tocaEl(a, fecha))
+    .map(a => {
+      const r = p.registros[llave(a.id, fecha)]
+      return { ...camposDe(r?.campos ?? a), actividad: a, fecha, estado: r?.estado }
+    })
+    .filter(o => o.estado !== 'movida' && o.estado !== 'borrada')
+    .sort((a, b) => (a.hora ?? '99').localeCompare(b.hora ?? '99'))
+}
+
+/** Lo que quedó sin respuesta en la última semana. Lo más viejo ya no se pregunta. */
+export const sinResolver = (p: Planner, hoy: string) =>
+  [7, 6, 5, 4, 3, 2, 1].flatMap(n => delDia(p, sumarDias(hoy, -n)).filter(o => !o.estado))
+
+export function marcar(p: Planner, o: Ocurrencia, estado?: Estado): Planner {
+  const k = llave(o.actividad.id, o.fecha)
+  return { ...p, registros: { ...p.registros, [k]: { ...p.registros[k], estado } } }
+}
+
+export const alternar = (p: Planner, o: Ocurrencia) => marcar(p, o, o.estado === 'hecha' ? undefined : 'hecha')
+
+export const crear = (p: Planner, { fecha, dias, ...campos }: Datos): Planner => ({
+  ...p,
+  actividades: [...p.actividades, { ...camposDe(campos), id: nuevoId(), desde: fecha, dias: dias?.length ? dias : undefined }],
+})
+
+const sinRegistros = (p: Planner, id: string, desde = '') =>
+  Object.fromEntries(Object.entries(p.registros).filter(([k]) => {
+    const [rid, f] = k.split('|')
+    return rid !== id || f < desde
+  }))
+
+export function borrar(p: Planner, o: Ocurrencia, alcance: Alcance): Planner {
+  const a = o.actividad
+  if (a.dias && alcance === 'dia') return marcar(p, o, 'borrada')
+  if (a.dias && o.fecha > a.desde) {
+    return {
+      ...p,
+      actividades: p.actividades.map(x => x.id === a.id ? { ...x, hasta: sumarDias(o.fecha, -1) } : x),
+      registros: sinRegistros(p, a.id, o.fecha),
+    }
+  }
+  return { ...p, actividades: p.actividades.filter(x => x.id !== a.id), registros: sinRegistros(p, a.id) }
+}
+
+export function editar(p: Planner, o: Ocurrencia, datos: Datos, alcance: Alcance): Planner {
+  const a = o.actividad
+  if (a.dias && alcance === 'dia') {
+    if (datos.fecha !== o.fecha) return crear(marcar(p, o, 'movida'), { ...datos, dias: undefined })
+    const k = llave(a.id, o.fecha)
+    return { ...p, registros: { ...p.registros, [k]: { ...p.registros[k], campos: camposDe(datos) } } }
+  }
+  // Se corta la rutina vieja en este día y la nueva sigue desde acá, conservando lo ya hecho.
+  const cortada = borrar(p, o, 'siguientes')
+  const nueva: Actividad = {
+    ...camposDe(datos),
+    id: cortada.actividades.some(x => x.id === a.id) ? nuevoId() : a.id,
+    desde: datos.fecha,
+    dias: datos.dias?.length ? datos.dias : undefined,
+    hasta: datos.dias?.length ? a.hasta : undefined,
+  }
+  const registros = { ...cortada.registros }
+  for (const [k, r] of Object.entries(p.registros)) {
+    const [id, f] = k.split('|')
+    if (id === a.id && f >= o.fecha && r.estado && tocaEl(nueva, f)) registros[llave(nueva.id, f)] = { estado: r.estado }
+  }
+  // Si empezó de cero se conserva su lugar en la lista
+  const lugar = p.actividades.findIndex(x => x.id === a.id)
+  const actividades = [...cortada.actividades]
+  actividades.splice(nueva.id === a.id ? lugar : lugar + 1, 0, nueva)
+  return { ...p, actividades, registros }
+}
+
+/** La rutina ya está ese día a la misma hora: pasarla no debe duplicarla. */
+export const yaEsta = (p: Planner, o: Ocurrencia, destino: string, hora?: string) =>
+  delDia(p, destino).some(x => x.actividad.id === o.actividad.id && x.hora === hora && !x.estado)
+
+export function pasar(p: Planner, o: Ocurrencia, destino: string, hora?: string): Planner {
+  const datos = { ...camposDe(o), hora, fecha: destino }
+  if (!o.actividad.dias) return editar(p, o, datos, 'siguientes')
+  const movida = marcar(p, o, 'movida')
+  return yaEsta(p, o, destino, hora) ? movida : crear(movida, datos)
+}
+
+export const borrarCategoria = (p: Planner, id: string): Planner => ({
+  ...p,
+  categorias: p.categorias.filter(c => c.id !== id),
+  actividades: p.actividades.map(a => a.categoria === id ? { ...a, categoria: undefined } : a),
+  registros: Object.fromEntries(Object.entries(p.registros).map(([k, r]) =>
+    [k, r.campos?.categoria === id ? { ...r, campos: { ...r.campos, categoria: undefined } } : r])),
+})
+
+type TareaVieja = Campos & { id: number; hechas?: string[]; fecha?: string; saltadas?: string[]; dias?: number[] }
+
+/** Trae lo cargado en la primera versión de la app. */
+export function migrar(viejas: TareaVieja[], hoy: string): Planner {
+  const p: Planner = { ...plannerInicial, actividades: [], registros: {} }
+  for (const t of viejas) {
+    const id = nuevoId()
+    p.actividades.push({
+      ...camposDe(t), id,
+      desde: t.fecha ?? [...(t.hechas ?? []), ...(t.saltadas ?? []), hoy].sort()[0],
+      dias: t.fecha ? undefined : t.dias ?? [0, 1, 2, 3, 4, 5, 6],
+    })
+    for (const f of t.saltadas ?? []) p.registros[llave(id, f)] = { estado: 'movida' }
+    for (const f of t.hechas ?? []) p.registros[llave(id, f)] = { estado: 'hecha' }
+  }
+  return p
+}

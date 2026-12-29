@@ -6,9 +6,37 @@
   --color-panel: #1c212c;
   --color-linea: #2b3241;
   --color-texto: #e8eaf0;
-  --color-suave: #8b93a7;
+  --color-suave: #98a0b4;
   --color-acento: #8aa2ff;
 }
 
 :root { color-scheme: dark; }
-body { @apply bg-fondo text-texto font-sans antialiased; }
+:root[data-tema="claro"] {
+  color-scheme: light;
+  --color-fondo: #f5f6fa;
+  --color-panel: #ffffff;
+  --color-linea: #d9dde8;
+  --color-texto: #1b2030;
+  --color-suave: #5b6478;
+  --color-acento: #3f59d1;
+}
+
+@layer base {
+  body { @apply bg-fondo text-texto font-sans antialiased; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-acento); outline-offset: 2px; }
+  progress { appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: var(--color-linea); }
+  progress::-webkit-progress-bar { background: var(--color-linea); }
+  progress::-webkit-progress-value { background: var(--color-acento); border-radius: 99px; transition: inline-size .3s; }
+  progress::-moz-progress-bar { background: var(--color-acento); }
+}
+
+@layer components {
+  .campo { @apply w-full min-w-0 rounded-xl border border-linea bg-fondo px-3 py-2.5 text-base; }
+  .boton { @apply rounded-xl border border-linea px-4 py-2.5 font-medium transition-colors hover:border-acento; }
+  .boton-fuerte { @apply rounded-xl border border-acento bg-acento px-4 py-2.5 font-bold text-fondo transition-opacity hover:opacity-90; }
+}
+
+@keyframes subir { from { opacity: 0; transform: translateY(8px); } }
+.entra { animation: subir .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

@@ -1,130 +1,119 @@
 import { useEffect, useState } from 'react'
+import Ajustes from './Ajustes'
 import Calendario from './Calendario'
+import Editor from './Editor'
+import Hoy from './Hoy'
 import Progreso from './Progreso'
-import { NuevaTarea, Temporizador } from './Herramientas'
+import Temporizador from './Temporizador'
 import { useGuardado } from './useGuardado'
-import { categorias, clave, delDia, estaHecha, tareasIniciales, type Tarea } from './datos'
+import { borrar, clave, crear, editar, migrar, plannerInicial, type Ocurrencia, type Planner } from './datos'
 
-function Fila({ t, hecha, alternar, enfocar }: { t: Tarea; hecha: boolean; alternar: () => void; enfocar: () => void }) {
-  const c = categorias[t.categoria]
-  return (
-    <label className="flex min-h-14 flex-1 cursor-pointer items-center gap-3 rounded-xl bg-panel px-4 py-3 border-l-4"
-      style={{ borderColor: c.color }}>
-      <input type="checkbox" checked={hecha} onChange={alternar} className="size-5 accent-acento" />
-      <span className={hecha ? 'text-suave line-through' : 'font-medium'}>{t.titulo}</span>
-      <span className="ml-auto text-right text-sm text-suave">
-        {c.nombre}{t.minutos ? <><br />{t.minutos} min</> : null}
-      </span>
-      <button type="button" onClick={enfocar} aria-label={`Iniciar temporizador: ${t.titulo}`}
-        className="rounded-lg bg-fondo px-3 py-2 text-acento">▶</button>
-    </label>
-  )
+const vistas = ['hoy', 'calendario', 'progreso', 'ajustes'] as const
+
+const inicial = (): Planner => {
+  try {
+    const viejas = localStorage.getItem('planner-tareas')
+    return viejas ? migrar(JSON.parse(viejas), clave(new Date())) : plannerInicial
+  } catch { return plannerInicial }
 }
 
 export default function App() {
-  const [tareas, setTareas] = useGuardado<Tarea[]>('planner-tareas', tareasIniciales)
-  const [vista, setVista] = useState<'hoy' | 'calendario' | 'progreso'>('hoy')
-  const [enFoco, setEnFoco] = useState<Tarea | null>(null)
-  const [cerrando, setCerrando] = useState(false)
+  const [plan, setPlan, fallo] = useGuardado<Planner>('planner-v2', inicial)
+  const [tema, setTema] = useGuardado<'oscuro' | 'claro'>('planner-tema', 'oscuro')
+  const [vista, setVista] = useState<(typeof vistas)[number]>('hoy')
+  const [dia, setDia] = useState(new Date())
+  const [editando, setEditando] = useState<{ o?: Ocurrencia; fecha: string } | null>(null)
+  const [enFoco, setEnFoco] = useState<Ocurrencia | null>(null)
+  const [aviso, setAviso] = useState<{ texto: string; previo: Planner } | null>(null)
   const [ahora, setAhora] = useState(new Date())
+  const hoy = clave(ahora)
 
   useEffect(() => {
-    const id = setInterval(() => setAhora(new Date()), 60_000)
-    return () => clearInterval(id)
+    const tic = () => setAhora(new Date())
+    const id = setInterval(tic, 30_000)
+    document.addEventListener('visibilitychange', tic) // al volver a la app, puede ser otro día
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tic) }
   }, [])
 
-  const alternar = (id: number, f: Date) =>
-    setTareas(ts => ts.map(t => {
-      if (t.id !== id) return t
-      const hechas = t.hechas ?? []
-      return { ...t, hechas: estaHecha(t, f) ? hechas.filter(d => d !== clave(f)) : [...hechas, clave(f)] }
-    }))
+  useEffect(() => {
+    document.documentElement.dataset.tema = tema
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', tema === 'claro' ? '#f5f6fa' : '#14171f')
+  }, [tema])
 
-  const deHoy = delDia(tareas, ahora)
-  const pendientes = deHoy.filter(t => !estaHecha(t, ahora))
-  const pasarAManana = () => {
-    const manana = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1)
-    setTareas(ts => ts.flatMap(t => {
-      if (!pendientes.some(p => p.id === t.id)) return [t]
-      if (t.fecha) return [{ ...t, fecha: clave(manana) }]
-      const rutina = { ...t, saltadas: [...(t.saltadas ?? []), clave(ahora)] }
-      // si la rutina ya toca mañana, no se duplica
-      if (!t.dias || t.dias.includes(manana.getDay())) return [rutina]
-      return [rutina, { ...t, id: Date.now() + t.id, fecha: clave(manana), dias: undefined, hechas: [], saltadas: [] }]
-    }))
+  useEffect(() => {
+    if (!aviso) return
+    const id = setTimeout(() => setAviso(null), 7000)
+    return () => clearTimeout(id)
+  }, [aviso])
+
+  const cambiar = (f: (p: Planner) => Planner, texto?: string) => {
+    setAviso(texto ? { texto, previo: plan } : null)
+    setPlan(f)
   }
-  const conHora = deHoy.filter(t => t.hora).sort((a, b) => a.hora!.localeCompare(b.hora!))
-  const flexibles = deHoy.filter(t => !t.hora)
-  const hechas = deHoy.filter(t => estaHecha(t, ahora)).length
-  const reloj = ahora.toTimeString().slice(0, 5)
-  const posicion = conHora.filter(t => t.hora! <= reloj).length
-  const fecha = ahora.toLocaleDateString('es-UY', { weekday: 'long', day: 'numeric', month: 'long' })
+  const fechaNueva = vista === 'calendario' ? clave(dia) : hoy
+  const nueva = (fecha = fechaNueva) => setEditando({ fecha })
+  const abrir = (o: Ocurrencia) => setEditando({ o, fecha: o.fecha })
 
-  const lineaAhora = (
-    <li className="flex items-center gap-3 text-sm font-bold text-acento">
-      <span className="w-12">{reloj}</span><span className="h-0.5 flex-1 bg-acento" />
-    </li>
-  )
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const escribiendo = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')
+      if (e.key.toLowerCase() !== 'q' || e.ctrlKey || e.metaKey || e.altKey || escribiendo) return
+      e.preventDefault()
+      setEditando(x => x ?? { fecha: fechaNueva })
+    }
+    addEventListener('keydown', tecla)
+    return () => removeEventListener('keydown', tecla)
+  }, [fechaNueva])
 
   return (
     <div className="min-h-dvh md:flex">
       {/* Barra lateral en PC, barra inferior en celular */}
-      <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-linea bg-fondo p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:w-52 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:p-4">
-        {(['hoy', 'calendario', 'progreso'] as const).map(v => (
-          <button key={v} onClick={() => setVista(v)}
-            className={`rounded-lg px-4 py-2 text-left capitalize ${vista === v ? 'bg-panel font-bold text-acento' : 'text-suave'}`}>
+      <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-linea bg-fondo p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:sticky md:top-0 md:h-dvh md:w-56 md:shrink-0 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:p-4">
+        <button onClick={() => nueva()} className="boton-fuerte mb-4 hidden justify-between md:flex">
+          Nueva actividad <kbd className="font-sans opacity-70">Q</kbd>
+        </button>
+        {vistas.map(v => (
+          <button key={v} onClick={() => setVista(v)} aria-current={vista === v ? 'page' : undefined}
+            className={`min-h-11 rounded-xl px-3 py-2 text-left text-sm capitalize transition-colors md:px-4 md:text-base ${vista === v ? 'bg-panel font-bold text-acento' : 'text-suave hover:text-texto'}`}>
             {v}
           </button>
         ))}
       </nav>
 
-      <main className="mx-auto w-full max-w-2xl px-4 pt-8 pb-40">
-        {vista === 'progreso' ? <Progreso tareas={tareas} /> : vista === 'calendario' ? <Calendario tareas={tareas} alternar={alternar} /> : <>
-        <h1 className="text-3xl font-bold first-letter:uppercase">{fecha}</h1>
-        <p className="mt-1 text-suave">{hechas} de {deHoy.length} completadas</p>
-        <progress value={hechas} max={deHoy.length} className="mt-3 h-1.5 w-full accent-acento" />
-
-        <NuevaTarea crear={t => setTareas(ts => [...ts, { ...t, id: Date.now(), fecha: clave(ahora) }])} />
-        <h2 className="mt-8 mb-3 text-lg font-bold">Con horario</h2>
-        <ul className="space-y-3">
-          {conHora.map((t, i) => (
-            <div key={t.id} className="contents">
-              {i === posicion && lineaAhora}
-              <li className="flex items-stretch gap-3">
-                <span className="w-12 pt-3 text-sm tabular-nums text-suave">{t.hora}</span>
-                <Fila t={t} hecha={estaHecha(t, ahora)} alternar={() => alternar(t.id, ahora)} enfocar={() => setEnFoco(t)} />
-              </li>
-            </div>
-          ))}
-          {posicion === conHora.length && lineaAhora}
-        </ul>
-
-        <h2 className="mt-8 mb-3 text-lg font-bold">Cuando puedas</h2>
-        <ul className="space-y-3">
-          {flexibles.map(t => (
-            <li key={t.id} className="flex"><Fila t={t} hecha={estaHecha(t, ahora)} alternar={() => alternar(t.id, ahora)} enfocar={() => setEnFoco(t)} /></li>
-          ))}
-        </ul>
-
-        <button onClick={() => setCerrando(!cerrando)} aria-expanded={cerrando}
-          className="mt-8 w-full rounded-xl border border-linea py-3 font-bold">Cerrar el día</button>
-        {cerrando && (
-          <div className="mt-3 rounded-xl bg-panel p-4">
-            <p>Completaste {hechas} de {deHoy.length}. {pendientes.length ? 'Queda pendiente:' : 'No queda nada pendiente.'}</p>
-            <ul className="mt-2 list-disc pl-5 text-suave">
-              {pendientes.map(t => <li key={t.id}>{t.titulo}</li>)}
-            </ul>
-            {pendientes.length > 0 && (
-              <button onClick={pasarAManana} className="mt-3 rounded-lg bg-acento px-4 py-2 font-bold text-fondo">
-                Pasar a mañana
-              </button>
-            )}
-          </div>
-        )}
-        </>}
+      <main className="mx-auto w-full max-w-2xl min-w-0 px-4 pt-8 pb-48 md:px-8 md:pb-24">
+        {fallo && <p role="alert" className="mb-6 rounded-2xl border border-acento p-4">No se puede guardar en este navegador. Lo que cargues se pierde al cerrar.</p>}
+        {vista === 'hoy' && <Hoy plan={plan} ahora={ahora} cambiar={cambiar} nueva={() => nueva()} abrir={abrir} enfocar={setEnFoco} />}
+        {vista === 'calendario' && <Calendario plan={plan} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
+        {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} />}
+        {vista === 'ajustes' && <Ajustes plan={plan} cambiar={cambiar} tema={tema} setTema={setTema} />}
       </main>
 
-      {enFoco && <Temporizador key={enFoco.id} tarea={enFoco} cerrar={() => setEnFoco(null)} />}
+      {(vista === 'hoy' || vista === 'calendario') && (
+        <button onClick={() => nueva()} aria-label="Nueva actividad"
+          className="fixed right-4 bottom-20 z-10 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full bg-acento text-3xl text-fondo shadow-xl md:hidden">+</button>
+      )}
+
+      {aviso && (
+        <div role="status" className="entra fixed bottom-20 left-4 z-30 flex max-w-[calc(100%-6.5rem)] items-center gap-4 rounded-2xl border border-linea bg-panel px-4 py-3 shadow-xl md:bottom-6 md:left-62">
+          <span className="min-w-0">{aviso.texto}</span>
+          <button className="font-bold text-acento" onClick={() => { setPlan(aviso.previo); setAviso(null) }}>Deshacer</button>
+        </div>
+      )}
+
+      {enFoco && <Temporizador key={enFoco.actividad.id} o={enFoco} cerrar={() => setEnFoco(null)} />}
+      {editando && (
+        <Editor o={editando.o} fecha={editando.fecha} categorias={plan.categorias} cerrar={() => setEditando(null)}
+          guardar={(d, alcance) => {
+            const { o } = editando
+            cambiar(p => o ? editar(p, o, d, alcance) : crear(p, d), o && 'Cambios guardados')
+            setEditando(null)
+          }}
+          borrar={alcance => {
+            const { o } = editando
+            if (o) cambiar(p => borrar(p, o, alcance), 'Actividad borrada')
+            setEditando(null)
+          }} />
+      )}
     </div>
   )
 }
