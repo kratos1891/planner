@@ -6,7 +6,9 @@ import type { Ocurrencia, Planner } from '../datos'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const Request: any, FileManager: any, ListWidget: any, Font: any, Color: any, LinearGradient: any, Point: any, Alert: any, URLScheme: any, Script: any, App: any, UUID: any, config: any, args: any
 
-export type Conexion = { nube: string; publica: string; clave: string }
+declare const __VERSION__: string // la pone vite.config.ts
+
+export type Conexion = { nube: string; publica: string; clave: string; sitio?: string }
 
 // Scriptable no trae WebCrypto, que es de donde salen los ids en datos.ts
 if (typeof crypto === 'undefined') {
@@ -157,7 +159,31 @@ async function preguntar(c: Conexion) {
   }
 }
 
-export async function correr(c: Conexion) {
+/**
+ * El iPhone guarda 10 minutos la copia de widget.js, y mientras tanto correría una versión vieja.
+ * Por eso se pregunta cuál es la última con una dirección que nunca se repite.
+ */
+async function masNueva(c: Conexion) {
+  try {
+    const bajar = async (archivo: string) => {
+      const r = new Request(`${c.sitio ?? 'https://kratos1891.github.io/planner/'}${archivo}?t=${Date.now()}`)
+      r.timeoutInterval = 6
+      const texto = await r.loadString()
+      return r.response.statusCode === 200 ? String(texto) : ''
+    }
+    const version = (await bajar('widget-version.txt')).trim()
+    if (!/^[a-f0-9]{12}$/.test(version) || version === __VERSION__) return
+    const codigo = await bajar('widget.js')
+    if (!codigo.includes('PLANNER-WIDGET')) return
+    const modulo: { exports: { correr?: (c: Conexion, revisar: boolean) => Promise<void> } } = { exports: {} }
+    new Function('module', 'exports', codigo)(modulo, modulo.exports)
+    return modulo.exports.correr
+  } catch { /* sin internet, o algo no carga: sigue esta */ }
+}
+
+export async function correr(c: Conexion, revisar = true): Promise<void> {
+  const nueva = revisar && await masNueva(c)
+  if (nueva) return nueva(c, false)
   if (config.runsInWidget || config.runsInAccessoryWidget) {
     let plan: Planner | undefined, problema = ''
     try { plan = await traer(c) } catch (e) {

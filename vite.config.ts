@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -33,7 +34,10 @@ const widget: Plugin = {
   apply: 'build',
   async generateBundle() {
     const r = await build({ entryPoints: ['src/widget/scriptable.ts'], bundle: true, minify: true, write: false, format: 'cjs', target: 'es2020', charset: 'utf8', banner: { js: '// PLANNER-WIDGET' } })
-    this.emitFile({ type: 'asset', fileName: 'widget.js', source: r.outputFiles[0].text })
+    const codigo = r.outputFiles[0].text
+    const version = createHash('sha256').update(codigo).digest('hex').slice(0, 12)
+    this.emitFile({ type: 'asset', fileName: 'widget.js', source: codigo.replace(/__VERSION__/g, () => `'${version}'`) })
+    this.emitFile({ type: 'asset', fileName: 'widget-version.txt', source: version })
   },
 }
 
