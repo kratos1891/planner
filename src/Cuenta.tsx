@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import AjustesWidget from './AjustesWidget'
 import FormClave from './FormClave'
 import { claseHoja, useHoja } from './useHoja'
 import { completar, type Planner } from './datos'
@@ -66,6 +67,8 @@ export default function Cuenta({ plan, nube, entrar, reemplazar }: Props) {
           </div>
         </>
       )}
+
+      {nube.sesion && <AjustesWidget />}
 
       <h2 className="mt-8 mb-3 text-lg font-bold">Copia de tus datos</h2>
       <div className="flex flex-wrap gap-2">

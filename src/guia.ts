@@ -78,6 +78,7 @@ export const temas: Tema[] = [
     { titulo: 'Categorías', solo: 'pc', vista: 'perfil', seccion: 'categorías', en: ['[role="tabpanel"]'], texto: 'Creá las tuyas, cambiales el nombre o el color, o borrá las que no uses.' },
     { titulo: 'Categorías', solo: 'cel', vista: 'perfil', seccion: 'aspecto', en: [marca('categorias')], texto: 'Creá las tuyas, cambiales el nombre o el color, o borrá las que no uses.' },
     { titulo: 'Cuenta y copias', vista: 'perfil', seccion: 'cuenta', en: ['[role="tabpanel"]'], texto: 'Tus datos se guardan solos en tu cuenta. Acá cambiás la contraseña, descargás una copia o salís.' },
+    { titulo: 'Widget del iPhone', vista: 'perfil', seccion: 'cuenta', en: [marca('widget')], texto: 'Pone tus tareas en la pantalla de inicio y te deja anotar desde ahí. Seguí estos pasos una sola vez.' },
     { titulo: 'Volver a esta ayuda', vista: 'hoy', en: [marca('ayuda')], texto: {
       pc: 'Está siempre acá. También se abre con la tecla ?, o diciéndole “tutorial” al asistente.',
       cel: 'Está siempre acá y arriba en Perfil. También se abre diciéndole “tutorial” al asistente.' } },

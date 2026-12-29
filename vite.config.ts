@@ -1,3 +1,4 @@
+import { build } from 'esbuild'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -26,17 +27,28 @@ const enUnSoloArchivo: Plugin = {
   },
 }
 
+// El widget del iPhone baja este archivo suelto (src/widget/codigo.ts)
+const widget: Plugin = {
+  name: 'widget',
+  apply: 'build',
+  async generateBundle() {
+    const r = await build({ entryPoints: ['src/widget/scriptable.ts'], bundle: true, minify: true, write: false, format: 'cjs', target: 'es2020', charset: 'utf8', banner: { js: '// PLANNER-WIDGET' } })
+    this.emitFile({ type: 'asset', fileName: 'widget.js', source: r.outputFiles[0].text })
+  },
+}
+
 export default defineConfig({
   base: './', // relativa: la misma versión sirve en /planner/ de GitHub Pages y en la raíz de otro sitio
   plugins: [
     react(),
     tailwindcss(),
     enUnSoloArchivo,
+    widget,
     VitePWA({
       // La versión nueva se instala sola; Actualizacion.tsx decide cuándo recargar
       registerType: 'autoUpdate',
       injectRegister: 'script-defer',
-      workbox: { importScripts: ['recargar.js', 'avisos.js'], skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['recargar.js', 'avisos.js', '**/*-{latin-ext,cyrillic,cyrillic-ext,vietnamese,extra}-wght*'] },
+      workbox: { importScripts: ['recargar.js', 'avisos.js'], skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['widget.js', 'recargar.js', 'avisos.js', '**/*-{latin-ext,cyrillic,cyrillic-ext,vietnamese,extra}-wght*'] },
       manifest: {
         name: 'Planner',
         short_name: 'Planner',
