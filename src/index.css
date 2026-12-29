@@ -114,3 +114,5 @@
 .flota { animation: flotar 7s ease-in-out infinite alternate; }
 .flota-b { animation-duration: 9s; animation-direction: alternate-reverse; }
 @keyframes flotar { to { translate: 0 -7px; } }
+.oyendo { animation: oyendo 1.4s ease-out infinite; }
+@keyframes oyendo { from { opacity: .5; } to { opacity: 0; transform: scale(1.7); } }

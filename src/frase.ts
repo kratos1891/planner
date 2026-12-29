@@ -5,7 +5,7 @@ export type Interpretada = Campos & { fecha?: string; dias?: number[] }
 const dos = (n: number) => String(n).padStart(2, '0')
 const aHora = (min: number) => `${dos(Math.floor(min / 60) % 24)}:${dos(min % 60)}`
 /** Sin tildes ni mayúsculas, letra por letra: las posiciones coinciden con el original. */
-const simple = (s: string) => s.split('').map(c => c.normalize('NFD')[0].toLowerCase()).join('')
+export const simple = (s: string) => s.split('').map(c => c.normalize('NFD')[0].toLowerCase()).join('')
 
 const nombresDia = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado']
 const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -120,7 +120,8 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[])
     r.fecha = clave(f)
   }
   void (
-    sacar('\\b(?:para )?pasado manana\\b', () => { r.fecha = sumarDias(hoy, 2) })
+    sacar('\\b(?:para )?esta (?:manana|tarde|noche)\\b', () => { r.fecha = hoy })
+    || sacar('\\b(?:para )?pasado manana\\b', () => { r.fecha = sumarDias(hoy, 2) })
     || sacar('(?<!\\bla )\\b(?:para )?manana\\b', () => { r.fecha = sumarDias(hoy, 1) })
     || sacar('\\b(?:para )?hoy\\b', () => { r.fecha = hoy })
     || sacar('\\b(?:en|dentro de) (\\d{1,3}|una?) (dias?|semanas?)\\b', m => {
@@ -142,8 +143,8 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[])
     })
   )
 
-  let titulo = resto.replace(/\s+/g, ' ').replace(/^[\s,;.-]+|[\s,;-]+$/g, '')
-  while (/\s(a|de|el|la|los|para|por|en|y|desde)$/i.test(titulo)) titulo = titulo.replace(/\s\S+$/, '')
+  let titulo = resto.replace(/\s+/g, ' ').replace(/( ?,)+ ?/g, ', ').replace(/^[\s,;.-]+|[\s,;-]+$/g, '')
+  while (/\s(a|al|de|del|el|la|los|para|por|en|y|desde)$/i.test(titulo)) titulo = titulo.replace(/\s\S+$/, '')
   if (!titulo) return { titulo: texto.trim() } // era solo una fecha u hora: no hay qué interpretar
   r.titulo = titulo[0].toUpperCase() + titulo.slice(1)
   return r

@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react'
+import { ajustar, callar, conectar, decir, direccionStudio, useAjustesDeVoz, type Conexion } from './voz'
+
+const origenes = [...new Set([location.origin, 'https://kratos1891.github.io'])]
+const linea = `OMNIVOICE_ALLOWED_ORIGINS=${origenes.join(',')},http://localhost:3901,http://127.0.0.1:3901,app://voicestudio`
+const comando = `$f="$HOME\\.config\\omnivoice\\env"; New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null; Add-Content $f "\`n${linea}"`
+
+export default function AjustesVoz() {
+  const a = useAjustesDeVoz()
+  const [direccion, setDireccion] = useState(a.studio || direccionStudio)
+  const [conexion, setConexion] = useState<Conexion>()
+  const [ocupado, setOcupado] = useState('')
+  const [mensaje, setMensaje] = useState('')
+  const enPc = matchMedia('(hover: hover) and (pointer: fine)').matches
+
+  const probarConexion = async (base: string) => {
+    setOcupado('conectar')
+    const c = await conectar(base)
+    setConexion(c)
+    setOcupado('')
+    return c
+  }
+  useEffect(() => { if (a.studio) void probarConexion(a.studio) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const probar = async () => {
+    setOcupado('probar')
+    setMensaje('')
+    try {
+      const { conStudio } = await decir('Hola, así voy a sonar cuando te cuente tu día.', () => {}, () => {})
+      setMensaje(a.studio && !conStudio ? 'Voice Studio no pudo generar el audio, así que habló el navegador. Fijate en Voice Studio que haya un modelo de voz instalado.' : '')
+    } catch { setMensaje('No se pudo reproducir la voz.') }
+    setOcupado('')
+  }
+
+  return (
+    <div className="mt-6 space-y-6">
+      <fieldset className="space-y-3">
+        <legend className="mb-3 text-lg font-bold">Asistente</legend>
+        {([['hablar', 'Responder en voz alta'], ['saludar', 'Contarme el día al entrar']] as const).map(([k, t]) => (
+          <label key={k} className="flex items-center justify-between gap-4 rounded-2xl border border-linea bg-panel p-4">{t}
+            <input type="checkbox" checked={a[k] && (k === 'hablar' || a.hablar)} disabled={k === 'saludar' && !a.hablar} onChange={e => { ajustar({ [k]: e.target.checked }); callar() }} className="size-5 accent-acento" />
+          </label>
+        ))}
+        <p className="text-sm text-suave">Tocá el micrófono, o la tecla V, y hablale. Estos ajustes son de este dispositivo.</p>
+      </fieldset>
+
+      <section>
+        <h2 className="text-lg font-bold">Voice Studio</h2>
+        {!enPc && <p className="mt-1 text-suave">Se conecta desde la PC donde está instalado. En este dispositivo se usa la voz propia.</p>}
+        {a.studio ? (
+          <div className="mt-3 space-y-4 rounded-2xl border border-linea bg-panel p-4">
+            <div className="flex items-center gap-3">
+              <p role="status" className="mr-auto">{ocupado === 'conectar' ? 'Buscando Voice Studio…' : conexion?.ok ? 'Conectado' : 'No responde. Mientras tanto habla el navegador.'}</p>
+              <button className="boton" onClick={() => { ajustar({ studio: '' }); setConexion(undefined) }}>Desconectar</button>
+            </div>
+            {conexion?.ok && (
+              <label className="block text-sm text-suave">Voz
+                <select value={a.voz} onChange={e => ajustar({ voz: e.target.value })} className="campo mt-1 text-texto">
+                  <option value="default">La predeterminada de Voice Studio</option>
+                  {conexion.voces.map(v => <option key={v.id} value={v.id}>{v.nombre}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        ) : (
+          <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={async e => {
+            e.preventDefault()
+            const base = direccion.trim().replace(/\/+$/, '')
+            if ((await probarConexion(base)).ok) ajustar({ studio: base })
+          }}>
+            <label className="min-w-56 flex-1 text-sm text-suave">Dirección
+              <input type="url" required value={direccion} onChange={e => setDireccion(e.target.value)} className="campo mt-1 text-texto" />
+            </label>
+            <button disabled={!!ocupado} className="boton-fuerte">{ocupado === 'conectar' ? 'Conectando…' : 'Conectar'}</button>
+          </form>
+        )}
+
+        {conexion && !conexion.ok && (
+          <div role="alert" className="mt-4 rounded-2xl border border-acento p-4">
+            {conexion.motivo === 'apagado' && <p>No encuentro Voice Studio en esa dirección. Abrilo, esperá a que termine de cargar y probá de nuevo. Si el navegador pregunta si esta página puede acceder a tu dispositivo o red local, tocá Permitir.</p>}
+            {conexion.motivo === 'bloqueado' && <p>El navegador tiene bloqueado el acceso a programas de tu PC. Tocá el ícono a la izquierda de la dirección, habilitá el acceso a la red local y probá de nuevo.</p>}
+            {conexion.motivo === 'otro' && <p>Hay algo en esa dirección, pero no responde como Voice Studio.</p>}
+            {conexion.motivo === 'sin-permiso' && (
+              <>
+                <p>Voice Studio está abierto, pero falta decirle que esta página puede usarlo. Es una sola vez:</p>
+                <ol className="mt-3 list-decimal space-y-2 pl-5">
+                  <li>Abrí PowerShell, pegá esto y apretá Enter.
+                    <code className="mt-2 block max-h-28 overflow-auto rounded-xl bg-fondo p-3 text-sm break-all">{comando}</code>
+                    <button className="boton mt-2" onClick={() => void navigator.clipboard.writeText(comando).then(() => setMensaje('Copiado.'), () => setMensaje('No se pudo copiar. Seleccioná el texto a mano.'))}>Copiar</button>
+                  </li>
+                  <li>Cerrá Voice Studio del todo y volvé a abrirlo.</li>
+                  <li>Tocá Conectar otra vez.</li>
+                </ol>
+              </>
+            )}
+          </div>
+        )}
+        <button disabled={!!ocupado} onClick={() => void probar()} className="boton mt-4">{ocupado === 'probar' ? 'Preparando la voz…' : 'Probar la voz'}</button>
+        {mensaje && <p role="status" className="mt-3">{mensaje}</p>}
+        <p className="mt-4 text-sm text-suave">{a.studio
+          ? 'Con Voice Studio conectado, tu voz se procesa en tu PC.'
+          : 'Sin Voice Studio, el dictado es el del navegador, que puede enviar el audio a Google o Apple para pasarlo a texto.'}</p>
+      </section>
+    </div>
+  )
+}

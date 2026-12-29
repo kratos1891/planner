@@ -5,7 +5,7 @@ import { numeros, type Planner } from './datos'
 import EncuadrarFoto from './EncuadrarFoto'
 import { emojis, type Perfil } from './perfil'
 
-const secciones = ['vos', 'aspecto', 'categorías', 'cuenta'] as const
+const secciones = ['vos', 'aspecto', 'voz', 'categorías', 'cuenta'] as const
 
 type Props = {
   plan: Planner
@@ -16,9 +16,10 @@ type Props = {
   editar: (p: Partial<Perfil>) => void
   categorias: ReactNode
   cuenta: ReactNode
+  voz: ReactNode
 }
 
-export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, editar, categorias, cuenta }: Props) {
+export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, editar, categorias, cuenta, voz }: Props) {
   const [seccion, setSeccion] = useState<(typeof secciones)[number]>('vos')
   const [fallo, setFallo] = useState(false)
   const [renombrando, setRenombrando] = useState(false)
@@ -73,10 +74,10 @@ export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, edi
           guardar={valor => { editar({ avatar: { tipo: 'foto', valor } }); setArchivo(undefined) }} />
       )}
 
-      <div role="tablist" aria-label="Secciones del perfil" className="mt-6 grid grid-cols-4 gap-1 rounded-2xl border border-linea bg-panel p-1">
+      <div role="tablist" aria-label="Secciones del perfil" className="mt-6 grid grid-cols-5 gap-1 rounded-2xl border border-linea bg-panel p-1">
         {secciones.map(s => (
           <button key={s} role="tab" aria-selected={seccion === s} onClick={() => setSeccion(s)}
-            className={`min-h-10 rounded-xl text-sm capitalize ${seccion === s ? 'bg-acento/20 font-bold text-acento' : 'text-suave hover:text-texto'}`}>{s}</button>
+            className={`min-h-10 rounded-xl text-xs capitalize sm:text-sm ${seccion === s ? 'bg-acento/20 font-bold text-acento' : 'text-suave hover:text-texto'}`}>{s}</button>
         ))}
       </div>
 
@@ -114,6 +115,7 @@ export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, edi
           </>
         )}
         {seccion === 'aspecto' && <Aspecto perfil={perfil} editar={editar} />}
+        {seccion === 'voz' && voz}
         {seccion === 'categorías' && categorias}
         {seccion === 'cuenta' && cuenta}
       </div>

@@ -3,6 +3,8 @@ import Avatar from './Avatar'
 import Categorias from './Categorias'
 import Cuenta, { textoEstado } from './Cuenta'
 import Entrada from './Entrada'
+import Asistente from './Asistente'
+import AjustesVoz from './AjustesVoz'
 import Bandeja from './Bandeja'
 import CargaRapida from './CargaRapida'
 import Calendario from './Calendario'
@@ -116,6 +118,7 @@ export default function App() {
         {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} cambiar={cambiar} />}
         {vista === 'perfil' && <PantallaPerfil plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
           editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))}
+          voz={<AjustesVoz />}
           categorias={<Categorias plan={plan} cambiar={cambiar} />}
           cuenta={<Cuenta plan={plan} nube={nube} entrar={() => setEntrando(true)} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />} />}
         </div>
@@ -126,8 +129,11 @@ export default function App() {
           className="fixed right-4 bottom-20 z-10 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full bg-acento text-3xl text-fondo shadow-xl md:hidden">+</button>
       )}
 
+      <Asistente plan={plan} ahora={ahora} hoy={hoy} nombre={nombre} ir={ir} cambiar={cambiar} listo={nube.sesion === null || nube.estado !== 'sincronizando'}
+        conBoton={vista === 'hoy' || vista === 'bandeja' || vista === 'calendario'} deshacer={aviso ? () => conTransicion(() => aplicar(() => aviso.previo)) : undefined} />
+
       {aviso && (
-        <div role="status" className="entra fixed bottom-20 left-4 z-30 flex max-w-[calc(100%-6.5rem)] items-center gap-4 rounded-2xl border border-linea bg-panel px-4 py-3 shadow-xl md:bottom-6 md:left-62">
+        <div role="status" className="entra fixed bottom-20 left-4 z-30 flex max-w-[calc(100%-11rem)] md:max-w-md items-center gap-4 rounded-2xl border border-linea bg-panel px-4 py-3 shadow-xl md:bottom-6 md:left-62">
           <span className="min-w-0">{aviso.texto}</span>
           <button className="font-bold text-acento" onClick={() => conTransicion(() => aplicar(() => aviso.previo))}>Deshacer</button>
         </div>

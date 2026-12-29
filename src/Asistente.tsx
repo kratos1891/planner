@@ -1,0 +1,165 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { responder, saludo, type Ultima } from './asistente'
+import type { Planner } from './datos'
+import type { Vista } from './Navegacion'
+import { callar, decir, escuchar, habilitarSonido, leerAjustes, puedeEscuchar, type Escucha } from './voz'
+
+type Props = {
+  plan: Planner
+  ahora: Date
+  hoy: string
+  nombre: string
+  listo: boolean // los datos ya bajaron: antes no se sabe qué hay para hoy
+  conBoton: boolean // hay un botón + al lado, en el celular
+  ir: (v: Vista) => void
+  cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
+  deshacer?: () => void
+}
+type Estado = 'quieto' | 'escuchando' | 'pensando' | 'hablando' | 'espera'
+
+const textos: Record<Estado, string> = {
+  quieto: '', escuchando: 'Te escucho…', pensando: 'Un momento…', hablando: 'Hablando', espera: 'Tocá en cualquier lado para escucharlo',
+}
+const problemas: Record<string, string> = {
+  NotAllowedError: 'El navegador no tiene permiso para usar el micrófono. Permitilo desde el candado, al lado de la dirección.',
+  'not-allowed': 'El navegador no tiene permiso para usar el micrófono. Permitilo desde el candado, al lado de la dirección.',
+  NotFoundError: 'No encuentro un micrófono conectado.',
+  'audio-capture': 'No encuentro un micrófono conectado.',
+  network: 'El dictado del navegador necesita internet.',
+  'sin-soporte': 'Este navegador no puede escuchar. Podés escribirme acá abajo.',
+}
+const cada = 30 * 60_000 // no repite el saludo al recargar
+
+export default function Asistente({ plan, ahora, hoy, nombre, listo, conBoton, ir, cambiar, deshacer }: Props) {
+  const [abierto, setAbierto] = useState(false)
+  const [estado, setEstado] = useState<Estado>('quieto')
+  const [dicho, setDicho] = useState('')
+  const [respuesta, setRespuesta] = useState('')
+  const escucha = useRef<Escucha>()
+  const ultima = useRef<Ultima>()
+  const vuelta = useRef(0)
+  // Entre que se habla y se responde pueden cambiar los datos: se usan los últimos
+  const datos = useRef({ plan, ahora, hoy, nombre, deshacer })
+  datos.current = { plan, ahora, hoy, nombre, deshacer }
+
+  const contar = async (texto: string) => {
+    const mia = ++vuelta.current
+    const si = (e: Estado) => { if (mia === vuelta.current) setEstado(e) }
+    setRespuesta(texto)
+    if (!leerAjustes().hablar) return si('quieto')
+    si(leerAjustes().studio ? 'pensando' : 'hablando')
+    try { await decir(texto, () => si('espera'), () => si('hablando')) } catch (e) { console.warn('No se pudo hablar', e) }
+    si('quieto')
+  }
+
+  const atender = (texto: string) => {
+    const { plan, hoy, nombre, deshacer } = datos.current
+    setDicho(texto)
+    const r = responder(texto, plan, new Date(), hoy, nombre, ultima.current)
+    if (r.ultima) ultima.current = r.ultima
+    if (r.cambio) cambiar(r.cambio, r.aviso ?? 'Listo')
+    if (r.vista) ir(r.vista)
+    if (r.deshacer) deshacer?.()
+    void contar(r.deshacer && !deshacer ? 'No hay nada reciente para deshacer.' : r.texto)
+  }
+
+  const parar = () => {
+    vuelta.current++
+    escucha.current?.cancelar()
+    escucha.current = undefined
+    callar()
+    setEstado('quieto')
+  }
+  const cerrar = () => { parar(); setAbierto(false) }
+
+  const hablar = async () => {
+    if (estado === 'escuchando') return escucha.current?.terminar()
+    parar()
+    habilitarSonido()
+    setAbierto(true)
+    setDicho('')
+    setRespuesta('')
+    const mia = ++vuelta.current
+    const sigue = () => mia === vuelta.current
+    setEstado('escuchando')
+    const e = escucha.current = escuchar({ parcial: t => { if (sigue()) setDicho(t) }, pensando: () => { if (sigue()) setEstado('pensando') } })
+    try {
+      const texto = await e.texto
+      if (!sigue()) return
+      if (texto) return atender(texto)
+      setRespuesta('No escuché nada. Tocá el micrófono y probá de nuevo.')
+    } catch (x) {
+      if (!sigue()) return
+      const error = x as Error
+      setRespuesta(problemas[error.name] ?? problemas[error.message]
+        ?? (leerAjustes().studio ? 'Voice Studio no pudo pasar tu voz a texto. Fijate que esté abierto, o escribime acá abajo.' : 'No te pude escuchar. Probá de nuevo o escribime acá abajo.'))
+    }
+    setEstado('quieto')
+  }
+  const alHablar = useRef(hablar)
+  alHablar.current = hablar
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const ocupado = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')
+      if (e.key.toLowerCase() !== 'v' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || ocupado) return
+      e.preventDefault()
+      void alHablar.current()
+    }
+    addEventListener('keydown', tecla)
+    return () => removeEventListener('keydown', tecla)
+  }, [])
+
+  // Al entrar, cuenta el día una sola vez
+  const saludado = useRef(false)
+  useEffect(() => {
+    if (!listo || saludado.current) return
+    saludado.current = true
+    if (!leerAjustes().saludar || !leerAjustes().hablar) return
+    try {
+      if (Date.now() - Number(localStorage.getItem('planner-saludo') ?? 0) < cada) return
+      localStorage.setItem('planner-saludo', String(Date.now()))
+    } catch { /* sin guardar, saluda igual */ }
+    setAbierto(true)
+    void contar(saludo(plan, new Date(), hoy, nombre))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listo])
+  useEffect(() => () => { escucha.current?.cancelar(); callar() }, [])
+
+  const enviar = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const campo = e.currentTarget.elements.namedItem('pedido') as HTMLInputElement
+    const texto = campo.value.trim()
+    if (!texto) return
+    campo.value = ''
+    parar()
+    habilitarSonido()
+    atender(texto)
+  }
+
+  return (
+    <>
+      <button onClick={() => void hablar()} aria-label={estado === 'escuchando' ? 'Terminar de hablar' : 'Hablarle al planner'} title="Hablar (V)"
+        className={`fixed bottom-20 z-30 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full border shadow-xl md:right-6 md:bottom-6 ${conBoton ? 'right-21' : 'right-4'} ${estado === 'escuchando' ? 'border-acento bg-acento text-fondo' : 'border-acento bg-panel text-acento'}`}>
+        {estado === 'escuchando' && <span className="oyendo absolute inset-0 rounded-full bg-acento" />}
+        <svg viewBox="0 0 24 24" className="relative size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" /></svg>
+      </button>
+      {abierto && (
+        <section aria-label="Asistente" className="entra fixed inset-x-4 bottom-37 z-30 mb-[env(safe-area-inset-bottom)] rounded-3xl border border-linea bg-panel p-4 shadow-2xl md:left-auto md:right-6 md:bottom-23 md:w-96">
+          <div className="flex items-start gap-3">
+            <p role="status" className="min-h-6 flex-1 text-sm font-bold text-acento">{textos[estado]}</p>
+            {(estado === 'hablando' || estado === 'pensando') && <button onClick={parar} className="text-sm text-suave underline underline-offset-4">Callar</button>}
+            <button onClick={cerrar} aria-label="Cerrar asistente" className="-mt-1 grid size-8 place-items-center rounded-full text-xl text-suave hover:text-texto">×</button>
+          </div>
+          {dicho && <p className="mt-1 break-words text-suave">“{dicho}”</p>}
+          {respuesta && <p aria-live="polite" className="mt-2 max-h-52 overflow-y-auto text-lg leading-snug break-words">{respuesta}</p>}
+          {!dicho && !respuesta && <p className="mt-1 text-suave">{puedeEscuchar() ? 'Decime algo como “estudiar mañana a las 3” o “qué tengo hoy”.' : problemas['sin-soporte']}</p>}
+          <form onSubmit={enviar} className="mt-3 flex gap-2">
+            <input name="pedido" aria-label="Escribile al planner" placeholder="O escribilo acá" autoComplete="off" maxLength={300} className="campo" />
+            <button className="boton">Enviar</button>
+          </form>
+        </section>
+      )}
+    </>
+  )
+}

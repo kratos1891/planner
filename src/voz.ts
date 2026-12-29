@@ -1,0 +1,223 @@
+import { useSyncExternalStore } from 'react'
+
+/** Preferencias de este dispositivo: Voice Studio corre en una PC, no en todas. */
+export type AjustesDeVoz = {
+  saludar: boolean // contar el día al abrir
+  hablar: boolean  // responder en voz alta
+  studio: string   // dirección de Voice Studio; vacío = la voz del navegador
+  voz: string      // id de la voz en Voice Studio
+}
+const nombre = 'planner-voz'
+const deFabrica: AjustesDeVoz = { saludar: true, hablar: true, studio: '', voz: 'default' }
+let ajustes: AjustesDeVoz = (() => {
+  try { return { ...deFabrica, ...JSON.parse(localStorage.getItem(nombre) ?? '{}') } } catch { return deFabrica }
+})()
+const oyentes = new Set<() => void>()
+export function ajustar(x: Partial<AjustesDeVoz>) {
+  ajustes = { ...ajustes, ...x }
+  try { localStorage.setItem(nombre, JSON.stringify(ajustes)) } catch { /* sin espacio o bloqueado */ }
+  oyentes.forEach(f => f())
+}
+export const leerAjustes = () => ajustes
+export const useAjustesDeVoz = () => useSyncExternalStore(f => { oyentes.add(f); return () => { oyentes.delete(f) } }, leerAjustes)
+
+// ---- Voice Studio ----
+// Habla el mismo idioma que la API de audio de OpenAI: /v1/audio/speech y /v1/audio/transcriptions.
+
+export const direccionStudio = 'http://127.0.0.1:3900'
+const pedir = (base: string, ruta: string, opciones: RequestInit = {}, ms = 60_000) =>
+  // Chrome deja que una página https hable con un programa de la misma PC si se le avisa, y pide permiso una vez
+  fetch(base + ruta, { signal: AbortSignal.timeout(ms), ...opciones, targetAddressSpace: 'loopback' } as RequestInit)
+
+export type Voz = { id: string; nombre: string }
+export type Conexion = { ok: true; voces: Voz[] } | { ok: false; motivo: 'apagado' | 'sin-permiso' | 'bloqueado' | 'otro' }
+
+export async function conectar(base: string): Promise<Conexion> {
+  try {
+    const r = await pedir(base, '/v1/audio/voices', {}, 15_000)
+    if (!r.ok) return { ok: false, motivo: r.status === 403 ? 'sin-permiso' : 'otro' }
+    const { voices = [] } = await r.json() as { voices?: { voice_id: string; name: string; type?: string }[] }
+    return { ok: true, voces: voices.filter(v => v.type !== 'openai_alias').map(v => ({ id: v.voice_id, nombre: v.name })) }
+  } catch { /* puede estar apagado, o prendido sin aceptar a esta página */ }
+  try {
+    // Sin CORS no se puede leer la respuesta, pero alcanza para saber que hay algo prendido
+    await pedir(base, '/v1/audio/voices', { mode: 'no-cors' }, 8000)
+    return { ok: false, motivo: 'sin-permiso' }
+  } catch { /* no contesta nadie, o el navegador no dejó salir el pedido */ }
+  const permiso = await navigator.permissions?.query({ name: 'loopback-network' as PermissionName }).catch(() => undefined)
+  return { ok: false, motivo: permiso?.state === 'denied' ? 'bloqueado' : 'apagado' }
+}
+
+async function audioDeStudio(texto: string) {
+  const r = await pedir(ajustes.studio, '/v1/audio/speech', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: 'tts-1', input: texto.slice(0, 4000), voice: ajustes.voz || 'default', language: 'es', response_format: 'mp3' }),
+  }, 90_000)
+  if (!r.ok) throw new Error(`Voice Studio respondió ${r.status}`)
+  return r.blob()
+}
+
+async function transcribir(audio: Blob) {
+  const f = new FormData()
+  f.append('file', audio, audio.type.includes('mp4') ? 'voz.mp4' : 'voz.webm')
+  f.append('model', 'whisper-1')
+  f.append('language', 'es')
+  const r = await pedir(ajustes.studio, '/v1/audio/transcriptions', { method: 'POST', body: f }, 90_000)
+  if (!r.ok) throw new Error(`Voice Studio respondió ${r.status}`)
+  return String((await r.json()).text ?? '').trim()
+}
+
+// ---- Hablar ----
+
+const parlante = new Audio()
+let turno = 0
+export function callar() {
+  turno++
+  parlante.pause()
+  window.speechSynthesis?.cancel()
+}
+
+/** iOS solo deja sonar lo que se habilitó durante un toque. */
+export function habilitarSonido() {
+  const s = window.speechSynthesis
+  if (s && !s.speaking) s.speak(new SpeechSynthesisUtterance(''))
+}
+
+const conNavegador = (texto: string) => new Promise<void>((listo, fallo) => {
+  const s = window.speechSynthesis
+  if (!s) return fallo(new Error('sin voz'))
+  s.cancel()
+  const u = new SpeechSynthesisUtterance(texto)
+  const voces = s.getVoices().filter(v => v.lang.startsWith('es'))
+  u.voice = voces.find(v => /UY|AR/.test(v.lang)) ?? voces.find(v => /419|MX|US/.test(v.lang)) ?? voces[0] ?? null
+  u.lang = u.voice?.lang ?? 'es-UY'
+  u.onend = () => listo()
+  u.onerror = e => e.error === 'not-allowed' ? fallo(new DOMException('', 'NotAllowedError')) : listo()
+  s.speak(u)
+})
+
+const primerToque = () => new Promise<void>(listo => {
+  const f = () => { removeEventListener('click', f, true); removeEventListener('keydown', f, true); listo() }
+  addEventListener('click', f, true)
+  addEventListener('keydown', f, true)
+})
+
+/**
+ * Dice el texto con Voice Studio, o con la voz del navegador si no está conectado o falla.
+ * Los navegadores no dejan sonar una página recién abierta: ahí se espera el primer toque.
+ */
+export async function decir(texto: string, esperando: () => void, empezar: () => void): Promise<{ conStudio: boolean }> {
+  callar()
+  const mio = turno
+  const sigue = () => mio === turno
+  let audio: Blob | undefined
+  if (ajustes.studio) {
+    try { audio = await audioDeStudio(texto) } catch (e) { console.warn('Voice Studio no respondió; habla el navegador', e) }
+  }
+  const sonar = async () => {
+    if (!sigue()) return
+    if (!audio) {
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) throw new DOMException('', 'NotAllowedError')
+      empezar()
+      return conNavegador(texto)
+    }
+    const url = URL.createObjectURL(audio)
+    try {
+      parlante.src = url
+      const fin = new Promise<void>(r => { parlante.onended = parlante.onpause = parlante.onerror = () => r() })
+      await parlante.play()
+      empezar()
+      await fin
+    } finally { URL.revokeObjectURL(url) }
+  }
+  try { await sonar() } catch (e) {
+    if ((e as Error).name !== 'NotAllowedError') throw e
+    esperando()
+    await primerToque()
+    await sonar()
+  }
+  return { conStudio: !!audio }
+}
+
+// ---- Escuchar ----
+
+type Reconocedor = {
+  lang: string; interimResults: boolean; start(): void; stop(): void; abort(): void
+  onresult: ((e: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null
+  onerror: ((e: { error: string }) => void) | null
+  onend: (() => void) | null
+}
+const Reconocimiento = () => {
+  const w = window as unknown as Record<string, (new () => Reconocedor) | undefined>
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition
+}
+export const puedeEscuchar = () => !!Reconocimiento() || (!!ajustes.studio && !!navigator.mediaDevices)
+
+export type Escucha = { texto: Promise<string>; terminar: () => void; cancelar: () => void }
+type AlOir = { parcial: (t: string) => void; pensando: () => void }
+
+export const escuchar = (al: AlOir): Escucha => ajustes.studio && navigator.mediaDevices ? grabar(al) : reconocer(al)
+
+function reconocer({ parcial }: AlOir): Escucha {
+  const R = Reconocimiento()
+  if (!R) return { texto: Promise.reject(new Error('sin-soporte')), terminar: () => {}, cancelar: () => {} }
+  const r = new R()
+  r.lang = 'es-UY'
+  r.interimResults = true
+  let oido = '', cancelado = false
+  const texto = new Promise<string>((listo, fallo) => {
+    r.onresult = e => {
+      oido = Array.from(e.results, x => x[0].transcript).join('')
+      parcial(oido)
+    }
+    r.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') fallo(new Error(e.error)) }
+    r.onend = () => listo(cancelado ? '' : oido)
+    try { r.start() } catch (e) { fallo(e) }
+  })
+  return { texto, terminar: () => r.stop(), cancelar: () => { cancelado = true; r.abort() } }
+}
+
+/** Graba hasta que se hace silencio y lo transcribe Voice Studio, sin que el audio salga de la PC. */
+function grabar({ pensando }: AlOir): Escucha {
+  let cortar = () => {}, cancelado = false, pedido = false
+  const terminar = () => { pedido = true; cortar() }
+  const tarea = async () => {
+    const micro = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+    const contexto = new AudioContext()
+    let reloj = 0
+    try {
+      if (cancelado) return ''
+      const medidor = contexto.createAnalyser()
+      contexto.createMediaStreamSource(micro).connect(medidor)
+      const onda = new Float32Array(medidor.fftSize)
+      const tipo = ['audio/webm;codecs=opus', 'audio/mp4'].find(x => MediaRecorder.isTypeSupported(x))
+      const g = new MediaRecorder(micro, tipo ? { mimeType: tipo } : undefined)
+      const partes: Blob[] = []
+      g.ondataavailable = e => { partes.push(e.data) }
+      const fin = new Promise<void>(r => { g.onstop = () => r() })
+      cortar = () => { if (g.state !== 'inactive') g.stop() }
+      g.start()
+      const inicio = performance.now()
+      let ruido = 0.01, habloA = 0
+      reloj = window.setInterval(() => {
+        medidor.getFloatTimeDomainData(onda)
+        const nivel = Math.sqrt(onda.reduce((s, v) => s + v * v, 0) / onda.length)
+        const t = performance.now()
+        if (t - inicio < 250) ruido = Math.min(0.03, Math.max(0.004, nivel)) // el ambiente, antes de que empiece a hablar
+        else if (nivel > ruido * 2.5 + 0.004) habloA = t
+        if ((habloA && t - habloA > 1300) || (!habloA && t - inicio > 7000) || t - inicio > 30_000) cortar()
+      }, 60)
+      if (pedido) cortar()
+      await fin
+      if (cancelado || (!habloA && !pedido)) return ''
+      pensando()
+      return await transcribir(new Blob(partes, { type: g.mimeType }))
+    } finally {
+      clearInterval(reloj)
+      micro.getTracks().forEach(x => x.stop())
+      void contexto.close()
+    }
+  }
+  return { texto: tarea(), terminar, cancelar: () => { cancelado = true; cortar() } }
+}

@@ -16,7 +16,7 @@ const textos: Record<Paso, { titulo: string; bajada: string; boton: string }> = 
 const paginas: Record<string, string> = {
   'Acerca de': 'Planner es un organizador personal para la semana, las tareas y las rutinas, en la PC y en el celular.',
   Ayuda: 'Si olvidaste tu contraseña, toca “¿Has olvidado la contraseña?” y sigue el enlace que llega por correo. Revisa también el correo no deseado. Dentro de la app, la tecla Q abre una actividad nueva.',
-  Privacidad: 'Se guardan tu correo, el nombre y la foto de tu cuenta, y lo que cargas en el planner. Cada cuenta solo puede ver lo suyo. No hay publicidad ni seguimiento. Los datos se guardan en Supabase.',
+  Privacidad: 'Se guardan tu correo, el nombre y la foto de tu cuenta, y lo que cargas en el planner. Cada cuenta solo puede ver lo suyo. No hay publicidad ni seguimiento. Los datos se guardan en Supabase. Si usas el dictado del navegador, Google o Apple pueden procesar ese audio.',
   Términos: 'Planner es un proyecto personal y gratuito, sin garantías. Puedes descargar una copia de tus datos cuando quieras desde Perfil, Cuenta.',
   Contacto: 'Para avisar de un problema, abre un aviso en la página del proyecto: github.com/kratos1891/planner/issues',
   Características: 'Vista de hoy, semana con arrastre, bandeja de pendientes, rutinas, carga en una línea, temporizador, racha y temas.',
