@@ -27,7 +27,7 @@ export const temas: Tema[] = [
     { titulo: 'Agregar algo', vista: 'hoy', en: [marca('nueva'), 'button[aria-label="Nueva actividad"]'], texto: {
       pc: 'Tocá acá o apretá la tecla N. Escribís todo en una línea, por ejemplo “estudiar mañana 15:00 1h”, y el planner acomoda el día, la hora y la duración.',
       cel: 'Tocá el + y escribí todo en una línea, por ejemplo “estudiar mañana 15:00 1h”. El planner acomoda el día, la hora y la duración.' } },
-    { titulo: 'Escribir con atajos', vista: 'hoy', texto: '“gimnasio lunes y jueves 19:00” crea una rutina. “#estudio” le pone categoría y “urgente” la marca como prioritaria. Si pegás un enlace, queda como botón. Con “Guardar y sumar otra” anotás varias seguidas, y con “Más opciones” completás todo a mano.' },
+    { desde: 4, titulo: 'Escribir con atajos', vista: 'hoy', texto: 'Decilo como te salga: “mañana casa de Leo a las 14 horas” y “casa de Leo 2 de la tarde mañana” son lo mismo. Antes de guardar ves cómo se entendió. “gimnasio lunes y jueves 19:00” crea una rutina. “#estudio” le pone categoría y “urgente” la marca como prioritaria. Si pegás un enlace, queda como botón. Con “Guardar y sumar otra” anotás varias seguidas, y con “Más opciones” completás todo a mano.' },
     { titulo: 'Si te equivocás', vista: 'hoy', texto: 'Después de agregar, mover o borrar aparece un cartel abajo con “Deshacer” durante unos segundos.' },
   ] },
   { id: 'hoy', icono: '☀️', nombre: 'Tu día', resumen: 'Completar, enfocarte y cerrar el día', pasos: [
@@ -67,7 +67,7 @@ export const temas: Tema[] = [
     { titulo: 'Hablarle', vista: 'hoy', en: ['nav button[aria-label="Hablarle al planner"]', marca('voz')], texto: {
       pc: 'Tocá el micrófono o apretá la tecla V, y hablá. También podés escribirle en “Preguntar a Planner AI”.',
       cel: 'Tocá el micrófono y hablá, o tocá el texto para escribirle.' } },
-    { titulo: 'Qué podés pedirle', vista: 'hoy', texto: '“Anotá dentista mañana a las 3”, “¿qué tengo hoy?”, “¿cuándo estoy libre el viernes?”, “ya hice gimnasio”, “pasá estudiar al jueves” o “deshacer”.' },
+    { desde: 4, titulo: 'Qué podés pedirle', vista: 'hoy', texto: 'Hablale con tus palabras y en el orden que quieras: “anotá dentista mañana a las 3”, “¿qué tengo hoy?”, “¿cuándo estoy libre el viernes?”, “que no me olvide de llamar a Ana”, “sacar la ropa en dos horas”, “ya hice gimnasio”, “pasá estudiar al jueves” o “deshacer”.' },
     { titulo: 'Voz y respuestas', vista: 'perfil', seccion: 'voz', en: ['[role="tabpanel"]'], texto: 'Acá elegís si responde en voz alta y si te cuenta el día al entrar. Con Voice Studio usa la voz que elijas en tu PC, y con Groq responde preguntas de cualquier tema.' },
   ] },
   { id: 'avisos', icono: '🔔', nombre: 'Los avisos', resumen: 'Que te avise antes de cada cosa', pasos: [

@@ -86,3 +86,18 @@ it('reconoce el pedido del tutorial sin confundirlo con una actividad', () => {
   for (const x of ['tutorial', '¡Ayuda!', 'Mostrame el tutorial', 'abrí la guía', 'ver el recorrido guiado']) expect(pideTutorial(x)).toBe(true)
   for (const x of ['ver tutorial de react mañana', 'comprar guía de viaje', 'ayuda a mamá el lunes']) expect(pideTutorial(x)).toBe(false)
 })
+
+it.each([
+  ['hay partido el sábado a las 5', '2027-01-02', 'Partido 17:00'],
+  ['que no me olvide de llamar a Ana mañana', '2026-12-30', 'Llamar a Ana'],
+  ['agregar cine mañana a las 21 y también llamar a Leo el viernes a las dos', '2027-01-01', 'Llamar a Leo 14:00'],
+  ['poné una reunión con Leo de 14 a 16 el jueves', '2026-12-31', 'Reunión con Leo 14:00'],
+])('anota aunque se diga distinto: %s', (t, f, esperado) => expect(ver(tras(t), f)).toContain(esperado))
+it('una pregunta sigue siendo una pregunta', () => {
+  for (const t of ['¿hay partido el sábado a las 5?', 'hay algo mañana', 'tengo algo mañana']) expect(di(t).cambio).toBeUndefined()
+  expect(di('a qué hora es el dentista').texto).toMatch(/^Dentista es el jueves/)
+})
+it('al mover con dos horas, la última es el destino', () => {
+  expect(ver(tras('cambiá estudiar de hoy a las 15 a las 17 horas'), hoy)).toContain('Estudiar química 17:00')
+  expect(di('ir a la casa de Pedro esta semana').vista).toBeUndefined()
+})

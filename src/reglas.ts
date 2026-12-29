@@ -2,7 +2,7 @@ import {
   alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, numeros, sinResolver, sumarDias, textoDias,
   type Datos, type Ocurrencia, type Planner,
 } from './datos'
-import { interpretar, simple } from './frase'
+import { aNumero, esPedido, interpretar, NUM, simple } from './frase'
 import type { Vista } from './Navegacion'
 
 export type Ultima = { id: string; fecha: string }
@@ -64,17 +64,6 @@ export function saludo(p: Planner, ahora: Date, hoy: string, nombre: string) {
 
 // ---- Lo que llega del micrófono ----
 
-const palabras = ['cero', 'una?o?', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince',
-  'dieciseis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiun[oa]?', 'veintidos', 'veintitres', 'veinticuatro', 'veinticinco', 'veintiseis', 'veintisiete', 'veintiocho', 'veintinueve', 'treinta']
-const NUM = `(?:\\d{1,2}|${[...palabras].reverse().join('|')}|cuarenta y cinco|cuarenta|cincuenta)`
-const aNumero = (s: string) => {
-  if (/^\d/.test(s)) return Number(s)
-  if (s === 'media') return 30
-  if (s === 'cuarto') return 15
-  const fijas: Record<string, number> = { 'cuarenta y cinco': 45, cuarenta: 40, cincuenta: 50 }
-  return fijas[s] ?? palabras.findIndex(p => new RegExp(`^(?:${p})$`).test(s))
-}
-
 /** Pasa a cifras los números dichos con palabras y saca los signos que agrega el dictado. */
 export function limpiar(texto: string) {
   let t = texto.replace(/\b([ap])\. ?m\.?/gi, '$1m').replace(/[¿?¡!"“”]/g, '').replace(/(\d)\.(\d{2})\b/g, '$1:$2').replace(/\.(\s|$)/g, '$1').replace(/\s+/g, ' ').trim()
@@ -96,8 +85,8 @@ export function limpiar(texto: string) {
     return `a ${m[1]} ${h === 1 ? 12 : h - 1}:${String(60 - aNumero(m[3])).padStart(2, '0')}`
   })
   cambiar(`\\ba (las?) (${NUM}) y (${NUM}|media|cuarto)\\b(?! (?:horas?|minutos?))`, m => `a ${m[1]} ${aNumero(m[2])}:${String(aNumero(m[3])).padStart(2, '0')}`)
-  cambiar(`\\b(a|hasta|de|desde) (las?) (${NUM})\\b(?!:)`, m => `${m[1]} ${m[2]} ${aNumero(m[3])}`)
-  cambiar(`\\b(${NUM})(?= (?:horas?|minutos?|dias?|semanas?)\\b)`, m => String(aNumero(m[1])))
+  cambiar(`\\b(a|hasta|de|desde) (las?) (${NUM})\\b(?!:)`, m => `${m[1]} ${m[2]} ${/^\d/.test(m[3]) ? m[3] : aNumero(m[3])}`)
+  cambiar(`(?<![:.\\d])\\b(${NUM})(?= (?:horas?|minutos?|dias?|semanas?)\\b)`, m => String(aNumero(m[1])))
   cambiar(`\\bel (${NUM})(?= de [a-z]+)`, m => `el ${aNumero(m[1])}`)
   return t
 }
@@ -131,7 +120,7 @@ const recordar = (p: Planner, u?: Ultima) =>
 const suyo = '(?:me|te|la|lo|las|los|mela|melo|le)?'
 const verbos = (v: string) => new RegExp(`^(?:${v})${suyo}\\b`)
 const infinitivos = (v: string) => new RegExp(`^(?:${v})r${suyo}\\b`)
-const AGREGAR = 'agrega|anota|agenda|recorda|recuerda|crea|suma|apunta|programa|carga|pone'
+const AGREGAR = 'agrega|anota|agenda|recorda|recuerda|crea|suma|apunta|programa|carga|pone|pon|anadi|anade|registra'
 const MOVER = 'pasa|move|mueve|cambia|reprograma|posterga|corre|adelanta'
 const BORRAR = 'borra|elimina|cancela|saca|quita'
 const MARCAR = 'marca|tilda|completa|termina'
@@ -168,7 +157,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
   if (/^(?:gracias|muchas gracias|genial|perfecto)\b/.test(n)) return { texto: 'De nada.' }
   if (/^(?:hola|buen(?:os|as) (?:dias|tardes|noches))\b/.test(n)) return { texto: saludo(p, ahora, hoy, nombre) }
   if (/^ayuda|(?:que|como).*(?:podes|puedes|sabes) hacer|como funcion/.test(n)) return { texto: ayuda }
-  if (/que hora es/.test(n)) return { texto: `${ahora.getHours() % 12 === 1 ? 'Es' : 'Son'} ${horaHablada(ahora.toTimeString().slice(0, 5))}.` }
+  if (/(?<!\ba )que hora es\b/.test(n)) return { texto: `${ahora.getHours() % 12 === 1 ? 'Es' : 'Son'} ${horaHablada(ahora.toTimeString().slice(0, 5))}.` }
   if (/que (?:dia|fecha) es(?: hoy)?$/.test(n)) return { texto: `Hoy es ${nombreDia(hoy)}.` }
 
   const agregar = (frase: string): Respuesta => {
@@ -178,7 +167,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
       partes.push(resto.slice(0, m.index))
       resto = resto.slice(m.index + m[0].length)
     }
-    const datos = [...partes, resto].map(x => interpretar(x.replace(/^(?:que|a|de)\s+(?!las?\s\d)/i, ''), hoy, p.categorias)).filter(d => d.titulo)
+    const datos = [...partes, resto].map(x => interpretar(x.replace(/^(?:que|como(?! a )|de(?! (?:la |acá |aca |hoy |noche|tarde|madrugada|\d|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)))\s+/i, ''), hoy, p.categorias, ahora)).filter(d => d.titulo)
       .map((d): Datos => ({ ...d, fecha: d.fecha ?? (d.hora || d.dias ? hoy : '') }))
     if (!datos.length) return { texto: '¿Qué querés que anote?' }
     const decir = (d: Datos) => `${d.titulo} ${[
@@ -193,7 +182,8 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
       aviso: datos.length === 1 ? `Anotada: ${datos[0].titulo}` : `${datos.length} actividades anotadas`,
     }
   }
-  if (comer(/^(?:tengo|hay|debo|necesito|acordate|haceme acordar)(?: de)? que\b/) || pide(AGREGAR)) {
+  if (esPedido(n)) return agregar(t)
+  if (comer(/^(?:tengo|hay|debo) que\b/) || pide(AGREGAR) || comer(/^(?:anotar|agendar|agregar|anadir|apuntar|recordar)\s+(?=\S)/)) {
     comer(/^(?:una? )?(?:nueva )?(?:tarea|actividad|recordatorio)(?: nueva)?(?: (?:de|para|que diga|llamada))?\s+/)
     return agregar(t)
   }
@@ -202,6 +192,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
     // Se corta en la primera preposición desde la que solo queda un día o una hora
     for (const m of n.matchAll(/\b(?:para|al?|hasta)\b/g)) {
       const destino = interpretar(`x ${t.slice(m.index).replace(/^al\b/i, 'el')}`, hoy, [])
+      if (/^al? las? .+ a las? /.test(simple(t.slice(m.index)))) continue // "de mañana a las 14 a las 16": el destino es el último
       if (!/^x$/i.test(destino.titulo) || (!destino.fecha && !destino.hora)) continue
       const origen = interpretar(`x ${t.slice(0, m.index)}`, hoy, [])
       const titulo = origen.titulo.replace(/^x\s*/i, '')
@@ -235,14 +226,17 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
     }
   }
 
-  if (comer(/^(?:abri|abre|mostra|muestra|anda|lleva|ir|ve)(?:me)?\b/)) {
-    const v = vistasDichas.find(([re]) => re.test(n))
+  const abre = /^(?:(?:abri|abre|mostra|muestra)(?:me)?\b|(?:anda|lleva(?:me)?|ir|ve) (?:a |al )(?=(?:\S+ ?){1,3}$))(.*)/.exec(n)
+  if (abre) {
+    const v = vistasDichas.find(([re]) => re.test(abre[1]))
     if (v) return { texto: `Acá tenés ${v[2]}.`, vista: v[1] }
   }
 
-  const consulta = conSigno || /^(?:que|cual|cuales|cuando|cuant[oa]s?|como|a que|donde|quien|por que|estoy|decime|dime|contame|cuentame|leeme|lee|resumi|resumen|mi dia|agenda|lo proximo|hay|tengo (?:algo|alg[uo]n|libre|tiempo|cosas))\b/.test(n)
+  // "hay partido el sábado a las 5" cuenta algo; "¿hay algo el sábado?" pregunta
+  const cuenta = !conSigno && /^(?:hay|tengo) (?!(?:algo|alg[uo]n|nada|cosas|que|libre|ocupad|tiempo|lugar|tareas|pendiente|actividades|mucho|planes)\b)/.test(n) ? interpretar(t, hoy, [], ahora) : undefined
+  const consulta = !(cuenta && (cuenta.fecha || cuenta.hora)) && (conSigno || /^(?:que|cual|cuales|cuando|cuant[oa]s?|como(?! a las? )|a que|donde|quien|por que|estoy|decime|dime|contame|cuentame|leeme|lee|resumi|resumen|mi dia|agenda|lo proximo|hay|tengo (?:algo|alg[uo]n|libre|tiempo|cosas))\b/.test(n))
   if (!consulta) {
-    const d = interpretar(t, hoy, p.categorias)
+    const d = interpretar(t, hoy, p.categorias, ahora)
     return { ...agregar(t), dudosa: /^y\b/.test(n) || !(d.fecha || d.hora || d.dias) }
   }
 
