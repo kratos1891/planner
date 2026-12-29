@@ -7,17 +7,45 @@ export type Fila = { clave: string; datos: unknown }
 
 export const planDe = (filas: Fila[]) => armar(Object.fromEntries(filas.map(f => [f.clave, f.datos])))
 
-/** Lo que falta de hoy, lo que ya tiene fecha más adelante y lo que espera en la bandeja. */
-export function tareas(p: Planner, ahora = new Date()) {
-  const hoy = clave(ahora)
-  // Las rutinas aparecen el día que tocan; si no, llenarían la lista
-  const fechas = [...new Set(p.actividades.filter(a => !a.dias && a.desde > hoy).map(a => a.desde))].sort()
+/**
+ * Arriba lo que falta menos: lo de hoy con hora, lo de hoy sin hora, lo que viene y al final la bandeja.
+ * Cada rutina aparece una sola vez, la próxima que toca; si ya se hizo hoy, vuelve mañana.
+ */
+function porTiempo(p: Planner, ahora: Date) {
+  const hoy = clave(ahora), deHoy = delDia(p, hoy)
+  const vistas = new Set(deHoy.map(o => o.actividad.id))
+  const semana = Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i + 1))
+  const fechas = [...new Set([...semana, ...p.actividades.filter(a => !a.dias && a.desde > hoy).map(a => a.desde)])].sort()
   return [
-    ...delDia(p, hoy).filter(o => !o.estado),
-    ...fechas.flatMap(f => delDia(p, f).filter(o => !o.estado && !o.actividad.dias)),
+    ...deHoy.filter(o => !o.estado),
+    ...fechas.flatMap(f => delDia(p, f).filter(o => {
+      if (o.estado || (o.actividad.dias && (vistas.has(o.actividad.id) || !semana.includes(f)))) return false
+      vistas.add(o.actividad.id)
+      return true
+    })),
     ...bandeja(p),
   ]
 }
+
+export const aMano = (p: Planner) => p.actividades.some(a => a.lugar !== undefined)
+
+/** Lo pendiente, en el orden en que lo muestra el widget. Ordenado a mano, lo nuevo aparece arriba. */
+export function tareas(p: Planner, ahora = new Date()) {
+  const lista = porTiempo(p, ahora)
+  return aMano(p) ? lista.sort((a, b) => (a.actividad.lugar ?? -1) - (b.actividad.lugar ?? -1)) : lista
+}
+
+/** Guarda el orden elegido. Sin lista, vuelve a ordenarse por tiempo. */
+export const ordenar = (p: Planner, ids?: string[]): Planner => ({
+  ...p,
+  actividades: p.actividades.map(a => {
+    const lugar = ids?.indexOf(a.id) ?? -1
+    if (lugar >= 0) return a.lugar === lugar ? a : { ...a, lugar }
+    if (a.lugar === undefined) return a
+    const { lugar: _, ...resto } = a
+    return resto
+  }),
+})
 
 /** "15:00" si es hoy, "mañana", "vie" dentro de la semana, "12/1" más adelante. */
 export function cuandoEs(o: Ocurrencia, ahora = new Date(), conHora = true) {

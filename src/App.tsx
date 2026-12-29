@@ -157,7 +157,7 @@ export default function App() {
           voz={<AjustesVoz />}
           avisos={<AjustesAvisos perfil={perfil} editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))} />}
           categorias={<Categorias plan={plan} cambiar={cambiar} />}
-          cuenta={<Cuenta plan={plan} nube={nube} entrar={() => setEntrando(true)} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />} />}
+          cuenta={<Cuenta plan={plan} cambiar={cambiar} nube={nube} entrar={() => setEntrando(true)} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />} />}
         </div>
       </main>
 

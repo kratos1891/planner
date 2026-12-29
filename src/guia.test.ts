@@ -19,7 +19,7 @@ const piezas: Record<string, string | null> = {
   Semana: 'Acomodar arrastrando', Vistas: 'Filtros', Bandeja: 'Anotar sin pensar', Calendario: 'El mes', Progreso: 'Tu semana en números',
   Asistente: 'Hablarle', Preguntar: 'Hablarle', AjustesVoz: 'Voz y respuestas',
   AjustesAvisos: 'Activarlos', ElegirAvisos: 'Cuánto antes',
-  PantallaPerfil: 'Vos', EncuadrarFoto: 'Vos', Aspecto: 'Aspecto', Categorias: 'Categorías', Cuenta: 'Cuenta y copias', FormClave: 'Cuenta y copias', AjustesWidget: 'Widget del iPhone',
+  PantallaPerfil: 'Vos', EncuadrarFoto: 'Vos', Aspecto: 'Aspecto', Categorias: 'Categorías', Cuenta: 'Cuenta y copias', FormClave: 'Cuenta y copias', AjustesWidget: 'Widget del iPhone', OrdenWidget: 'Ordenar el widget',
 }
 
 /** Cada servicio externo que usa la app, y cómo empieza el título del paso que dice qué es y por qué está. */

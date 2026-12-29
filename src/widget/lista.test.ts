@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { anotar, atender, completar, cuandoEs, planDe, tareas, type Fila } from './lista'
+import { aMano, anotar, atender, completar, cuandoEs, ordenar, planDe, tareas, type Fila } from './lista'
+import { pasar } from '../datos'
 
 const ahora = new Date(2026, 11, 29, 10, 0)
 const filas: Fila[] = [
@@ -24,7 +25,7 @@ it('anota entendiendo el día y la hora, y manda solo lo nuevo', () => {
 it('anota varias juntas y las deja en el orden en que se escribieron', () => {
   const { cambios, dichos } = anotar(planDe(filas), ['comprar pan', '', 'llamar a Ana', 'gimnasio lunes y jueves 19:00'], ahora)
   expect(dichos).toHaveLength(3)
-  expect(titulos(sumar(filas, cambios))).toEqual(['Estudiar', 'Comprar pan', 'Llamar a Ana', 'Disco duro'])
+  expect(titulos(sumar(filas, cambios))).toEqual(['Estudiar', 'Gimnasio', 'Comprar pan', 'Llamar a Ana', 'Disco duro']) // la rutina, por la próxima vez que toca
 })
 
 it('lo que tiene fecha más adelante también se ve, con su día', () => {
@@ -68,4 +69,30 @@ it('hablado: contesta sin guardar nada, y no promete lo que el widget no puede',
   expect(t('¿Quién ganó el mundial de 1950?')).toContain('Preguntáselo al asistente')
   expect(t('cómo voy')).not.toContain('Llevás')
   expect(t('mostrame el tutorial')).toContain('Ayuda')
+})
+
+const variadas: Fila[] = [
+  ['bandeja', { desde: '' }], ['viernes', { desde: '2027-01-01' }], ['mañana sin hora', { desde: '2026-12-30' }], ['mañana 20', { desde: '2026-12-30', dias: [0, 1, 2, 3, 4, 5, 6], hora: '20:00' }],
+  ['mañana 15', { desde: '2026-12-30', hora: '15:00' }], ['hoy sin hora', { desde: '2026-12-29' }], ['hoy 18', { desde: '2026-12-29', hora: '18:00' }], ['hoy 11', { desde: '2026-12-01', dias: [2], hora: '11:00' }], ['en un mes', { desde: '2027-01-29' }],
+].map(([t, d]) => ({ clave: `actividad|${t}`, datos: { id: t, titulo: t, ...d as object } }))
+const enOrden = ['hoy 11', 'hoy 18', 'hoy sin hora', 'mañana 15', 'mañana 20', 'mañana sin hora', 'viernes', 'en un mes', 'bandeja']
+
+it('por tiempo: arriba la que falta menos, y cada rutina una sola vez', () => {
+  expect(titulos(variadas)).toEqual(enOrden)
+  // La rutina hecha hoy no vuelve a aparecer enseguida como la de la próxima vez
+  expect(titulos([...variadas, { clave: 'registro|hoy 11|2026-12-29', datos: { estado: 'hecha' } }])).toEqual(enOrden.slice(1))
+})
+
+it('a mano: respeta el orden elegido, lo nuevo va arriba y se puede volver', () => {
+  const p = planDe(variadas), al = [...enOrden].reverse()
+  const q = ordenar(p, al)
+  expect(aMano(p)).toBe(false)
+  expect(aMano(q)).toBe(true)
+  const ver = (x: typeof p) => tareas(x, ahora).map(o => o.titulo)
+  expect(ver(q)).toEqual(al)
+  const nueva = anotar(q, ['pan'], ahora).cambios
+  expect(ver(planDe([...q.actividades.map(a => ({ clave: `actividad|${a.id}`, datos: a })), ...nueva]))).toEqual(['Pan', ...al])
+  // Cambiarle el día a una no la saca de su lugar
+  expect(ver(pasar(q, tareas(q, ahora)[0], '2026-12-31'))).toEqual(al)
+  expect(ordenar(q).actividades).toEqual(p.actividades)
 })

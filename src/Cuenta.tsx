@@ -26,9 +26,10 @@ type Props = {
   nube: ReturnType<typeof useNube>
   entrar: () => void
   reemplazar: (p: Planner) => void
+  cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
 }
 
-export default function Cuenta({ plan, nube, entrar, reemplazar }: Props) {
+export default function Cuenta({ plan, nube, entrar, reemplazar, cambiar }: Props) {
   const [clave, setClave] = useState(false)
   const [mensaje, setMensaje] = useState('')
 
@@ -68,7 +69,7 @@ export default function Cuenta({ plan, nube, entrar, reemplazar }: Props) {
         </>
       )}
 
-      {nube.sesion && <AjustesWidget />}
+      {nube.sesion && <AjustesWidget plan={plan} cambiar={cambiar} />}
 
       <h2 className="mt-8 mb-3 text-lg font-bold">Copia de tus datos</h2>
       <div className="flex flex-wrap gap-2">

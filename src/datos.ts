@@ -20,6 +20,7 @@ export type Actividad = Campos & {
   dias?: number[]    // 0 = domingo
   hasta?: string
   orden?: number
+  lugar?: number     // puesto elegido a mano en la lista del widget; si nadie tiene, va por tiempo
 }
 
 // Lo que pasó con una actividad en un día puntual, sin tocar los demás días.
@@ -187,6 +188,7 @@ export function editar(p: Planner, o: Ocurrencia, datos: Datos, alcance: Alcance
     dias: datos.dias?.length ? datos.dias : undefined,
     hasta: datos.dias?.length ? a.hasta : undefined,
     orden: a.orden,
+    ...(a.lugar !== undefined && { lugar: a.lugar }),
   }
   const registros = { ...cortada.registros }
   for (const [k, r] of Object.entries(p.registros)) {
