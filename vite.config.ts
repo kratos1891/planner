@@ -36,7 +36,7 @@ export default defineConfig({
       // La versión nueva se instala sola; Actualizacion.tsx decide cuándo recargar
       registerType: 'autoUpdate',
       injectRegister: 'script-defer',
-      workbox: { importScripts: ['recargar.js'], skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['recargar.js', '**/*-{latin-ext,cyrillic,cyrillic-ext,vietnamese,extra}-wght*'] },
+      workbox: { importScripts: ['recargar.js', 'avisos.js'], skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['recargar.js', 'avisos.js', '**/*-{latin-ext,cyrillic,cyrillic-ext,vietnamese,extra}-wght*'] },
       manifest: {
         name: 'Planner',
         short_name: 'Planner',

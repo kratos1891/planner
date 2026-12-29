@@ -18,7 +18,7 @@ const vuelta = (() => {
   }
 })()
 
-const nube = supabaseUrl && supabaseClave
+export const nube = supabaseUrl && supabaseClave
   ? createClient(supabaseUrl, supabaseClave, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true } })
   : null
 
@@ -102,7 +102,8 @@ const enTurno = async (f: () => Promise<void>) => {
   else await f()
 }
 
-export function useNube(plan: Planner) {
+/** `alSalir` corre con la sesión todavía abierta. */
+export function useNube(plan: Planner, alSalir: () => Promise<void>) {
   const [sesion, setSesion] = useState<Session | null>()
   const [estado, setEstado] = useState<EstadoNube>('sincronizando')
   const [recuperando, setRecuperando] = useState(vuelta.recuperar && !!vuelta.llaves)
@@ -211,6 +212,7 @@ export function useNube(plan: Planner) {
     salir: async () => {
       await correr()
       if (pendientes(leer()).length) return false
+      await alSalir()
       await nube!.auth.signOut({ scope: 'local' })
       cambiar(() => ({ plan: plannerInicial }))
       return true

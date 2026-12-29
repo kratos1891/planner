@@ -7,10 +7,12 @@ import { exportar } from './Cuenta'
 import { Icono } from './iconos'
 import { useMovil } from './useMovil'
 import { emojis, temas, type Perfil } from './perfil'
+import { textoAvisos, useAvisos } from './avisos'
 import { conectar, useAjustesDeVoz } from './voz'
 
-const secciones = ['vos', 'aspecto', 'voz', 'categorías', 'cuenta'] as const
-const titulos = { vos: 'Vos', aspecto: 'Aspecto', voz: 'Voz & IA', categorías: 'Categorías', cuenta: 'Cuenta' }
+const secciones = ['vos', 'aspecto', 'avisos', 'voz', 'categorías', 'cuenta'] as const
+export type Seccion = (typeof secciones)[number]
+const titulos = { vos: 'Vos', aspecto: 'Aspecto', avisos: 'Avisos', voz: 'Voz & IA', categorías: 'Categorías', cuenta: 'Cuenta' }
 
 type Props = {
   plan: Planner
@@ -24,10 +26,13 @@ type Props = {
   categorias: ReactNode
   cuenta: ReactNode
   voz: ReactNode
+  avisos: ReactNode
+  seccion: Seccion
+  setSeccion: (s: Seccion) => void
 }
 
-export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto, conGoogle, editar, categorias, cuenta, voz }: Props) {
-  const [seccion, setSeccion] = useState<(typeof secciones)[number]>('vos')
+export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto, conGoogle, editar, categorias, cuenta, voz, avisos, seccion, setSeccion }: Props) {
+  const estadoAvisos = useAvisos()
   const [fallo, setFallo] = useState(false)
   const [renombrando, setRenombrando] = useState(false)
   const [archivo, setArchivo] = useState<File>()
@@ -99,7 +104,7 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="min-w-0">
-      <div role="tablist" aria-label="Secciones del perfil" className="grid grid-cols-4 gap-1 rounded-2xl border md:grid-cols-5 border-linea bg-panel p-1">
+      <div role="tablist" aria-label="Secciones del perfil" className="grid grid-cols-5 gap-1 rounded-2xl border md:grid-cols-6 border-linea bg-panel p-1">
         {secciones.filter(s => !movil || s !== 'categorías').map(s => (
           <button key={s} role="tab" aria-selected={seccion === s} onClick={() => setSeccion(s)}
             className={`min-h-10 rounded-xl border text-xs sm:text-sm ${seccion === s ? 'border-marca bg-marca/25 font-bold' : 'border-transparent text-suave hover:text-texto'}`}>{titulos[s]}</button>
@@ -143,6 +148,7 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
           </>
         )}
         {seccion === 'aspecto' && <><Aspecto perfil={perfil} editar={editar} />{movil && <div className="mt-8"><h2 className="text-lg font-bold">Categorías</h2>{categorias}</div>}</>}
+        {seccion === 'avisos' && avisos}
         {seccion === 'voz' && voz}
         {seccion === 'categorías' && !movil && categorias}
         {seccion === 'cuenta' && cuenta}
@@ -156,6 +162,8 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
           <span className="flex items-center gap-2 text-right">{estado?.texto ?? 'Solo en este dispositivo'}<span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${estado?.bien ? 'bg-[#3fc380]' : 'bg-[#e8b84a]'}`} /></span></button>
         <button className={renglon} onClick={() => setSeccion('voz')}><span className="text-suave">Voz local</span>
           <span className="flex items-center gap-2">{!studio ? 'Sin conectar' : conVoz === undefined ? 'Buscando…' : conVoz ? 'Conectado' : 'No responde'}<span aria-hidden="true" className={`size-2.5 rounded-full ${conVoz ? 'bg-[#3fc380]' : 'bg-suave/50'}`} /></span></button>
+        <button className={renglon} onClick={() => setSeccion('avisos')}><span className="text-suave">Avisos</span>
+          <span className="flex items-center gap-2 text-right">{estadoAvisos === 'activos' ? textoAvisos(perfil.avisos) : 'Apagados'}<span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${estadoAvisos === 'activos' ? 'bg-[#3fc380]' : 'bg-suave/50'}`} /></span></button>
         <button className={renglon} onClick={() => setSeccion('aspecto')}><span className="text-suave">Tema</span>{temas[perfil.tema].nombre}{perfil.tema === 'noche' && ' (Predeterminado)'}</button>
         <p className={`${renglon} border-b-0`}><span className="text-suave">Idioma</span>Español</p>
         <button className="boton mt-3 w-full py-2" onClick={() => exportar(plan)}>Exportar datos</button>

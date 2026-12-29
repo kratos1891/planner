@@ -10,6 +10,7 @@ export type Campos = {
   minutos?: number
   prioridad?: 'alta'
   enlace?: string    // de la videollamada o la página que haga falta
+  avisos?: number[]  // minutos antes; sin esto, los del perfil
 }
 
 // Una actividad es de un solo día (sin `dias`) o una rutina que se repite.
@@ -113,7 +114,7 @@ const tocaEl = (a: Actividad, fecha: string) =>
     ? fecha >= a.desde && (!a.hasta || fecha <= a.hasta) && a.dias.includes(aFecha(fecha).getDay())
     : fecha === a.desde
 
-export const camposDe = ({ titulo, categoria, hora, minutos, prioridad, enlace }: Campos): Campos => ({ titulo, categoria, hora, minutos, prioridad, enlace })
+export const camposDe = ({ titulo, categoria, hora, minutos, prioridad, enlace, avisos }: Campos): Campos => ({ titulo, categoria, hora, minutos, prioridad, enlace, avisos })
 
 export function delDia(p: Planner, fecha: string): Ocurrencia[] {
   return p.actividades

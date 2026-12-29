@@ -31,6 +31,9 @@ export type Perfil = {
   esquinas: keyof typeof esquinas
   animaciones: boolean
   festejo: boolean
+  // Si cambian los valores de fábrica, cambiarlos también en privado.avisos_de (supabase/migrations)
+  avisos: number[] // minutos antes
+  silencio: { desde: string; hasta: string } | null
 }
 
 export const perfilInicial: Perfil = {
@@ -45,6 +48,8 @@ export const perfilInicial: Perfil = {
   esquinas: 'suaves',
   animaciones: true,
   festejo: true,
+  avisos: [1440, 720, 60],
+  silencio: { desde: '23:00', hasta: '08:00' },
 }
 
 export type Recorte = { x: number; y: number; lado: number } // en píxeles de la foto original

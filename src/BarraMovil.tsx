@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { Icono } from './iconos'
 
-type Props = { avatar: ReactNode; verPerfil: () => void; proxima?: string; atrasadas: number }
+type Props = { avatar: ReactNode; verPerfil: () => void; verAvisos: () => void; proxima?: string; atrasadas: number }
 
 /** Encabezado de Hoy en el celular. La campana resume lo que pide atención. */
-export default function BarraMovil({ avatar, verPerfil, proxima, atrasadas }: Props) {
+export default function BarraMovil({ avatar, verPerfil, verAvisos, proxima, atrasadas }: Props) {
   const [abierta, setAbierta] = useState(false)
   return (
     <div className="relative -mx-4 -mt-4 mb-4 flex items-center gap-2 border-b border-linea bg-panel/60 px-4 pt-3 pb-3 md:hidden">
@@ -20,6 +20,7 @@ export default function BarraMovil({ avatar, verPerfil, proxima, atrasadas }: Pr
           <div role="status" className="entra absolute top-full right-4 z-50 mt-1 w-68 space-y-2 rounded-2xl border border-linea bg-panel p-4 text-sm shadow-2xl">
             <p>{proxima ?? 'No queda nada con hora para hoy.'}</p>
             {atrasadas > 0 && <p>{atrasadas === 1 ? 'Quedó 1 actividad' : `Quedaron ${atrasadas} actividades`} de días anteriores sin resolver. Está más abajo, antes de tu día.</p>}
+            <button onClick={verAvisos} className="font-bold text-acento">Configurar avisos</button>
           </div>
         </>
       )}

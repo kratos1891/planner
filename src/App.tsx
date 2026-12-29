@@ -11,7 +11,7 @@ import Calendario from './Calendario'
 import Editor from './Editor'
 import Hoy from './Hoy'
 import Navegacion, { vistas, type Vista } from './Navegacion'
-import PantallaPerfil from './PantallaPerfil'
+import PantallaPerfil, { type Seccion } from './PantallaPerfil'
 import Progreso from './Progreso'
 import Semana, { textoDestino } from './Semana'
 import { sinFiltro, type Modo } from './Vistas'
@@ -20,18 +20,21 @@ import Temporizador from './Temporizador'
 import { cambiar as guardar, useAlmacen } from './almacen'
 import { conTransicion } from './movimiento'
 import { useAspecto } from './useAspecto'
+import AjustesAvisos from './AjustesAvisos'
+import { apagarAvisos, revisarAvisos } from './avisos'
 import { useNube } from './useNube'
 import { aFecha, bandeja, borrar, clave, crear, delDia, editar, nombreDia, semanaDe, type Datos, type Ocurrencia, type Planner } from './datos'
 
 export default function App() {
   const { guardado, fallo } = useAlmacen()
   const { plan } = guardado
-  const nube = useNube(plan)
+  const nube = useNube(plan, apagarAvisos)
   const asistente = useRef<Mando>(null)
   const [modo, setModo] = useState<'dia' | 'semana'>('semana')
   const [filtro, setFiltro] = useState(sinFiltro)
   const [entrando, setEntrando] = useState(false)
   const [vista, setVista] = useState<Vista>('hoy')
+  const [seccion, setSeccion] = useState<Seccion>('vos')
   const [lado, setLado] = useState(1)
   const [dia, setDia] = useState(new Date())
   const [editando, setEditando] = useState<{ o?: Ocurrencia; inicial?: Datos; fecha: string } | null>(null)
@@ -45,6 +48,8 @@ export default function App() {
   useAspecto(perfil)
 
   useEffect(() => { if (nube.sesion) setEntrando(false) }, [nube.sesion])
+  const usuario = nube.sesion === undefined ? undefined : nube.sesion?.user.id ?? ''
+  useEffect(() => { if (usuario !== undefined) void revisarAvisos(!!usuario) }, [usuario])
 
   useEffect(() => {
     const tic = () => setAhora(new Date())
@@ -121,7 +126,7 @@ export default function App() {
           </div>
         )}
         <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>
-        {vista === 'hoy' && <Hoy avatarChico={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-9 text-lg" />} verDia={f => { setDia(aFecha(f)); elegir('dia') }} plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
+        {vista === 'hoy' && <Hoy verAvisos={() => { setSeccion('avisos'); ir('perfil') }} avatarChico={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-9 text-lg" />} verDia={f => { setDia(aFecha(f)); elegir('dia') }} plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
           avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-16 text-3xl shadow-[0_0_26px_-4px_var(--color-marca)]" />} cambiar={cambiar} nueva={nueva} abrir={abrir} enfocar={setEnFoco} />}
         {vista === 'semana' && <Semana modo={modo} elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
           mover={(o, d) => cambiar(p => editar(p, o, { ...o, fecha: d.fecha, hora: d.hora, minutos: d.minutos }, 'dia'),
@@ -130,9 +135,10 @@ export default function App() {
           preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()} />}
         {vista === 'calendario' && <Calendario elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
         {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} cambiar={cambiar} />}
-        {vista === 'perfil' && <PantallaPerfil correo={nube.sesion?.user.email} estado={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
+        {vista === 'perfil' && <PantallaPerfil seccion={seccion} setSeccion={setSeccion} correo={nube.sesion?.user.email} estado={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
           editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))}
           voz={<AjustesVoz />}
+          avisos={<AjustesAvisos perfil={perfil} editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))} />}
           categorias={<Categorias plan={plan} cambiar={cambiar} />}
           cuenta={<Cuenta plan={plan} nube={nube} entrar={() => setEntrando(true)} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />} />}
         </div>
@@ -160,7 +166,7 @@ export default function App() {
           guardar={agregar} masOpciones={inicial => { setCargando(null); setEditando({ inicial, fecha: inicial.fecha }) }} />
       )}
       {editando && (
-        <Editor o={editando.o} inicial={editando.inicial} fecha={editando.fecha} categorias={plan.categorias} cerrar={() => setEditando(null)}
+        <Editor o={editando.o} inicial={editando.inicial} fecha={editando.fecha} categorias={plan.categorias} avisosDeSiempre={perfil.avisos} cerrar={() => setEditando(null)}
           guardar={(d, alcance) => {
             const { o } = editando
             if (!o) return agregar(d)
