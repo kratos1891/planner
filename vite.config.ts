@@ -33,7 +33,7 @@ export default defineConfig({
     tailwindcss(),
     enUnSoloArchivo,
     VitePWA({
-      // La versión nueva se usa en la próxima carga, sin recargar mientras se escribe
+      // La versión nueva se instala sola; Actualizacion.tsx decide cuándo recargar
       registerType: 'autoUpdate',
       injectRegister: 'script-defer',
       workbox: { skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/*-{latin-ext,cyrillic,cyrillic-ext,vietnamese,extra}-wght*'] },
