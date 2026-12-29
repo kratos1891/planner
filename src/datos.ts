@@ -1,4 +1,5 @@
-export type Categoria = { id: string; nombre: string; color: string }
+export type Categoria = { id: string; nombre: string; color: string; orden?: number }
+export type Sesion = { id: number; fecha: string; texto: string }
 
 export type Campos = {
   titulo: string
@@ -13,6 +14,7 @@ export type Actividad = Campos & {
   desde: string      // su día, o el primero de la rutina (AAAA-MM-DD)
   dias?: number[]    // 0 = domingo
   hasta?: string
+  orden?: number
 }
 
 // Lo que pasó con una actividad en un día puntual, sin tocar los demás días.
@@ -23,6 +25,8 @@ export type Planner = {
   actividades: Actividad[]
   registros: Record<string, Registro> // "id|fecha"
   categorias: Categoria[]
+  metas: Record<string, number> // veces por semana, por categoría
+  entrenos: Sesion[]
 }
 
 export type Ocurrencia = Campos & { actividad: Actividad; fecha: string; estado?: Estado }
@@ -45,8 +49,19 @@ export const plannerInicial: Planner = {
     { id: 'casa', nombre: 'Casa y trámites', color: paleta[4] },
     { id: 'salud', nombre: 'Salud', color: paleta[5] },
     { id: 'social', nombre: 'Social', color: paleta[6] },
-  ],
+  ].map((c, orden) => ({ ...c, orden })),
+  metas: { entreno: 3, estudio: 5, proyectos: 5 },
+  entrenos: [],
 }
+
+/** Rellena lo que le falte a datos guardados por una versión anterior. */
+export const completar = (p: Partial<Planner>): Planner => ({
+  actividades: (p.actividades ?? []).map((a, orden) => ({ orden, ...a })),
+  registros: p.registros ?? {},
+  categorias: (p.categorias ?? plannerInicial.categorias).map((c, orden) => ({ orden, ...c })),
+  metas: p.metas ?? plannerInicial.metas,
+  entrenos: p.entrenos ?? [],
+})
 
 // crypto.randomUUID no existe al abrir la app por http desde el celular
 export const nuevoId = () => {
@@ -87,7 +102,7 @@ export function delDia(p: Planner, fecha: string): Ocurrencia[] {
       return { ...camposDe(r?.campos ?? a), actividad: a, fecha, estado: r?.estado }
     })
     .filter(o => o.estado !== 'movida' && o.estado !== 'borrada')
-    .sort((a, b) => (a.hora ?? '99').localeCompare(b.hora ?? '99'))
+    .sort((a, b) => (a.hora ?? '99').localeCompare(b.hora ?? '99') || (a.actividad.orden ?? 0) - (b.actividad.orden ?? 0))
 }
 
 /** Lo que quedó sin respuesta en la última semana. Lo más viejo ya no se pregunta. */
@@ -103,7 +118,7 @@ export const alternar = (p: Planner, o: Ocurrencia) => marcar(p, o, o.estado ===
 
 export const crear = (p: Planner, { fecha, dias, ...campos }: Datos): Planner => ({
   ...p,
-  actividades: [...p.actividades, { ...camposDe(campos), id: nuevoId(), desde: fecha, dias: dias?.length ? dias : undefined }],
+  actividades: [...p.actividades, { ...camposDe(campos), id: nuevoId(), desde: fecha, dias: dias?.length ? dias : undefined, orden: Date.now() }],
 })
 
 const sinRegistros = (p: Planner, id: string, desde = '') =>
@@ -140,17 +155,14 @@ export function editar(p: Planner, o: Ocurrencia, datos: Datos, alcance: Alcance
     desde: datos.fecha,
     dias: datos.dias?.length ? datos.dias : undefined,
     hasta: datos.dias?.length ? a.hasta : undefined,
+    orden: a.orden,
   }
   const registros = { ...cortada.registros }
   for (const [k, r] of Object.entries(p.registros)) {
     const [id, f] = k.split('|')
     if (id === a.id && f >= o.fecha && r.estado && tocaEl(nueva, f)) registros[llave(nueva.id, f)] = { estado: r.estado }
   }
-  // Si empezó de cero se conserva su lugar en la lista
-  const lugar = p.actividades.findIndex(x => x.id === a.id)
-  const actividades = [...cortada.actividades]
-  actividades.splice(nueva.id === a.id ? lugar : lugar + 1, 0, nueva)
-  return { ...p, actividades, registros }
+  return { ...p, actividades: [...cortada.actividades, nueva], registros }
 }
 
 /** La rutina ya está ese día a la misma hora: pasarla no debe duplicarla. */
@@ -167,6 +179,7 @@ export function pasar(p: Planner, o: Ocurrencia, destino: string, hora?: string)
 export const borrarCategoria = (p: Planner, id: string): Planner => ({
   ...p,
   categorias: p.categorias.filter(c => c.id !== id),
+  metas: Object.fromEntries(Object.entries(p.metas).filter(([k]) => k !== id)),
   actividades: p.actividades.map(a => a.categoria === id ? { ...a, categoria: undefined } : a),
   registros: Object.fromEntries(Object.entries(p.registros).map(([k, r]) =>
     [k, r.campos?.categoria === id ? { ...r, campos: { ...r.campos, categoria: undefined } } : r])),
@@ -183,6 +196,7 @@ export function migrar(viejas: TareaVieja[], hoy: string): Planner {
       ...camposDe(t), id,
       desde: t.fecha ?? [...(t.hechas ?? []), ...(t.saltadas ?? []), hoy].sort()[0],
       dias: t.fecha ? undefined : t.dias ?? [0, 1, 2, 3, 4, 5, 6],
+      orden: p.actividades.length,
     })
     for (const f of t.saltadas ?? []) p.registros[llave(id, f)] = { estado: 'movida' }
     for (const f of t.hechas ?? []) p.registros[llave(id, f)] = { estado: 'hecha' }

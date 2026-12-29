@@ -1,0 +1,116 @@
+import { beforeEach, expect, it } from 'vitest'
+import { alternar, borrar, borrarCategoria, crear, delDia, plannerInicial, type Planner } from './datos'
+import { aplanar, armar, sincronizar, type Cambio, type Fila, type Guardado, type Remoto } from './sincronizar'
+
+const hoy = '2026-12-29'
+let filas: Map<string, Fila>, reloj: number, subidas: Cambio[][]
+
+const remoto: Remoto = {
+  traer: async desde => [...filas.values()].filter(f => !desde || f.actualizado >= desde)
+    .sort((a, b) => a.actualizado.localeCompare(b.actualizado)),
+  // como jsonb, no respeta el orden de las propiedades
+  subir: async cambios => {
+    subidas.push(cambios)
+    for (const c of cambios) {
+      const datos = c.datos && typeof c.datos === 'object'
+        ? Object.fromEntries(Object.entries(JSON.parse(JSON.stringify(c.datos))).reverse()) : c.datos
+      filas.set(c.clave, { clave: c.clave, datos, actualizado: new Date(reloj += 1000).toISOString() })
+    }
+  },
+}
+
+const aparato = (plan: Planner = plannerInicial) => {
+  let g: Guardado = { plan }
+  const almacen = { leer: () => g, cambiar: (f: (g: Guardado) => Guardado) => { g = f(g) } }
+  return {
+    editar: (f: (p: Planner) => Planner) => almacen.cambiar(x => ({ ...x, plan: f(x.plan) })),
+    sync: (r = remoto, usuario = 'yo') => sincronizar(almacen, r, usuario),
+    get plan() { return g.plan },
+    hoy: () => delDia(g.plan, hoy).map(o => [o.titulo, o.estado]),
+  }
+}
+const nueva = (titulo: string) => (p: Planner) => crear(p, { titulo, fecha: hoy })
+const marcar = (titulo: string) => (p: Planner) => alternar(p, delDia(p, hoy).find(o => o.titulo === titulo)!)
+
+beforeEach(() => { filas = new Map(); reloj = Date.parse('2026-12-29T00:00:00Z'); subidas = [] })
+
+it('aplanar y armar son inversas', () => {
+  const p = marcar('A')(nueva('A')(plannerInicial))
+  expect(armar(aplanar(p))).toEqual(p)
+})
+
+it('dos dispositivos terminan iguales', async () => {
+  const pc = aparato(), cel = aparato()
+  pc.editar(nueva('Desde la PC'))
+  cel.editar(nueva('Desde el celular'))
+  await pc.sync(); await cel.sync(); await pc.sync()
+  expect(pc.hoy().map(x => x[0]).sort()).toEqual(['Desde el celular', 'Desde la PC'])
+  expect(cel.hoy()).toEqual(pc.hoy())
+  cel.editar(marcar('Desde la PC'))
+  await cel.sync(); await pc.sync()
+  expect(pc.hoy()).toContainEqual(['Desde la PC', 'hecha'])
+})
+
+it('no sube nada si no hubo cambios', async () => {
+  const pc = aparato()
+  await pc.sync()
+  subidas = []
+  await pc.sync(); await pc.sync()
+  expect(subidas).toEqual([])
+})
+
+it('lo borrado se borra en el otro y no revive', async () => {
+  const pc = aparato(), cel = aparato()
+  pc.editar(nueva('A'))
+  await pc.sync(); await cel.sync()
+  cel.editar(p => borrar(p, delDia(p, hoy)[0], 'dia'))
+  await cel.sync(); await pc.sync(); await cel.sync()
+  expect(pc.hoy()).toEqual([])
+  expect(cel.hoy()).toEqual([])
+})
+
+it('desmarcar y volver a marcar enseguida no se pierde', async () => {
+  const pc = aparato()
+  pc.editar(nueva('A')); pc.editar(marcar('A')); await pc.sync()
+  pc.editar(marcar('A')); await pc.sync()
+  pc.editar(marcar('A')); await pc.sync()
+  expect(pc.hoy()).toEqual([['A', 'hecha']])
+})
+
+it('un cambio hecho mientras se baja no se pisa', async () => {
+  const pc = aparato(), cel = aparato()
+  pc.editar(nueva('A')); await pc.sync(); await cel.sync()
+  await cel.sync({ ...remoto, traer: async d => { const f = await remoto.traer(d); cel.editar(marcar('A')); return f } })
+  await pc.sync()
+  expect(pc.hoy()).toEqual([['A', 'hecha']])
+})
+
+it('un cambio sin internet se conserva y sube después', async () => {
+  const pc = aparato(), cel = aparato()
+  pc.editar(nueva('A')); await pc.sync(); await cel.sync()
+  cel.editar(marcar('A'))
+  await expect(cel.sync({ ...remoto, subir: async () => { throw new Error('sin red') } })).rejects.toThrow()
+  await cel.sync(); await pc.sync()
+  expect(pc.hoy()).toEqual([['A', 'hecha']])
+})
+
+it('un dispositivo nuevo respeta las categorías ya editadas', async () => {
+  const pc = aparato()
+  pc.editar(p => borrarCategoria(p, 'social'))
+  pc.editar(p => ({ ...p, categorias: p.categorias.map(c => c.id === 'ocio' ? { ...c, nombre: 'Juegos' } : c) }))
+  await pc.sync()
+  const cel = aparato()
+  await cel.sync()
+  expect(cel.plan.categorias.map(c => c.nombre)).toContain('Juegos')
+  await pc.sync()
+  expect(pc.plan).toEqual(cel.plan)
+})
+
+it('los datos de una cuenta no pasan a otra', async () => {
+  const pc = aparato()
+  pc.editar(nueva('Privado')); await pc.sync()
+  filas = new Map(); subidas = []
+  await pc.sync(remoto, 'otra')
+  expect(pc.hoy()).toEqual([])
+  expect(JSON.stringify(subidas)).not.toContain('Privado')
+})

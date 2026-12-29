@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { borrarCategoria, nuevoId, paleta, type Categoria, type Planner } from './datos'
 
 type Props = {
@@ -6,6 +6,7 @@ type Props = {
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
   tema: 'oscuro' | 'claro'
   setTema: (t: 'oscuro' | 'claro') => void
+  children: ReactNode
 }
 
 function Colores({ valor, elegir }: { valor: string; elegir: (c: string) => void }) {
@@ -19,7 +20,7 @@ function Colores({ valor, elegir }: { valor: string; elegir: (c: string) => void
   )
 }
 
-export default function Ajustes({ plan, cambiar, tema, setTema }: Props) {
+export default function Ajustes({ plan, cambiar, tema, setTema, children }: Props) {
   const [abierta, setAbierta] = useState<string | null>(null)
   const editar = (id: string, c: Partial<Categoria>) =>
     cambiar(p => ({ ...p, categorias: p.categorias.map(x => x.id === id ? { ...x, ...c } : x) }))
@@ -31,7 +32,7 @@ export default function Ajustes({ plan, cambiar, tema, setTema }: Props) {
     cambiar(p => ({
       ...p,
       categorias: [...p.categorias, {
-        id: nuevoId(), nombre,
+        id: nuevoId(), nombre, orden: Date.now(),
         color: paleta.find(c => !p.categorias.some(x => x.color === c)) ?? paleta[p.categorias.length % paleta.length],
       }],
     }))
@@ -78,6 +79,7 @@ export default function Ajustes({ plan, cambiar, tema, setTema }: Props) {
             className={`boton capitalize ${tema === t ? 'border-acento bg-acento/15 font-bold' : ''}`}>{t}</button>
         ))}
       </div>
+      {children}
     </>
   )
 }

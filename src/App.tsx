@@ -1,24 +1,24 @@
 import { useEffect, useState } from 'react'
 import Ajustes from './Ajustes'
+import Cuenta, { textoEstado } from './Cuenta'
+import Entrada from './Entrada'
 import Calendario from './Calendario'
 import Editor from './Editor'
 import Hoy from './Hoy'
 import Progreso from './Progreso'
 import Temporizador from './Temporizador'
+import { cambiar as guardar, useAlmacen } from './almacen'
 import { useGuardado } from './useGuardado'
-import { borrar, clave, crear, editar, migrar, plannerInicial, type Ocurrencia, type Planner } from './datos'
+import { useNube } from './useNube'
+import { borrar, clave, crear, editar, type Ocurrencia, type Planner } from './datos'
 
 const vistas = ['hoy', 'calendario', 'progreso', 'ajustes'] as const
 
-const inicial = (): Planner => {
-  try {
-    const viejas = localStorage.getItem('planner-tareas')
-    return viejas ? migrar(JSON.parse(viejas), clave(new Date())) : plannerInicial
-  } catch { return plannerInicial }
-}
-
 export default function App() {
-  const [plan, setPlan, fallo] = useGuardado<Planner>('planner-v2', inicial)
+  const { guardado, fallo } = useAlmacen()
+  const { plan } = guardado
+  const nube = useNube(plan)
+  const [sinCuenta, setSinCuenta] = useGuardado('planner-sin-cuenta', false)
   const [tema, setTema] = useGuardado<'oscuro' | 'claro'>('planner-tema', 'oscuro')
   const [vista, setVista] = useState<(typeof vistas)[number]>('hoy')
   const [dia, setDia] = useState(new Date())
@@ -27,6 +27,8 @@ export default function App() {
   const [aviso, setAviso] = useState<{ texto: string; previo: Planner } | null>(null)
   const [ahora, setAhora] = useState(new Date())
   const hoy = clave(ahora)
+
+  useEffect(() => { if (nube.sesion) setSinCuenta(false) }, [nube.sesion, setSinCuenta])
 
   useEffect(() => {
     const tic = () => setAhora(new Date())
@@ -48,7 +50,7 @@ export default function App() {
 
   const cambiar = (f: (p: Planner) => Planner, texto?: string) => {
     setAviso(texto ? { texto, previo: plan } : null)
-    setPlan(f)
+    guardar(g => ({ ...g, plan: f(g.plan) }))
   }
   const fechaNueva = vista === 'calendario' ? clave(dia) : hoy
   const nueva = (fecha = fechaNueva) => setEditando({ fecha })
@@ -65,6 +67,12 @@ export default function App() {
     return () => removeEventListener('keydown', tecla)
   }, [fechaNueva])
 
+  // Quien ya entró en este dispositivo sigue viendo sus datos aunque no haya internet
+  const vencida = nube.disponible && !!guardado.nube && nube.sesion === null
+  if (nube.disponible && !nube.sesion && !guardado.nube && !sinCuenta) {
+    return nube.sesion === undefined ? null : <Entrada entrar={nube.entrar} sinCuenta={() => setSinCuenta(true)} />
+  }
+
   return (
     <div className="min-h-dvh md:flex">
       {/* Barra lateral en PC, barra inferior en celular */}
@@ -78,14 +86,23 @@ export default function App() {
             {v}
           </button>
         ))}
+        {nube.sesion && <p className="mt-auto hidden px-4 text-sm text-suave md:block">{textoEstado[nube.estado]}</p>}
       </nav>
 
       <main className="mx-auto w-full max-w-2xl min-w-0 px-4 pt-8 pb-48 md:px-8 md:pb-24">
         {fallo && <p role="alert" className="mb-6 rounded-2xl border border-acento p-4">No se puede guardar en este navegador. Lo que cargues se pierde al cerrar.</p>}
+        {vencida && (
+          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
+            <p className="mr-auto">Tus cambios se guardan acá, pero no se sincronizan.</p>
+            <button onClick={() => void nube.entrar()} className="boton">Volver a entrar</button>
+          </div>
+        )}
         {vista === 'hoy' && <Hoy plan={plan} ahora={ahora} cambiar={cambiar} nueva={() => nueva()} abrir={abrir} enfocar={setEnFoco} />}
         {vista === 'calendario' && <Calendario plan={plan} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
-        {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} />}
-        {vista === 'ajustes' && <Ajustes plan={plan} cambiar={cambiar} tema={tema} setTema={setTema} />}
+        {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} cambiar={cambiar} />}
+        {vista === 'ajustes' && <Ajustes plan={plan} cambiar={cambiar} tema={tema} setTema={setTema}>
+          <Cuenta plan={plan} nube={nube} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />
+        </Ajustes>}
       </main>
 
       {(vista === 'hoy' || vista === 'calendario') && (
@@ -96,7 +113,7 @@ export default function App() {
       {aviso && (
         <div role="status" className="entra fixed bottom-20 left-4 z-30 flex max-w-[calc(100%-6.5rem)] items-center gap-4 rounded-2xl border border-linea bg-panel px-4 py-3 shadow-xl md:bottom-6 md:left-62">
           <span className="min-w-0">{aviso.texto}</span>
-          <button className="font-bold text-acento" onClick={() => { setPlan(aviso.previo); setAviso(null) }}>Deshacer</button>
+          <button className="font-bold text-acento" onClick={() => cambiar(() => aviso.previo)}>Deshacer</button>
         </div>
       )}
 

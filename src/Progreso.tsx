@@ -1,12 +1,8 @@
 import type { FormEvent } from 'react'
 import { clave, delDia, sumarDias, type Planner } from './datos'
-import { useGuardado } from './useGuardado'
 
-type Sesion = { id: number; fecha: string; texto: string }
-
-export default function Progreso({ plan, hoy }: { plan: Planner; hoy: string }) {
-  const [metas, setMetas] = useGuardado<Record<string, number>>('planner-metas', { entreno: 3, estudio: 5, proyectos: 5, ocio: 0 })
-  const [sesiones, setSesiones] = useGuardado<Sesion[]>('planner-entrenos', [])
+export default function Progreso({ plan, hoy, cambiar }: { plan: Planner; hoy: string; cambiar: (f: (p: Planner) => Planner, aviso?: string) => void }) {
+  const { metas, entrenos: sesiones } = plan
 
   const lunes = sumarDias(hoy, -((new Date(`${hoy}T12:00`).getDay() + 6) % 7))
   const hechas = Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i))
@@ -16,7 +12,7 @@ export default function Progreso({ plan, hoy }: { plan: Planner; hoy: string }) 
     e.preventDefault()
     const texto = String(new FormData(e.currentTarget).get('texto')).trim()
     if (!texto) return
-    setSesiones([{ id: Date.now(), fecha: clave(new Date()), texto }, ...sesiones])
+    cambiar(p => ({ ...p, entrenos: [{ id: Date.now(), fecha: clave(new Date()), texto }, ...p.entrenos] }))
     e.currentTarget.reset()
   }
 
@@ -41,7 +37,7 @@ export default function Progreso({ plan, hoy }: { plan: Planner; hoy: string }) 
               <label className="text-sm text-suave">
                 {de.length} de{' '}
                 <input type="number" min="0" value={meta} aria-label={`Meta semanal de ${c.nombre}`}
-                  onChange={e => setMetas({ ...metas, [k]: Number(e.target.value) })}
+                  onChange={e => cambiar(p => ({ ...p, metas: { ...p.metas, [k]: Number(e.target.value) } }))}
                   className="w-14 rounded border border-linea bg-fondo px-2 text-texto" />{' '}veces
               </label>
             </li>
@@ -61,7 +57,7 @@ export default function Progreso({ plan, hoy }: { plan: Planner; hoy: string }) 
             <span className="text-sm tabular-nums text-suave">{s.fecha.slice(5).split('-').reverse().join('/')}</span>
             <span className="mr-auto">{s.texto}</span>
             <button aria-label="Borrar registro" className="text-suave"
-              onClick={() => setSesiones(sesiones.filter(x => x.id !== s.id))}>✕</button>
+              onClick={() => cambiar(p => ({ ...p, entrenos: p.entrenos.filter(x => x.id !== s.id) }), 'Registro borrado')}>✕</button>
           </li>
         ))}
       </ul>

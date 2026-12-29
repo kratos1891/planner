@@ -1,7 +1,8 @@
 @import "tailwindcss";
+@import "@fontsource-variable/figtree";
 
 @theme {
-  --font-sans: "Figtree", system-ui, sans-serif;
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
   --color-fondo: #14171f;
   --color-panel: #1c212c;
   --color-linea: #2b3241;
