@@ -1,5 +1,5 @@
 import {
-  alternar, bandeja, borrar, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, numeros, sinResolver, sumarDias, textoDias,
+  alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, numeros, sinResolver, sumarDias, textoDias,
   type Datos, type Ocurrencia, type Planner,
 } from './datos'
 import { interpretar, simple } from './frase'
@@ -206,7 +206,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
       const hora = destino.hora ?? o.hora, fecha = destino.fecha ?? (o.fecha || hoy)
       return {
         texto: `Pasé ${o.titulo} para ${cuando(fecha, hoy)}${hora ? ` a ${horaHablada(hora)}` : ''}.`,
-        cambio: q => editar(q, o, { titulo: o.titulo, categoria: o.categoria, minutos: destino.minutos ?? o.minutos, hora, fecha }, 'dia'),
+        cambio: q => editar(q, o, { ...camposDe(o), minutos: destino.minutos ?? o.minutos, hora, fecha }, 'dia'),
         aviso: `Movida: ${o.titulo}`,
         ultima: o.actividad.dias ? undefined : { id: o.actividad.id, fecha },
       }

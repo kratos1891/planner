@@ -1,4 +1,4 @@
-import { alternar, bandeja, borrar, crear, delDia, editar, hacerHoy, nombreDia, sumarDias, type Ocurrencia, type Planner } from './datos'
+import { alternar, bandeja, borrar, camposDe, crear, delDia, editar, hacerHoy, nombreDia, sumarDias, type Ocurrencia, type Planner } from './datos'
 import { vistas, type Vista } from './Navegacion'
 
 /** Lo que devuelve el modelo. Nada de esto se da por bueno sin revisarlo. */
@@ -48,7 +48,7 @@ export function preparar(acciones: unknown, refs: Map<string, Ocurrencia>, p: Pl
     else if (a.tipo === 'cambiar') {
       const h = hora(a.hora) ?? o.hora
       pasos.push(q => editar(q, o, {
-        titulo: titulo(a.titulo) ?? o.titulo, categoria: categoria ?? o.categoria, hora: h, minutos: minutos(a.minutos) ?? o.minutos,
+        ...camposDe(o), titulo: titulo(a.titulo) ?? o.titulo, categoria: categoria ?? o.categoria, hora: h, minutos: minutos(a.minutos) ?? o.minutos,
         fecha: dia(a.fecha) ?? (o.fecha || (h ? hoy : '')),
       }, 'dia'))
     } else continue

@@ -49,6 +49,8 @@ export default function CargaRapida({ fecha, hora, hoy, categorias, guardar, mas
           ) : <span className={dato}>{cuando(d.fecha, hoy)}</span>)}
           {conHora && <span className={dato}>{conHora}</span>}
           {r.minutos && <span className={dato}>{textoMinutos(r.minutos)}</span>}
+          {r.prioridad && <span className={dato}>⚡ Alta prioridad</span>}
+          {r.enlace && <span className={`${dato} max-w-60 truncate first-letter:lowercase`}>{r.enlace}</span>}
           {c && <span className={dato}><span className="mr-1.5 inline-block size-2.5 rounded-full" style={{ background: c.color }} />{c.nombre}</span>}
         </div>
         <p className="mt-3 text-sm text-suave">

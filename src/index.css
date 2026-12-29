@@ -5,20 +5,29 @@
 
 @theme {
   --font-sans: var(--letra, "Figtree Variable"), system-ui, sans-serif;
-  --color-fondo: #14171f;
-  --color-panel: #1c212c;
-  --color-linea: #2b3241;
-  --color-texto: #e8eaf0;
-  --color-suave: #98a0b4;
+  --color-fondo: #0c1220;
+  --color-panel: #182130;
+  --color-linea: #2d384b;
+  --color-texto: #eef1f8;
+  --color-suave: #98a3b8;
   --color-acento: #8aa2ff;
+  --color-marca: #3f66ea;
+  --color-ficha: #1f2a3b;
+  --color-alerta: #ff9a9a;
 }
 
 /* El color elegido conserva su tono; la luminosidad la fija el tema para que siempre se lea. */
-:root { color-scheme: dark; --color-acento: oklch(from var(--elegido, #8aa2ff) max(l, .74) c h); }
+:root {
+  color-scheme: dark; --tinta: 60%;
+  --color-acento: oklch(from var(--elegido, #8aa2ff) max(l, .74) c h);
+  --color-marca: oklch(from var(--elegido, #8aa2ff) .55 max(c, .17) calc(h - 12));
+  --color-ficha: color-mix(in oklab, var(--color-panel) 82%, var(--color-suave) 9%);
+  --degrade: linear-gradient(90deg, var(--color-marca), oklch(from var(--color-marca) .58 .2 calc(h + 40)));
+}
 :root[data-tema="negro"] { --color-fondo: #000; --color-panel: #101114; --color-linea: #26282e; --color-texto: #f0f1f4; --color-suave: #9a9ea8; }
 :root[data-tema="bosque"] { --color-fondo: #0f1714; --color-panel: #17221d; --color-linea: #27362f; --color-texto: #e6efe9; --color-suave: #93a69b; }
 :root[data-tema="ciruela"] { --color-fondo: #1a1320; --color-panel: #251b2e; --color-linea: #3a2c46; --color-texto: #f1e9f5; --color-suave: #ab9bb5; }
-:root:is([data-tema="claro"], [data-tema="arena"]) { color-scheme: light; --color-acento: oklch(from var(--elegido, #8aa2ff) .5 c h); }
+:root:is([data-tema="claro"], [data-tema="arena"]) { color-scheme: light; --tinta: 35%; --color-alerta: #b3261e; --color-acento: oklch(from var(--elegido, #8aa2ff) .5 c h); }
 :root[data-tema="claro"] { --color-fondo: #f5f6fa; --color-panel: #fff; --color-linea: #d9dde8; --color-texto: #1b2030; --color-suave: #5b6478; }
 :root[data-tema="arena"] { --color-fondo: #f4efe6; --color-panel: #fffdf8; --color-linea: #e0d7c6; --color-texto: #2a241a; --color-suave: #6c6250; }
 
@@ -33,6 +42,11 @@
   html { background: var(--color-fondo); }
   body { @apply text-texto font-sans antialiased; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+  [data-fondo="liso"]:is([data-tema="noche"], [data-tema="negro"]) body::before {
+    background:
+      radial-gradient(60rem 34rem at 100% 0, oklch(from var(--color-marca) .5 .13 calc(h + 12) / .2), transparent 70%),
+      radial-gradient(50rem 30rem at 25% 100%, oklch(from var(--color-marca) .5 .1 h / .1), transparent 70%);
+  }
   [data-fondo="aurora"] body::before {
     inset: -20%;
     background:
@@ -62,7 +76,15 @@
 @layer components {
   .campo { @apply w-full min-w-0 rounded-xl border border-linea bg-fondo px-3 py-2.5 text-base; }
   .boton { @apply rounded-xl border border-linea bg-panel px-4 py-2.5 font-medium hover:border-acento; transition: border-color .15s, scale .12s; }
-  .boton-fuerte { @apply rounded-xl border border-acento bg-acento px-4 py-2.5 font-bold text-fondo hover:opacity-90; transition: opacity .15s, scale .12s; }
+  .boton-fuerte { @apply rounded-xl px-4 py-2.5 font-bold text-white hover:brightness-110 disabled:opacity-60; background: var(--degrade); box-shadow: 0 4px 18px -6px var(--color-marca); transition: filter .15s, scale .12s; }
+  .boton-marca, .degrade { background: var(--degrade); }
+  .marca { background: var(--color-marca); }
+  .tarjeta { @apply min-w-0 rounded-2xl border border-linea p-4; background: linear-gradient(160deg, color-mix(in oklab, var(--color-panel) 94%, var(--color-suave) 6%), var(--color-panel)); box-shadow: 0 12px 30px -18px #0007; }
+  /* El color de la categoría, oscurecido lo justo para que el texto blanco se lea */
+  .bloque { --base: oklch(from var(--tono) .53 max(c, .1) h); background: linear-gradient(100deg, oklch(from var(--base) .48 c h), var(--base)); border-color: var(--tono); box-shadow: 0 2px 14px -4px var(--base); }
+  .bloque:hover { filter: brightness(1.12); }
+  .pregunta { border: 2px solid transparent; background: linear-gradient(var(--color-panel), var(--color-panel)) padding-box, linear-gradient(90deg, #45b5e0, #6f6ff0, #a050d8) border-box; box-shadow: 0 0 18px -6px #6f6ff0; }
+  .pregunta:focus-within { box-shadow: 0 0 22px -2px #6f6ff0; }
   .elegible { @apply rounded-xl border border-linea bg-panel px-3 py-2.5 text-suave hover:border-suave aria-pressed:border-acento aria-pressed:bg-acento/15 aria-pressed:font-bold aria-pressed:text-texto; transition: background .2s, border-color .2s, scale .12s; }
 }
 

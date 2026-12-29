@@ -50,6 +50,9 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[])
     r.categoria = c.id
   })
 
+  sacar('(?:\\b(?:con )?(?:prioridad alta|alta prioridad)\\b|\\burgente\\b|(?:^|\\s)!+(?=\\s|$))', () => { r.prioridad = 'alta' })
+  sacar('\\bhttps?://\\S+', m => { r.enlace = texto.slice(n.length === texto.length ? m.index : texto.search(/https?:/i)).split(/\s/)[0] })
+
   // Repetición
   void (
     sacar('\\b(?:todos los dias|cada dia|a diario|diariamente)\\b', () => { r.dias = [0, 1, 2, 3, 4, 5, 6] })

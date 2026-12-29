@@ -36,3 +36,9 @@ it.each([
   ['pagar 15/13', ['Pagar 15/13', _, _, _, _, _]],
   ['mañana', ['mañana', _, _, _, _, _]],
 ])('%s', (texto, esperado) => expect(v(texto)).toEqual(esperado))
+
+it('entiende la prioridad y el enlace', () => {
+  expect(interpretar('reunión mañana 14:00 1h urgente https://meet.google.com/aBc-De', hoy, [])).toMatchObject(
+    { titulo: 'Reunión', hora: '14:00', minutos: 60, prioridad: 'alta', enlace: 'https://meet.google.com/aBc-De' })
+  expect(interpretar('pagar la luz !', hoy, [])).toMatchObject({ titulo: 'Pagar la luz', prioridad: 'alta' })
+})

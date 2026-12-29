@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from 'react'
 import { responder, saludo, type Ultima } from './asistente'
 import type { Planner } from './datos'
 import { agenda, preparar } from './libre'
-import type { Vista } from './Navegacion'
+import { Microfono, type Vista } from './Navegacion'
 import { pedirAsistente } from './useNube'
 import { callar, conGroq, decir, escuchar, habilitarSonido, leerAjustes, puedeEscuchar, revisarGroq, type Escucha } from './voz'
 
@@ -31,9 +31,11 @@ const problemas: Record<string, string> = {
   network: 'El dictado del navegador necesita internet.',
   'sin-soporte': 'Este navegador no puede escuchar. Podés escribirme acá abajo.',
 }
+export type Mando = { hablar: () => void; preguntar: (texto: string) => void }
+
 const cada = 30 * 60_000 // no repite el saludo al recargar
 
-export default function Asistente({ plan, ahora, hoy, nombre, listo, usuario, conBoton, ir, cambiar, deshacer }: Props) {
+export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, nombre, listo, usuario, conBoton, ir, cambiar, deshacer }, mando) {
   const [abierto, setAbierto] = useState(false)
   const [estado, setEstado] = useState<Estado>('quieto')
   const [dicho, setDicho] = useState('')
@@ -161,26 +163,32 @@ export default function Asistente({ plan, ahora, hoy, nombre, listo, usuario, co
   }, [listo])
   useEffect(() => () => { escucha.current?.cancelar(); callar() }, [])
 
+  const escribir = (texto: string) => {
+    parar()
+    habilitarSonido()
+    setAbierto(true)
+    void atender(texto)
+  }
+  useImperativeHandle(mando, () => ({ hablar: () => void hablar(), preguntar: escribir }))
+
   const enviar = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const campo = e.currentTarget.elements.namedItem('pedido') as HTMLInputElement
     const texto = campo.value.trim()
     if (!texto) return
     campo.value = ''
-    parar()
-    habilitarSonido()
-    void atender(texto)
+    escribir(texto)
   }
 
   return (
     <>
       <button onClick={() => void hablar()} aria-label={estado === 'escuchando' ? 'Terminar de hablar' : 'Hablarle al planner'} title="Hablar (V)"
-        className={`fixed bottom-20 z-30 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full border shadow-xl md:right-6 md:bottom-6 ${conBoton ? 'right-21' : 'right-4'} ${estado === 'escuchando' ? 'border-acento bg-acento text-fondo' : 'border-acento bg-panel text-acento'}`}>
+        className={`fixed bottom-20 z-30 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full border shadow-xl md:hidden ${conBoton ? 'right-21' : 'right-4'} ${estado === 'escuchando' ? 'border-acento bg-acento text-fondo' : 'border-acento bg-panel text-acento'}`}>
         {estado === 'escuchando' && <span className="oyendo absolute inset-0 rounded-full bg-acento" />}
-        <svg viewBox="0 0 24 24" className="relative size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" /></svg>
+        <Microfono />
       </button>
       {abierto && (
-        <section aria-label="Asistente" className="entra fixed inset-x-4 bottom-37 z-30 mb-[env(safe-area-inset-bottom)] rounded-3xl border border-linea bg-panel p-4 shadow-2xl md:left-auto md:right-6 md:bottom-23 md:w-96">
+        <section aria-label="Asistente" className="entra fixed inset-x-4 bottom-37 z-30 mb-[env(safe-area-inset-bottom)] rounded-3xl border border-linea bg-panel p-4 shadow-2xl md:left-auto md:right-6 md:bottom-20 md:w-96">
           <div className="flex items-start gap-3">
             <p role="status" className="min-h-6 flex-1 text-sm font-bold text-acento">{textos[estado]}</p>
             {(estado === 'hablando' || estado === 'pensando') && <button onClick={parar} className="text-sm text-suave underline underline-offset-4">Callar</button>}
@@ -197,4 +205,4 @@ export default function Asistente({ plan, ahora, hoy, nombre, listo, usuario, co
       )}
     </>
   )
-}
+})

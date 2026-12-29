@@ -18,6 +18,7 @@ export default function Editor({ o, inicial, fecha, categorias, guardar, borrar,
   const { hoja, salir } = useHoja(cerrar)
   const [categoria, setCategoria] = useState((o ?? inicial)?.categoria)
   const [dias, setDias] = useState<number[]>(o?.actividad.dias ?? inicial?.dias ?? [])
+  const [prioridad, setPrioridad] = useState((o ?? inicial)?.prioridad)
   const [alcance, setAlcance] = useState<Alcance>('dia')
   const esRutina = !!o?.actividad.dias
   const soloDia = esRutina && alcance === 'dia'
@@ -30,6 +31,8 @@ export default function Editor({ o, inicial, fecha, categorias, guardar, borrar,
     guardar({
       titulo,
       categoria,
+      prioridad,
+      enlace: String(d.get('enlace')).trim() || undefined,
       fecha: String(d.get('fecha')),
       hora: String(d.get('hora')) || undefined,
       minutos: Number(d.get('minutos')) || undefined,
@@ -81,6 +84,11 @@ export default function Editor({ o, inicial, fecha, categorias, guardar, borrar,
           </div>
         </fieldset>
 
+        <button type="button" aria-pressed={prioridad === 'alta'} onClick={() => setPrioridad(prioridad ? undefined : 'alta')} className={chip(prioridad === 'alta')}>⚡ Alta prioridad</button>
+        <label className="block text-sm text-suave">Enlace (opcional)
+          <input name="enlace" type="url" pattern="https?://.+" maxLength={500} defaultValue={(o ?? inicial)?.enlace} placeholder="https://meet.google.com/…" className="campo mt-1 text-texto" />
+        </label>
+
         {!soloDia && (
           <fieldset>
             <legend className="mb-2 text-sm text-suave">Se repite (opcional)</legend>
@@ -96,7 +104,7 @@ export default function Editor({ o, inicial, fecha, categorias, guardar, borrar,
           </fieldset>
         )}
 
-        <div className="flex gap-2 pt-1">
+        <div className="sticky -bottom-5 -mx-5 -mb-5 flex gap-2 border-t border-linea bg-panel px-5 py-3">
           {o && <button type="button" onClick={() => borrar(alcance)} className="boton">Borrar</button>}
           <button type="button" onClick={() => void salir()} className="boton ml-auto">Cancelar</button>
           <button className="boton-fuerte">Guardar</button>

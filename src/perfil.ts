@@ -1,6 +1,6 @@
 export const temas = {
-  auto: { nombre: 'Automático', colores: ['#14171f', '#f5f6fa'] },
-  noche: { nombre: 'Noche', colores: ['#14171f', '#2b3241'] },
+  auto: { nombre: 'Automático', colores: ['#0c1220', '#f5f6fa'] },
+  noche: { nombre: 'Noche', colores: ['#0c1220', '#2d384b'] },
   negro: { nombre: 'Negro', colores: ['#000000', '#26282e'] },
   bosque: { nombre: 'Bosque', colores: ['#0f1714', '#27362f'] },
   ciruela: { nombre: 'Ciruela', colores: ['#1a1320', '#3a2c46'] },

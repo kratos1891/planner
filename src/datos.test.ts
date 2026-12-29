@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { acomodar } from './semana'
-import { alternar, bandeja, borrar, borrarCategoria, crear, delDia, editar, hacerHoy, marcar, migrar, numeros, pasar, plannerInicial, sinResolver, textoDias, textoMinutos, type Planner } from './datos'
+import { alternar, bandeja, borrar, borrarCategoria, crear, delDia, editar, habitos, hacerHoy, marcar, migrar, numeroDeSemana, numeros, pasar, plannerInicial, sinResolver, textoDias, textoMinutos, type Planner } from './datos'
 
 const lun = '2026-12-28', mar = '2026-12-29', mie = '2026-12-30', jue = '2026-12-31'
 const todos = [0, 1, 2, 3, 4, 5, 6]
@@ -112,4 +112,19 @@ it('la semana reparte en columnas solo lo que se superpone', () => {
 it('escribe días y duraciones como se dicen', () => {
   expect([textoDias([1, 3, 0]), textoDias([1, 2, 3, 4, 5]), textoMinutos(90), textoMinutos(20), textoMinutos(120)])
     .toEqual(['los lunes, miércoles y domingos', 'lunes a viernes', '1 h 30 min', '20 min', '2 h'])
+})
+
+it('hábitos: marca en racha lo que siguió a otra vez cumplida', () => {
+  let p = crear(plannerInicial, { titulo: 'Leer', fecha: '2026-12-21', dias: todos })
+  for (const f of ['2026-12-27', lun, mie]) p = alternar(p, delDia(p, f)[0])
+  const [h] = habitos(p, mie)
+  expect(h.dias.slice(0, 3).map(d => [d.o?.estado, d.enRacha])).toEqual([['hecha', true], [undefined, false], ['hecha', false]])
+  expect(habitos(suelta, mie)).toEqual([])
+})
+it('numera las semanas como el calendario', () => {
+  expect(['2026-12-28', '2027-01-03', '2027-01-04', '2026-01-01'].map(numeroDeSemana)).toEqual([53, 53, 1, 1])
+})
+it('mover no pierde la prioridad ni el enlace', () => {
+  const p = crear(plannerInicial, { titulo: 'Reunión', fecha: lun, prioridad: 'alta', enlace: 'https://meet.google.com/x' })
+  expect(delDia(pasar(p, delDia(p, lun)[0], mar), mar)[0]).toMatchObject({ prioridad: 'alta', enlace: 'https://meet.google.com/x' })
 })

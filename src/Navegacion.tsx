@@ -4,7 +4,7 @@ export const vistas = ['hoy', 'semana', 'bandeja', 'calendario', 'progreso', 'pe
 export type Vista = (typeof vistas)[number]
 
 const iconos: Record<Vista, ReactNode> = {
-  hoy: <><path d="M4 6h16M4 12h9M4 18h6" /><path d="m14 17 2.5 2.5L21 14" /></>,
+  hoy: <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="m9 15 2 2 4-4" /></>,
   semana: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><path d="M9.2 4.5v15M14.8 4.5v15" /></>,
   bandeja: <><path d="M4 13.5 6.5 5h11L20 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20" /></>,
   calendario: <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
@@ -12,35 +12,61 @@ const iconos: Record<Vista, ReactNode> = {
   perfil: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6" /></>,
 }
 
-type Props = { vista: Vista; ir: (v: Vista) => void; nueva: () => void; pie?: string; enBandeja: number }
+const largos: Partial<Record<Vista, string>> = { progreso: 'Progreso & Estadísticas', perfil: 'Perfil & Ajustes' }
+
+type Props = {
+  vista: Vista
+  ir: (v: Vista) => void
+  nueva: () => void
+  hablar: () => void
+  pie?: { texto: string; bien: boolean }
+  cuentas: Partial<Record<Vista, number>> // lo que falta hacer en cada pantalla
+}
 
 /** Barra lateral en PC, barra inferior en celular. La marca se desliza hasta la pantalla elegida. */
-export default function Navegacion({ vista, ir, nueva, pie, enBandeja }: Props) {
+export default function Navegacion({ vista, ir, nueva, hablar, pie, cuentas }: Props) {
   return (
     <nav style={{ '--i': vistas.indexOf(vista) } as React.CSSProperties}
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-linea bg-fondo/90 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-t-0 md:border-r md:p-4">
-      <p className="mb-5 hidden items-center gap-3 px-1 text-xl font-bold md:flex">
-        <img src={`${import.meta.env.BASE_URL}icono-192.png`} alt="" className="size-10 rounded-[22%]" />Planner
-      </p>
-      <button onClick={nueva} className="boton-fuerte mb-4 hidden justify-between md:flex">
-        Nueva actividad <kbd className="font-sans opacity-70">Q</kbd>
-      </button>
-      <div className="relative grid grid-cols-6 md:grid-cols-1">
-        <span aria-hidden="true" className="absolute top-0 left-0 h-full w-1/6 translate-x-[calc(var(--i)*100%)] rounded-2xl bg-acento/15 transition-transform duration-300 ease-out md:h-1/6 md:w-full md:translate-x-0 md:translate-y-[calc(var(--i)*100%)]" />
-        {vistas.map(v => (
-          <button key={v} onClick={() => ir(v)} aria-current={vista === v ? 'page' : undefined}
-            className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.65rem] capitalize md:flex-row md:justify-start md:gap-3 md:px-4 md:text-base ${vista === v ? 'font-bold text-acento' : 'text-suave hover:text-texto'}`}>
-            <svg viewBox="0 0 24 24" className="size-5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{iconos[v]}</svg>
-            {v}
-            {v === 'bandeja' && enBandeja > 0 && (
-              <span className="absolute top-0.5 left-[calc(50%+0.4rem)] min-w-4 rounded-full bg-acento px-1 text-center font-bold text-fondo md:static md:ml-auto md:min-w-6 md:text-sm">
-                <span className="sr-only">, </span>{enBandeja}
-              </span>
-            )}
-          </button>
-        ))}
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-linea bg-fondo/90 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-t-0 md:border-r md:bg-panel/45 md:p-0">
+      <div className="md:p-3.5">
+        <p className="mt-1 mb-5 hidden items-center gap-2 pl-1 text-xl font-bold md:flex">
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" className="w-9" />Planner
+          <span className="ml-auto rounded-full border border-linea bg-panel px-2 py-0.5 text-xs font-medium text-suave">v1.4</span>
+        </p>
+        <button onClick={nueva} className="boton-fuerte mb-5 hidden w-full items-center gap-2 px-3 text-sm md:flex">
+          <span aria-hidden="true" className="text-xl leading-none font-normal">+</span>Nueva actividad <kbd className="ml-auto rounded-md bg-white/20 px-1.5 py-0.5 font-sans text-xs">N</kbd>
+        </button>
+        <div className="relative grid auto-rows-fr grid-cols-6 md:grid-cols-1">
+          <span aria-hidden="true" className="marca absolute top-0 left-0 h-full w-1/6 translate-x-[calc(var(--i)*100%)] rounded-xl transition-transform duration-300 ease-out md:h-1/6 md:w-full md:translate-x-0 md:translate-y-[calc(var(--i)*100%)]" />
+          {vistas.map(v => {
+            const n = cuentas[v] ?? 0
+            return (
+              <button key={v} onClick={() => ir(v)} aria-current={vista === v ? 'page' : undefined}
+                className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.65rem] md:min-h-10 md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-sm ${vista === v ? 'font-bold text-white' : 'text-suave hover:text-texto'}`}>
+                <svg viewBox="0 0 24 24" className="size-5.5 shrink-0 md:size-4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{iconos[v]}</svg>
+                <span className={`capitalize ${largos[v] ? 'md:hidden' : ''}`}>{v}</span>
+                {largos[v] && <span className="hidden text-left text-[0.82rem] whitespace-nowrap md:inline">{largos[v]}</span>}
+                {n > 0 && (
+                  <span className={`absolute top-0.5 left-[calc(50%+0.4rem)] min-w-4 rounded-full px-1 text-center font-bold md:static md:ml-auto md:min-w-6 md:py-0.5 md:text-xs ${vista === v ? 'bg-white text-[#24408f]' : 'bg-linea text-texto'}`}>
+                    <span className="sr-only">, faltan </span>{n > 99 ? '99+' : n}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
       </div>
-      {pie && <p className="mt-auto hidden px-4 text-sm text-suave md:block">{pie}</p>}
+      <button onClick={hablar} aria-label="Hablarle al planner" title="Hablar (V)"
+        className="mx-auto mt-auto mb-7 hidden size-12 place-items-center rounded-full border border-marca text-acento shadow-[0_0_18px_-4px_var(--color-marca)] hover:bg-marca/20 md:grid"><Microfono /></button>
+      {pie && (
+        <p className="hidden items-center gap-2 border-t border-linea px-4 py-3.5 text-xs text-suave md:flex">
+          <span aria-hidden="true" className={`grid size-4 shrink-0 place-items-center rounded-full text-[0.6rem] font-bold text-[#08160f] ${pie.bien ? 'bg-[#3fc380]' : 'bg-[#e8b84a]'}`}>{pie.bien ? '✓' : '…'}</span>{pie.texto}
+        </p>
+      )}
     </nav>
   )
 }
+
+export const Microfono = () => (
+  <svg viewBox="0 0 24 24" className="relative size-5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg>
+)

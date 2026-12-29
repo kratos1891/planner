@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Avatar from './Avatar'
 import Categorias from './Categorias'
 import Cuenta, { textoEstado } from './Cuenta'
 import Entrada from './Entrada'
-import Asistente from './Asistente'
+import Asistente, { type Mando } from './Asistente'
 import AjustesVoz from './AjustesVoz'
 import Bandeja from './Bandeja'
 import CargaRapida from './CargaRapida'
@@ -19,12 +19,13 @@ import { cambiar as guardar, useAlmacen } from './almacen'
 import { conTransicion } from './movimiento'
 import { useAspecto } from './useAspecto'
 import { useNube } from './useNube'
-import { bandeja, borrar, clave, crear, editar, nombreDia, type Datos, type Ocurrencia, type Planner } from './datos'
+import { bandeja, borrar, clave, crear, delDia, editar, nombreDia, semanaDe, type Datos, type Ocurrencia, type Planner } from './datos'
 
 export default function App() {
   const { guardado, fallo } = useAlmacen()
   const { plan } = guardado
   const nube = useNube(plan)
+  const asistente = useRef<Mando>(null)
   const [entrando, setEntrando] = useState(false)
   const [vista, setVista] = useState<Vista>('hoy')
   const [lado, setLado] = useState(1)
@@ -80,7 +81,7 @@ export default function App() {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const escribiendo = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')
-      if (e.key.toLowerCase() !== 'q' || e.ctrlKey || e.metaKey || e.altKey || escribiendo) return
+      if (!['n', 'q'].includes(e.key.toLowerCase()) || e.ctrlKey || e.metaKey || e.altKey || escribiendo) return
       e.preventDefault()
       setCargando({ fecha: fechaNueva })
     }
@@ -95,11 +96,15 @@ export default function App() {
   }
   if (nube.sesion && nube.recuperando) return <Entrada nube={nube} />
 
+  const faltan = (fechas: string[]) => fechas.reduce((n, f) => n + delDia(plan, f).filter(o => !o.estado).length, 0)
+
   return (
     <div className="min-h-dvh md:flex">
-      <Navegacion vista={vista} ir={ir} nueva={() => nueva()} enBandeja={bandeja(plan).length} pie={nube.sesion ? textoEstado[nube.estado] : undefined} />
+      <Navegacion vista={vista} ir={ir} nueva={() => nueva()} hablar={() => asistente.current?.hablar()}
+        cuentas={{ hoy: faltan([hoy]), semana: faltan(semanaDe(hoy)), bandeja: bandeja(plan).length }}
+        pie={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} />
 
-      <main className={`mx-auto w-full min-w-0 px-4 ${vista === 'semana' ? 'pt-4 md:px-6 md:pt-8' : 'max-w-2xl pt-8 pb-48 md:px-8 md:pb-24'}`}>
+      <main className={`mx-auto w-full min-w-0 px-4 ${vista === 'semana' ? 'pt-4 md:px-6 md:pt-8' : vista === 'hoy' ? 'pt-6 pb-48 md:px-6 md:pb-4' : 'max-w-2xl pt-8 pb-48 md:px-8 md:pb-24'}`}>
         {fallo && <p role="alert" className="mb-6 rounded-2xl border border-acento p-4">No se puede guardar en este navegador. Lo que cargues se pierde al cerrar.</p>}
         {vencida && (
           <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
@@ -108,8 +113,8 @@ export default function App() {
           </div>
         )}
         <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>
-        {vista === 'hoy' && <Hoy plan={plan} ahora={ahora} nombre={nombre} verPerfil={() => ir('perfil')}
-          avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} />} cambiar={cambiar} nueva={() => nueva()} abrir={abrir} enfocar={setEnFoco} />}
+        {vista === 'hoy' && <Hoy plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
+          avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-16 text-3xl shadow-[0_0_26px_-4px_var(--color-marca)]" />} cambiar={cambiar} nueva={nueva} abrir={abrir} enfocar={setEnFoco} />}
         {vista === 'semana' && <Semana plan={plan} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
           mover={(o, d) => cambiar(p => editar(p, o, { ...o, fecha: d.fecha, hora: d.hora, minutos: d.minutos }, 'dia'),
             `${o.actividad.dias ? 'Solo esta vez: ' : ''}${textoDestino(d)}`)} />}
@@ -126,10 +131,10 @@ export default function App() {
 
       {(vista === 'hoy' || vista === 'bandeja' || vista === 'calendario') && (
         <button onClick={() => nueva()} aria-label="Nueva actividad"
-          className="fixed right-4 bottom-20 z-10 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full bg-acento text-3xl text-fondo shadow-xl md:hidden">+</button>
+          className="fixed right-4 bottom-20 z-10 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full boton-marca text-3xl text-white shadow-xl md:hidden">+</button>
       )}
 
-      <Asistente usuario={nube.sesion?.user.id} plan={plan} ahora={ahora} hoy={hoy} nombre={nombre} ir={ir} cambiar={cambiar} listo={nube.sesion === null || nube.estado !== 'sincronizando'}
+      <Asistente ref={asistente} usuario={nube.sesion?.user.id} plan={plan} ahora={ahora} hoy={hoy} nombre={nombre} ir={ir} cambiar={cambiar} listo={nube.sesion === null || nube.estado !== 'sincronizando'}
         conBoton={vista === 'hoy' || vista === 'bandeja' || vista === 'calendario'} deshacer={aviso ? () => conTransicion(() => aplicar(() => aviso.previo)) : undefined} />
 
       {aviso && (

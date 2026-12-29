@@ -8,6 +8,8 @@ export type Campos = {
   categoria?: string // id de la categoría
   hora?: string      // "HH:MM"; sin hora = cuando puedas
   minutos?: number
+  prioridad?: 'alta'
+  enlace?: string    // de la videollamada o la página que haga falta
 }
 
 // Una actividad es de un solo día (sin `dias`) o una rutina que se repite.
@@ -111,7 +113,7 @@ const tocaEl = (a: Actividad, fecha: string) =>
     ? fecha >= a.desde && (!a.hasta || fecha <= a.hasta) && a.dias.includes(aFecha(fecha).getDay())
     : fecha === a.desde
 
-const camposDe = ({ titulo, categoria, hora, minutos }: Campos): Campos => ({ titulo, categoria, hora, minutos })
+export const camposDe = ({ titulo, categoria, hora, minutos, prioridad, enlace }: Campos): Campos => ({ titulo, categoria, hora, minutos, prioridad, enlace })
 
 export function delDia(p: Planner, fecha: string): Ocurrencia[] {
   return p.actividades
@@ -202,6 +204,35 @@ export function pasar(p: Planner, o: Ocurrencia, destino: string, hora?: string)
   if (!o.actividad.dias) return editar(p, o, datos, 'siguientes')
   const movida = marcar(p, o, 'movida')
   return yaEsta(p, o, destino, hora) ? movida : crear(movida, datos)
+}
+
+export const semanaDe = (hoy: string) => {
+  const lunes = sumarDias(hoy, -((aFecha(hoy).getDay() + 6) % 7))
+  return Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i))
+}
+
+/** Número de semana ISO: la 1 es la que tiene el primer jueves del año. */
+export function numeroDeSemana(hoy: string) {
+  const jueves = aFecha(semanaDe(hoy)[3])
+  return 1 + Math.floor((Math.round((jueves.getTime() - new Date(jueves.getFullYear(), 0, 1).getTime()) / 864e5)) / 7)
+}
+
+export type Dia = { fecha: string; o?: Ocurrencia; enRacha: boolean }
+/** Las rutinas de esta semana, día por día. Un día está en racha si la vez anterior también se hizo. */
+export function habitos(p: Planner, hoy: string) {
+  const semana = semanaDe(hoy)
+  const antes = Array.from({ length: 7 }, (_, i) => sumarDias(semana[0], i - 7))
+  const porDia = new Map([...antes, ...semana].map(f => [f, delDia(p, f)]))
+  return p.actividades.filter(a => a.dias && semana.some(f => porDia.get(f)!.some(o => o.actividad.id === a.id))).map(a => {
+    let previa = false
+    const dias = [...antes, ...semana].map((fecha): Dia => {
+      const o = porDia.get(fecha)!.find(x => x.actividad.id === a.id)
+      const enRacha = o?.estado === 'hecha' && previa
+      if (o) previa = o.estado === 'hecha'
+      return { fecha, o, enRacha }
+    }).slice(7)
+    return { actividad: a, dias }
+  })
 }
 
 /** Días seguidos con al menos una actividad hecha. Hoy no corta la racha: todavía hay tiempo. */
