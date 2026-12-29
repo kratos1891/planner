@@ -11,6 +11,15 @@ export const textoEstado: Record<EstadoNube, string> = {
   error: 'No se pudo sincronizar; se reintenta solo',
 }
 
+export const exportar = (plan: Planner) => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `planner-${new Date().toLocaleDateString('sv')}.json`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 type Props = {
   plan: Planner
   nube: ReturnType<typeof useNube>
@@ -22,14 +31,6 @@ export default function Cuenta({ plan, nube, entrar, reemplazar }: Props) {
   const [clave, setClave] = useState(false)
   const [mensaje, setMensaje] = useState('')
 
-  const exportar = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `planner-${new Date().toLocaleDateString('sv')}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  }
   const importar = async (archivo?: File) => {
     if (!archivo) return
     try {
@@ -68,7 +69,7 @@ export default function Cuenta({ plan, nube, entrar, reemplazar }: Props) {
 
       <h2 className="mt-8 mb-3 text-lg font-bold">Copia de tus datos</h2>
       <div className="flex flex-wrap gap-2">
-        <button onClick={exportar} className="boton">Descargar copia</button>
+        <button onClick={() => exportar(plan)} className="boton">Descargar copia</button>
         <label className="boton cursor-pointer focus-within:border-acento">Restaurar copia
           <input type="file" accept="application/json,.json" className="sr-only"
             onChange={e => { void importar(e.target.files?.[0]); e.target.value = '' }} />

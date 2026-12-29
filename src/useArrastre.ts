@@ -5,6 +5,11 @@ import { PASO, SIN_DURACION } from './semana'
 export type Destino = { fecha: string; hora?: string; minutos?: number }
 export type Arrastre = { o: Ocurrencia; modo: 'mover' | 'estirar'; destino: Destino; x: number; y: number }
 
+/** Minutos desde el inicio del día para un punto de la columna, mida lo que mida. */
+const minutoEn = (col: Element | null, y: number) => {
+  const r = col?.getBoundingClientRect()
+  return r ? redondear(((y - r.top) / r.height) * 1440) : 0
+}
 const redondear = (n: number) => Math.round(n / PASO) * PASO
 
 /**
@@ -41,13 +46,13 @@ export function useArrastre(caja: RefObject<HTMLElement>, soltar: (o: Ocurrencia
       if (modo === 'estirar') {
         const col = document.querySelector(`[data-horas][data-dia="${o.fecha}"]`)
         const inicio = enMinutos(o.hora!)
-        const fin = redondear(y - (col?.getBoundingClientRect().top ?? 0))
+        const fin = minutoEn(col, y)
         return { fecha: o.fecha, hora: o.hora, minutos: Math.min(1440 - inicio, Math.max(PASO, fin - inicio)) }
       }
       const zona = document.elementsFromPoint(x, y).find((n): n is HTMLElement => n instanceof HTMLElement && n.dataset.dia !== undefined)
       if (!zona) return actual?.destino ?? { fecha: o.fecha, hora: o.hora, minutos: o.minutos }
       if (zona.dataset.horas === undefined) return { fecha: zona.dataset.dia!, minutos: o.minutos }
-      const min = redondear(y - agarre - zona.getBoundingClientRect().top)
+      const min = minutoEn(zona, y - agarre)
       return { fecha: zona.dataset.dia!, hora: enHora(Math.max(0, Math.min(1440 - Math.min(o.minutos ?? SIN_DURACION, 1440), min))), minutos: o.minutos }
     }
     const pintar = () => setArrastre((actual = { o, modo, destino: calcular(), x, y }))

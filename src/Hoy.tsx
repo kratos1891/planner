@@ -1,9 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import BloquesDeHoy from './BloquesDeHoy'
 import Costado, { textoRacha } from './Costado'
 import Pregunta from './Pregunta'
-import Tarjeta, { Agenda } from './Tarjeta'
-import { Microfono, type Vista } from './Navegacion'
+import Preguntar from './Preguntar'
+import Tarjeta from './Tarjeta'
+import { Icono } from './iconos'
+import type { Vista } from './Navegacion'
 import { useClima } from './clima'
 import { festejar } from './movimiento'
 import { alternar, clave, delDia, marcar, nombreDia, numeroDeSemana, numeros, pasar, sinResolver, sumarDias, type Ocurrencia, type Planner } from './datos'
@@ -63,13 +65,6 @@ export default function Hoy({ plan, ahora, nombre, avatar, ir, cambiar, nueva, a
   const saludo = h < 6 || h >= 20 ? 'Buenas noches' : h < 13 ? 'Buenos días' : 'Buenas tardes'
 
 
-  const enviar = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const campo = e.currentTarget.elements.namedItem('pregunta') as HTMLInputElement
-    if (!campo.value.trim()) return
-    preguntar(campo.value.trim())
-    campo.value = ''
-  }
   const dato = 'flex shrink-0 items-center gap-2 rounded-lg border border-linea bg-panel px-3 py-1.5 text-sm'
 
   return (
@@ -87,7 +82,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, ir, cambiar, nueva, a
           </div>
         </div>
         <ul aria-label="Resumen de hoy" className="-mx-4 flex max-w-[100vw] gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-          <li className={dato}><Agenda />{lista.length} {lista.length === 1 ? 'tarea' : 'tareas'} hoy</li>
+          <li className={dato}><Icono de="agenda" className="size-5 text-suave" />{lista.length} {lista.length === 1 ? 'tarea' : 'tareas'} hoy</li>
           <li className={dato} title="Pendientes de alta prioridad"><span aria-hidden="true">⚡</span>{importantes} de enfoque</li>
           <li className={dato}><span aria-hidden="true" className="text-[#3fb57b]">✓</span>{porciento}% completado</li>
           <li className={dato}><span aria-hidden="true">🔥</span>{textoRacha(racha)}</li>
@@ -104,7 +99,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, ir, cambiar, nueva, a
           <h2 className="font-bold">Tu Día (Hoy)</h2>
           <p className="text-xs text-suave">Primero lo que tiene hora, después lo que puedas</p>
           <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-linea bg-ficha px-3 py-1.5 text-sm font-medium">
-            <Agenda />Hoy ({lista.length})
+            <Icono de="agenda" className="size-5 text-suave" />Hoy ({lista.length})
             <span role="img" aria-label={`${hechas} de ${lista.length} completadas`} className="ml-auto h-1.5 w-30 overflow-hidden rounded-full bg-linea">
               <span className="degrade block h-full rounded-full transition-[width] duration-500" style={{ width: `${porciento}%` }} />
             </span>
@@ -158,11 +153,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, ir, cambiar, nueva, a
           <div className="contents xl:-mr-2 xl:flex xl:min-h-0 xl:flex-1 xl:flex-col xl:gap-3 xl:overflow-y-auto xl:pr-2">
             <Costado plan={plan} hoy={hoy} racha={racha} cambiar={cambiar} abrir={abrir} verBandeja={() => ir('bandeja')} anotar={() => nueva('')} />
           </div>
-          <form onSubmit={enviar} className="pregunta flex shrink-0 items-center gap-2 self-end rounded-full pl-4 max-md:hidden md:w-full xl:self-auto">
-            <svg viewBox="0 0 24 24" className="size-4.5 shrink-0 text-suave" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a7.500 7.500 0 0 1-11 6.700L4 19.500l1.400-4.500A7.500 7.500 0 1 1 20 11.500z" /><path d="M9 11.500h.01M12.500 11.500h.01M16 11.500h.01" /></svg>
-            <input name="pregunta" aria-label="Preguntar a Planner AI" placeholder="Preguntar a Planner AI…" autoComplete="off" maxLength={300} className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" />
-            <button type="button" onClick={hablar} aria-label="Preguntar con la voz" className="grid size-10 place-items-center rounded-full text-suave hover:text-acento"><Microfono /></button>
-          </form>
+          <Preguntar preguntar={preguntar} hablar={hablar} className="self-end md:w-full xl:self-auto" />
         </div>
       </div>
     </div>

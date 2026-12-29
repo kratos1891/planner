@@ -15,7 +15,7 @@ export const letras = { figtree: 'Figtree', nunito: 'Nunito', grotesk: 'Space Gr
 export const tamaños = { chico: 'Chico', normal: 'Normal', grande: 'Grande' } as const
 export const esquinas = { rectas: 'Rectas', suaves: 'Suaves', redondas: 'Redondas' } as const
 
-export const emojis = ['😎', '🚀', '🦊', '🐺', '🦉', '🐉', '🌙', '⚡', '🔥', '🌱', '🎮', '🎧', '📚', '🏋️', '☕', '👾']
+export const emojis = ['😎', '🚀', '🦊', '🐺', '🦉', '🐉', '🌙', '⚡', '🔥', '🌱', '🎮', '🎧', '📚', '🧘', '☕', '👾']
 
 export type Avatar = { tipo: 'google' | 'inicial' } | { tipo: 'emoji' | 'foto'; valor: string }
 

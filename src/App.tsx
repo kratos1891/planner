@@ -14,6 +14,8 @@ import Navegacion, { vistas, type Vista } from './Navegacion'
 import PantallaPerfil from './PantallaPerfil'
 import Progreso from './Progreso'
 import Semana, { textoDestino } from './Semana'
+import { sinFiltro, type Modo } from './Vistas'
+import { Icono } from './iconos'
 import Temporizador from './Temporizador'
 import { cambiar as guardar, useAlmacen } from './almacen'
 import { conTransicion } from './movimiento'
@@ -26,6 +28,8 @@ export default function App() {
   const { plan } = guardado
   const nube = useNube(plan)
   const asistente = useRef<Mando>(null)
+  const [modo, setModo] = useState<'dia' | 'semana'>('semana')
+  const [filtro, setFiltro] = useState(sinFiltro)
   const [entrando, setEntrando] = useState(false)
   const [vista, setVista] = useState<Vista>('hoy')
   const [lado, setLado] = useState(1)
@@ -67,12 +71,16 @@ export default function App() {
     setVista(v)
     scrollTo(0, 0)
   }
+  const elegir = (m: Modo) => {
+    if (m !== 'mes') setModo(m)
+    ir(m === 'mes' ? 'calendario' : 'semana')
+  }
   const fechaNueva = vista === 'calendario' ? clave(dia) : vista === 'hoy' ? hoy : ''
   const nueva = (fecha = fechaNueva, hora?: string) => setCargando({ fecha, hora })
   // Lo que tiene hora o se repite necesita un día; si no se dijo cuál, es hoy
   const conDia = (d: Datos): Datos => ({ ...d, fecha: d.fecha || (d.hora || d.dias?.length ? hoy : '') })
   const agregar = (d: Datos) => conTransicion(() => {
-    aplicar(p => crear(p, conDia(d)), !d.fecha ? 'Guardada en la bandeja' : d.fecha === hoy ? 'Agregada a hoy' : `Agregada al ${nombreDia(d.fecha)}`)
+    aplicar(p => crear(p, conDia(d)), `“${d.titulo}” ${!conDia(d).fecha ? 'guardada en la bandeja' : conDia(d).fecha === hoy ? 'agregada a hoy' : `agregada al ${nombreDia(conDia(d).fecha)}`}`)
     setCargando(null)
     setEditando(null)
   })
@@ -104,7 +112,7 @@ export default function App() {
         cuentas={{ hoy: faltan([hoy]), semana: faltan(semanaDe(hoy)), bandeja: bandeja(plan).length }}
         pie={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} />
 
-      <main className={`mx-auto w-full min-w-0 px-4 ${vista === 'semana' ? 'pt-4 md:px-6 md:pt-8' : vista === 'hoy' ? 'pt-6 pb-48 md:px-6 md:pb-4' : 'max-w-2xl pt-8 pb-48 md:px-8 md:pb-24'}`}>
+      <main className={`mx-auto w-full min-w-0 px-4 ${vista === 'semana' ? 'pt-4 md:px-6 md:pt-5' : vista === 'hoy' ? 'pt-6 pb-48 md:px-6 md:pb-4' : 'pt-6 pb-48 md:px-6 md:pb-20'}`}>
         {fallo && <p role="alert" className="mb-6 rounded-2xl border border-acento p-4">No se puede guardar en este navegador. Lo que cargues se pierde al cerrar.</p>}
         {vencida && (
           <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
@@ -115,13 +123,14 @@ export default function App() {
         <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>
         {vista === 'hoy' && <Hoy plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
           avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-16 text-3xl shadow-[0_0_26px_-4px_var(--color-marca)]" />} cambiar={cambiar} nueva={nueva} abrir={abrir} enfocar={setEnFoco} />}
-        {vista === 'semana' && <Semana plan={plan} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
+        {vista === 'semana' && <Semana modo={modo} elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
           mover={(o, d) => cambiar(p => editar(p, o, { ...o, fecha: d.fecha, hora: d.hora, minutos: d.minutos }, 'dia'),
             `${o.actividad.dias ? 'Solo esta vez: ' : ''}${textoDestino(d)}`)} />}
-        {vista === 'bandeja' && <Bandeja plan={plan} hoy={hoy} cambiar={cambiar} nueva={() => nueva()} abrir={abrir} />}
-        {vista === 'calendario' && <Calendario plan={plan} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
+        {vista === 'bandeja' && <Bandeja plan={plan} ahora={ahora} cambiar={cambiar} agregar={agregar} abrir={abrir} verSemana={() => elegir('semana')}
+          preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()} />}
+        {vista === 'calendario' && <Calendario elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
         {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} cambiar={cambiar} />}
-        {vista === 'perfil' && <PantallaPerfil plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
+        {vista === 'perfil' && <PantallaPerfil correo={nube.sesion?.user.email} estado={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
           editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))}
           voz={<AjustesVoz />}
           categorias={<Categorias plan={plan} cambiar={cambiar} />}
@@ -139,6 +148,7 @@ export default function App() {
 
       {aviso && (
         <div role="status" className="entra fixed bottom-20 left-4 z-30 flex max-w-[calc(100%-11rem)] md:max-w-md items-center gap-4 rounded-2xl border border-linea bg-panel px-4 py-3 shadow-xl md:bottom-6 md:left-62">
+          <span className="text-[#3fc380] max-md:hidden"><Icono de="tilde" className="size-4.5" /></span>
           <span className="min-w-0">{aviso.texto}</span>
           <button className="font-bold text-acento" onClick={() => conTransicion(() => aplicar(() => aviso.previo))}>Deshacer</button>
         </div>

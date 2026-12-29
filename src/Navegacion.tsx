@@ -25,6 +25,7 @@ type Props = {
 
 /** Barra lateral en PC, barra inferior en celular. La marca se desliza hasta la pantalla elegida. */
 export default function Navegacion({ vista, ir, nueva, hablar, pie, cuentas }: Props) {
+  const suave = ['calendario', 'progreso', 'perfil'].includes(vista)
   return (
     <nav style={{ '--i': vistas.indexOf(vista) } as React.CSSProperties}
       className="fixed inset-x-0 bottom-0 z-10 border-t border-linea bg-fondo/90 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-t-0 md:border-r md:bg-panel/45 md:p-0">
@@ -37,12 +38,12 @@ export default function Navegacion({ vista, ir, nueva, hablar, pie, cuentas }: P
           <span aria-hidden="true" className="text-xl leading-none font-normal">+</span>Nueva actividad <kbd className="ml-auto rounded-md bg-white/20 px-1.5 py-0.5 font-sans text-xs">N</kbd>
         </button>
         <div className="relative grid auto-rows-fr grid-cols-6 md:grid-cols-1">
-          <span aria-hidden="true" className="marca absolute top-0 left-0 h-full w-1/6 translate-x-[calc(var(--i)*100%)] rounded-xl transition-transform duration-300 ease-out md:h-1/6 md:w-full md:translate-x-0 md:translate-y-[calc(var(--i)*100%)]" />
+          <span aria-hidden="true" className={`${suave ? 'max-md:bg-marca md:bg-ficha' : 'bg-marca'} absolute top-0 left-0 h-full w-1/6 translate-x-[calc(var(--i)*100%)] rounded-xl transition-[transform,background-color] duration-300 ease-out md:h-1/6 md:w-full md:translate-x-0 md:translate-y-[calc(var(--i)*100%)]`} />
           {vistas.map(v => {
             const n = cuentas[v] ?? 0
             return (
               <button key={v} onClick={() => ir(v)} aria-current={vista === v ? 'page' : undefined}
-                className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.65rem] md:min-h-10 md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-sm ${vista === v ? 'font-bold text-white' : 'text-suave hover:text-texto'}`}>
+                className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.65rem] md:min-h-10 md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-sm ${vista === v ? `font-bold text-white ${suave ? 'md:font-medium md:text-texto' : ''}` : 'text-suave hover:text-texto'}`}>
                 <svg viewBox="0 0 24 24" className="size-5.5 shrink-0 md:size-4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{iconos[v]}</svg>
                 <span className={`capitalize ${largos[v] ? 'md:hidden' : ''}`}>{v}</span>
                 {largos[v] && <span className="hidden text-left text-[0.82rem] whitespace-nowrap md:inline">{largos[v]}</span>}

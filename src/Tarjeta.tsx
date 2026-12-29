@@ -1,9 +1,7 @@
+import { emojiDe, Icono } from './iconos'
 import { enHora, enMinutos, type Categoria, type Ocurrencia } from './datos'
 
-const emojis: Record<string, string> = { estudio: '📚', entreno: '🏋️', proyectos: '💻', ocio: '🎮', casa: '🏠', salud: '🩺', social: '👥' }
 const trazo = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
-
-export const Agenda = () => <svg {...trazo} className="size-5 shrink-0 text-suave"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
 
 export const horario = (o: Ocurrencia) => o.hora && (o.minutos ? `${o.hora} - ${enHora(Math.min(1439, enMinutos(o.hora) + o.minutos))}` : o.hora)
 
@@ -32,15 +30,15 @@ export default function Tarjeta({ o, categorias, alternar, abrir, enfocar }: Pro
             <span className="onda absolute inset-0 rounded-full border-2 border-marca" />
             <svg {...trazo} strokeWidth={3.5} className="size-3.5"><path className="trazo" d="m5 12.5 5 5L19 7.5" /></svg>
           </span>
-        ) : alta || (c && emojis[c.id]) ? <span aria-hidden="true" className="text-xl leading-none">{alta ? '⚡' : emojis[c!.id]}</span>
-          : o.hora ? <Agenda />
+        ) : alta || emojiDe(c) ? <span aria-hidden="true" className="text-xl leading-none">{alta ? '⚡' : emojiDe(c)}</span>
+          : o.hora ? <Icono de="agenda" className="size-5 text-suave" />
             : <span className="size-5 rounded-md border-2 border-suave/70" />}
       </button>
       <div className="min-w-0 flex-1 py-2.5 pr-3">
         <div className="flex items-start gap-2">
           <button onClick={abrir} aria-label={`Editar ${o.titulo}`} className="min-w-0 flex-1 text-left">
             <span className="block text-[0.95rem] leading-snug break-words"><span className={`tachable ${cerrada ? 'text-suave' : 'font-medium'} ${hecha ? 'tachado' : ''}`}>{o.titulo}</span></span>
-            {o.hora && <span className="mt-0.5 flex items-center gap-1.5 text-[0.8rem] leading-4.5 tabular-nums text-suave"><svg {...trazo} className="size-3.5"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>{horario(o)}</span>}
+            {o.hora && <span className="mt-0.5 flex items-center gap-1.5 text-[0.8rem] leading-4.5 tabular-nums text-suave"><Icono de="reloj" className="size-3.5" />{horario(o)}</span>}
           </button>
           {alta && <span className={`${pastilla} shrink-0 border-[#e5484d]/40 bg-[#e5484d]/20 text-alerta`}>⚡ Alta prioridad</span>}
         </div>

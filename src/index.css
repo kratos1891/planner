@@ -81,10 +81,13 @@
   .marca { background: var(--color-marca); }
   .tarjeta { @apply min-w-0 rounded-2xl border border-linea p-4; background: linear-gradient(160deg, color-mix(in oklab, var(--color-panel) 94%, var(--color-suave) 6%), var(--color-panel)); box-shadow: 0 12px 30px -18px #0007; }
   /* El color de la categoría, oscurecido lo justo para que el texto blanco se lea */
-  .bloque { --base: oklch(from var(--tono) .53 max(c, .1) h); background: linear-gradient(100deg, oklch(from var(--base) .48 c h), var(--base)); border-color: var(--tono); box-shadow: 0 2px 14px -4px var(--base); }
+  .bloque { --base: oklch(from var(--tono) .56 max(c, .13) h); background: linear-gradient(120deg, oklch(from var(--base) .47 c h), var(--base)); border-color: var(--tono); box-shadow: 0 2px 14px -4px var(--base); }
   .bloque:hover { filter: brightness(1.12); }
   .pregunta { border: 2px solid transparent; background: linear-gradient(var(--color-panel), var(--color-panel)) padding-box, linear-gradient(90deg, #45b5e0, #6f6ff0, #a050d8) border-box; box-shadow: 0 0 18px -6px #6f6ff0; }
   .pregunta:focus-within { box-shadow: 0 0 22px -2px #6f6ff0; }
+  .dorado { color: color-mix(in oklab, #f0b93a var(--tinta), var(--color-texto)); }
+  .aro { box-shadow: 0 0 0 3px var(--color-fondo), 0 0 0 5px #7d6cf0, 0 0 26px #5b8def88; }
+  .destacada { border: 1.5px solid transparent; background: linear-gradient(100deg, color-mix(in oklab, #45b5e0 14%, var(--color-panel)), color-mix(in oklab, #a050d8 24%, var(--color-panel))) padding-box, linear-gradient(100deg, #45b5e0, #6f6ff0, #a050d8) border-box; box-shadow: 0 0 22px -10px #6f6ff0; }
   .elegible { @apply rounded-xl border border-linea bg-panel px-3 py-2.5 text-suave hover:border-suave aria-pressed:border-acento aria-pressed:bg-acento/15 aria-pressed:font-bold aria-pressed:text-texto; transition: background .2s, border-color .2s, scale .12s; }
 }
 
@@ -98,12 +101,12 @@
 @keyframes latir { 50% { opacity: .45; } }
 @keyframes aurora { to { transform: translate(6%, 5%) scale(1.12); } }
 
-/* Semana: una línea por hora y otra más tenue cada media */
+/* Semana: una línea por hora */
 .horas {
-  background-image: linear-gradient(var(--color-linea) 1px, transparent 1px), linear-gradient(color-mix(in oklab, var(--color-linea) 45%, transparent) 1px, transparent 1px);
-  background-size: 100% 60px, 100% 60px;
-  background-position: 0 -1px, 0 29px;
+  background: linear-gradient(var(--color-linea) 1px, transparent 1px) 0 0 / 100% calc(100% / 24);
 }
+.alto-dia { height: 90rem; }
+@media (width >= 48rem) { .alto-dia { height: max(50rem, calc((100cqh - 3.75rem) * 24 / 16.5)); } }
 .arrastrable { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 
 .entra { animation: subir .28s cubic-bezier(.2, .8, .2, 1) backwards; }
