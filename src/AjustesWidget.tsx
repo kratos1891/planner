@@ -40,7 +40,7 @@ export default function AjustesWidget({ plan, cambiar }: { plan: Planner; cambia
     <section data-guia="widget" className="mt-8">
       <div data-guia="widget-que">
         <h2 className="mb-1 text-lg font-bold">Widget para el iPhone</h2>
-        <p className="text-sm text-suave">Tus tareas en la pantalla de inicio. Al tocarlo, escribís o decís una nueva sin abrir el planner.</p>
+        <p className="text-sm text-suave">Tus tareas en la pantalla de inicio. Al tocarlo se abre la lista completa para marcar, editar, escribir o decir una nueva. Lo que cambiás acá puede tardar media hora en verse en el widget; en la lista está al momento.</p>
       </div>
       {/* Con el widget ya puesto, el orden importa más que los pasos para instalarlo */}
       {creada && orden}
@@ -59,7 +59,7 @@ export default function AjustesWidget({ plan, cambiar }: { plan: Planner; cambia
         <li>En la pantalla de inicio, mantené apretado un lugar vacío, tocá <b>Editar</b>, <b>Agregar widget</b> y elegí Scriptable.</li>
         <li>Mantené apretado el widget, tocá <b>Editar widget</b> y en <b>Script</b> elegí <b>Planner</b>.</li>
       </ol>
-      <p className="mt-3"><b>Para hablarle directo:</b> en ese mismo <b>Editar widget</b>, escribí <b>voz</b> donde dice <b>Parameter</b>. Al tocar el widget chico empieza a escuchar. El mediano y el grande ya traen un micrófono aparte.</p>
+      <p className="mt-3"><b>Para hablarle directo:</b> en ese mismo <b>Editar widget</b>, escribí <b>voz</b> donde dice <b>Parameter</b>. Al tocar el widget chico empieza a escuchar. El mediano, el grande y la lista ya traen un micrófono aparte.</p>
       {mensaje && <p role="status" className="mt-3">{mensaje}</p>}
       <p className="mt-2 text-sm text-suave">El código lleva una clave que permite ver y anotar tus tareas. No lo compartas; si se te escapa, tocá Desconectar.</p>
       {!creada && orden}

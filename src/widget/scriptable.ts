@@ -1,15 +1,14 @@
 // PLANNER-WIDGET. Corre en la app Scriptable del iPhone. El código que se pega ahí (ver codigo.ts)
 // baja este archivo cada vez, así que el widget se actualiza junto con el planner.
-import { anotar, atender, completar, cuandoEs, planDe, tareas, type Fila } from './lista'
+import { anotar, atender, buscar, completar, cuandoEs, planDe, tareas, type Fila } from './lista'
+import { conectar, explicar, type Arranque, type Aviso, type Conexion } from './nube'
 import type { Ultima } from '../reglas'
 import type { Ocurrencia, Planner } from '../datos'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-declare const Request: any, FileManager: any, ListWidget: any, Font: any, Color: any, LinearGradient: any, Point: any, Alert: any, URLScheme: any, Script: any, App: any, UUID: any, Dictation: any, Speech: any, SFSymbol: any, Size: any, config: any, args: any
+declare const Request: any, FileManager: any, ListWidget: any, Font: any, Color: any, LinearGradient: any, Point: any, Alert: any, URLScheme: any, Script: any, App: any, UUID: any, Dictation: any, Speech: any, SFSymbol: any, Size: any, WebView: any, Timer: any, config: any, args: any
 
 declare const __VERSION__: string // la pone vite.config.ts
-
-export type Conexion = { nube: string; publica: string; clave: string; sitio?: string }
 
 // Scriptable no trae WebCrypto, que es de donde salen los ids en datos.ts
 if (typeof crypto === 'undefined') {
@@ -22,23 +21,26 @@ if (typeof crypto === 'undefined') {
 const fm = FileManager.local()
 const copia = fm.joinPath(fm.libraryDirectory(), 'planner-datos.json')
 
-async function llamar(c: Conexion, funcion: string, cuerpo: object = {}) {
-  const r = new Request(`${c.nube}/rest/v1/rpc/${funcion}`)
-  r.method = 'POST'
-  r.headers = { apikey: c.publica, 'Content-Type': 'application/json' }
-  r.body = JSON.stringify({ p_clave: c.clave, ...cuerpo })
-  r.timeoutInterval = 15
-  const texto = await r.loadString()
-  const estado = r.response.statusCode
-  if (estado >= 300) throw new Error(estado === 401 || estado === 403 ? 'anulada' : `error ${estado}`)
-  return texto ? JSON.parse(texto) : undefined
+const nube = (c: Conexion) => {
+  const { traer, guardar } = conectar(c, async (url, cabeceras, cuerpo) => {
+    const r = new Request(url)
+    r.method = 'POST'
+    r.headers = cabeceras
+    r.body = cuerpo
+    r.timeoutInterval = 15
+    const texto = await r.loadString()
+    return { estado: r.response.statusCode, texto }
+  })
+  const recordar = (filas: Fila[]) => fm.writeString(copia, JSON.stringify(filas))
+  return {
+    traer: async () => { const r = await traer(); recordar(r.filas); return r.plan },
+    guardar: async (cambios: Fila[]) => {
+      await guardar(cambios)
+      recordar([...ultimas().filter(f => !cambios.some(x => x.clave === f.clave)), ...cambios])
+    },
+  }
 }
-
-async function traer(c: Conexion) {
-  const filas: Fila[] = await llamar(c, 'widget_traer')
-  fm.writeString(copia, JSON.stringify(filas))
-  return planDe(filas)
-}
+const ultimas = (): Fila[] => fm.fileExists(copia) ? JSON.parse(fm.readString(copia)) : []
 
 const enlace = (datos: Record<string, string>) => {
   const base = URLScheme.forRunningScript()
@@ -50,9 +52,9 @@ function dibujar(plan: Planner | undefined, problema: string) {
   const chico = familia === 'small', bloqueo = familia.startsWith('accessory')
   const texto = new Color('#eef1fa'), suave = new Color('#9aa6c0')
   const w = new ListWidget()
-  // Con “voz” en el parámetro del widget, tocarlo empieza a escuchar
+  // Tocarlo abre la lista. Con “voz” en el parámetro del widget, empieza a escuchar
   const voz = /^\s*(?:voz|hablar)\s*$/i.test(args.widgetParameter ?? '')
-  w.url = enlace({ accion: voz ? 'hablar' : 'anotar' })
+  w.url = enlace({ accion: voz ? 'hablar' : 'lista' })
   w.refreshAfterDate = new Date(Date.now() + 15 * 60_000)
   const lista = plan ? tareas(plan) : []
   const poner = (donde: any, t: string, tamaño: number, color: any, fuerte = false) => {
@@ -107,9 +109,11 @@ function dibujar(plan: Planner | undefined, problema: string) {
     fila.centerAlignContent()
     fila.spacing = 7
     if (!chico) {
-      // En el chico iOS deja un solo toque para todo el widget: anotar
-      fila.url = enlace({ accion: 'hecha', id: o.actividad.id, fecha: o.fecha })
-      poner(fila, '○', 16, new Color(plan!.categorias.find(c => c.id === o.categoria)?.color ?? '#8aa2ff'))
+      // En el chico iOS deja un solo toque para todo el widget: la lista
+      const redondel = fila.addStack()
+      redondel.url = enlace({ accion: 'hecha', id: o.actividad.id, fecha: o.fecha })
+      poner(redondel, '○', 16, new Color(plan!.categorias.find(c => c.id === o.categoria)?.color ?? '#8aa2ff'))
+      fila.url = enlace({ accion: 'lista', id: o.actividad.id, fecha: o.fecha })
     }
     poner(fila, o.titulo, chico ? 13 : 15, texto)
     fila.addSpacer()
@@ -132,20 +136,6 @@ async function avisar(titulo: string, mensaje: string) {
   a.addCancelAction('Cerrar')
   await a.presentAlert()
 }
-const explicar = (e: unknown) => (e as Error).message === 'anulada'
-  ? 'Este widget se desconectó. Abrí el planner en Perfil, Cuenta, y creá un código nuevo.' : 'No se pudo conectar. Fijate si tenés internet y probá de nuevo.'
-
-async function marcarHecha(c: Conexion) {
-  const plan = await traer(c), lista = tareas(plan).slice(0, 12)
-  if (!lista.length) return avisar('Mis tareas', 'No queda nada pendiente.')
-  const a = new Alert()
-  a.title = '¿Cuál ya hiciste?'
-  lista.forEach(o => a.addAction(nombre(o)))
-  a.addCancelAction('Volver')
-  const n = await a.presentSheet()
-  if (n >= 0) await llamar(c, 'widget_guardar', { p_cambios: completar(plan, lista[n]) })
-}
-
 /** El dictado es el del iPhone: muestra lo que entiende y termina al tocar Done. */
 async function escuchar() {
   const empezo = Date.now()
@@ -157,47 +147,71 @@ async function escuchar() {
 }
 const decir = (texto: string) => { try { Speech.speak(texto) } catch { /* se lee en pantalla */ } }
 
-async function hablar(c: Conexion) {
-  let ultima: Ultima | undefined, dicho = '', corrige: string | undefined, repetir = false
-  for (;;) {
-    let mensaje: string, nueva: string | undefined, fallo = false
-    if (!repetir) {
-      try { dicho = await escuchar() } catch { return avisar('No pude escuchar', 'Fijate que Scriptable tenga permiso para el micrófono y el reconocimiento de voz en los Ajustes del iPhone.') }
-    }
-    repetir = false
-    if (!dicho) mensaje = 'No escuché nada.'
-    else try {
-      const r = atender(await traer(c), dicho, new Date(), ultima, corrige)
-      if (r.cambios.length) await llamar(c, 'widget_guardar', { p_cambios: r.cambios })
-      mensaje = r.texto
-      ultima = r.ultima
-      nueva = r.nueva
-      corrige = undefined
-      decir(mensaje)
-    } catch (e) { mensaje = explicar(e); fallo = true }
-    const a = new Alert()
-    a.title = dicho ? `“${dicho}”` : 'Hablar'
-    a.message = mensaje
-    const opciones: (() => Promise<unknown> | unknown)[] = []
-    const opcion = (texto: string, f: () => Promise<unknown> | unknown) => { a.addAction(texto); opciones.push(f) }
-    if (fallo) opcion('Probar de nuevo', () => { repetir = true })
-    opcion('Decir otra cosa', () => { corrige = undefined })
-    if (nueva) opcion('Corregir', async () => {
-      const b = new Alert()
-      b.title = 'Corregir'
-      b.addTextField('¿Qué querés hacer?', dicho)
-      b.addAction('Guardar')
-      b.addCancelAction('Dejarla así')
-      const n = await b.presentAlert(), texto = String(b.textFieldValue(0) ?? '').trim()
-      if (n < 0 || !texto) return true
-      dicho = texto
-      corrige = nueva
-      repetir = true
-    })
-    a.addCancelAction('Listo')
-    const n = await a.presentAlert()
-    if (n < 0 || await opciones[n]()) return
+/** Escucha, hace lo que se pidió y devuelve qué contestar. Sin texto no se llegó a escuchar. */
+async function dictar(c: Conexion, ultima?: Ultima): Promise<{ aviso: Aviso; ultima?: Ultima }> {
+  let dicho: string
+  try { dicho = await escuchar() } catch { return { aviso: { texto: 'No pude escuchar. Fijate que Scriptable tenga permiso para el micrófono y el reconocimiento de voz en los Ajustes del iPhone.' }, ultima } }
+  if (!dicho) return { aviso: { texto: 'No escuché nada.' }, ultima }
+  try {
+    const { traer, guardar } = nube(c), r = atender(await traer(), dicho, new Date(), ultima)
+    if (r.cambios.length) await guardar(r.cambios)
+    decir(r.texto)
+    return { aviso: { texto: r.texto, nueva: r.nueva }, ultima: r.ultima }
+  } catch (e) { return { aviso: { texto: explicar(e), escrito: dicho }, ultima } }
+}
+
+const sitioDe = (c: Conexion) => c.sitio ?? 'https://kratos1891.github.io/planner/'
+
+/** La página de la lista, que se baja una vez por versión y queda en el iPhone. */
+async function pagina(c: Conexion): Promise<string> {
+  const archivo = fm.joinPath(fm.libraryDirectory(), 'planner-lista.html')
+  const sello = `<!-- PLANNER-LISTA ${__VERSION__} -->`
+  const guardada = fm.fileExists(archivo) ? String(fm.readString(archivo)) : ''
+  if (guardada.includes(sello)) return guardada
+  try {
+    const r = new Request(`${sitioDe(c)}widget-lista.html?v=${__VERSION__}`)
+    r.timeoutInterval = 10
+    const texto = String(await r.loadString())
+    if (r.response.statusCode === 200 && texto.includes(sello)) { fm.writeString(archivo, texto); return texto }
+  } catch (e) { if (!guardada) throw e }
+  if (!guardada) throw new Error('sin página')
+  return guardada
+}
+
+const pausa = (ms: number) => new Promise<void>(ok => { Timer.schedule(ms, false, () => ok()) })
+
+/**
+ * La lista completa. El widget se redibuja cuando termina el script, así que también termina
+ * si se sale a la pantalla de inicio sin cerrarla. La página sigue andando sola.
+ */
+async function ver(c: Conexion, extra: Pick<Arranque, 'aviso' | 'abierta'> = {}, ultima?: Ultima) {
+  let html: string
+  try { html = await pagina(c) } catch (e) {
+    const lista = tareas(planDe(ultimas())).slice(0, 12).map(nombre).join('\n')
+    return avisar('Mis tareas', [extra.aviso?.texto ?? explicar(e), lista].filter(Boolean).join('\n\n'))
   }
+  const datos: Arranque = { ...c, filas: ultimas(), ...extra }
+  const web = new WebView()
+  await web.loadHTML(html.replace('/*ARRANQUE*/null', () => JSON.stringify(datos).replace(/</g, '\\u003c')), sitioDe(c))
+  const cerrada: Promise<string> = web.present(false).then(() => 'cerrada')
+  for (;;) {
+    // Si el puente falla, la lista anda igual: solo queda esperar a que la cierren
+    const pedido = web.evaluateJavaScript('planner.esperar(completion)', true).catch(() => cerrada)
+    let que = await Promise.race([cerrada, pedido])
+    if (que === 'hablar') {
+      const r = await dictar(c, ultima)
+      ultima = r.ultima
+      await web.evaluateJavaScript(`planner.aviso(${JSON.stringify(r.aviso)});0`).catch(() => undefined)
+      continue
+    }
+    if (que === 'salio') que = await Promise.race([cerrada, pausa(700)]) ?? 'salio'
+    return que === 'cerrada'
+  }
+}
+
+async function hablar(c: Conexion) {
+  const { aviso, ultima } = await dictar(c)
+  return ver(c, { aviso }, ultima)
 }
 
 const renglones = 5
@@ -212,21 +226,25 @@ async function preguntar(c: Conexion) {
     a.addAction('Guardar')
     a.addAction('Guardar y seguir anotando')
     a.addAction('Decirlo con la voz')
-    a.addAction('Marcar una como hecha')
+    a.addAction('Ver mis tareas')
     a.addCancelAction('Cancelar')
     const n = await a.presentAlert()
     if (n < 0) return
     escritos = Array.from({ length: renglones }, (_, i) => String(a.textFieldValue(i) ?? '').trim()).filter(Boolean)
     try {
-      if (n === 3) return await marcarHecha(c)
-      if (n === 2 && !escritos.length) return await hablar(c)
-      if (!escritos.length) { mensaje = 'Escribí algo para guardar.'; continue }
+      if (!escritos.length) {
+        if (n === 2) return await hablar(c)
+        if (n === 3) return await ver(c)
+        mensaje = 'Escribí algo para guardar.'
+        continue
+      }
       // Si no hay internet para leer las categorías, tampoco se puede guardar: lo escrito se conserva
-      const { cambios, dichos } = anotar(await traer(c), escritos)
+      const { traer, guardar } = nube(c), { cambios, dichos } = anotar(await traer(), escritos)
       if (!dichos.length) { mensaje = 'Falta decir qué querés hacer.'; continue }
-      await llamar(c, 'widget_guardar', { p_cambios: cambios })
+      await guardar(cambios)
       if (n === 0) return
       if (n === 2) return await hablar(c)
+      if (n === 3) return await ver(c, { aviso: { texto: dichos.join('. ') } })
       escritos = []
       titulo = dichos.length === 1 ? 'Guardada' : `${dichos.length} guardadas`
       mensaje = dichos.join('\n')
@@ -241,7 +259,7 @@ async function preguntar(c: Conexion) {
 async function masNueva(c: Conexion) {
   try {
     const bajar = async (archivo: string) => {
-      const r = new Request(`${c.sitio ?? 'https://kratos1891.github.io/planner/'}${archivo}?t=${Date.now()}`)
+      const r = new Request(`${sitioDe(c)}${archivo}?t=${Date.now()}`)
       r.timeoutInterval = 6
       const texto = await r.loadString()
       return r.response.statusCode === 200 ? String(texto) : ''
@@ -261,19 +279,20 @@ export async function correr(c: Conexion, revisar = true): Promise<void> {
   if (nueva) return nueva(c, false)
   if (config.runsInWidget || config.runsInAccessoryWidget) {
     let plan: Planner | undefined, problema = ''
-    try { plan = await traer(c) } catch (e) {
+    try { plan = await nube(c).traer() } catch (e) {
       problema = (e as Error).message === 'anulada' ? 'Creá un código nuevo en el planner' : 'Sin conexión'
-      if ((e as Error).message !== 'anulada' && fm.fileExists(copia)) plan = planDe(JSON.parse(fm.readString(copia)))
+      if ((e as Error).message !== 'anulada' && fm.fileExists(copia)) plan = planDe(ultimas())
     }
-    return Script.setWidget(dibujar(plan, problema))
+    Script.setWidget(dibujar(plan, problema))
+    if (!problema) try { await pagina(c) } catch { /* se baja al abrir la lista */ }
+    return
   }
-  const { accion, id, fecha } = args.queryParameters ?? {}
+  const { accion, id, fecha = '' } = args.queryParameters ?? {}
   if (accion === 'hecha') {
     try {
-      const plan = await traer(c), o = tareas(plan).find(x => x.actividad.id === id && x.fecha === (fecha ?? ''))
-      if (o) await llamar(c, 'widget_guardar', { p_cambios: completar(plan, o) })
+      const { traer, guardar } = nube(c), plan = await traer(), o = buscar(plan, id, fecha)
+      if (o && !o.estado) await guardar(completar(plan, o))
     } catch (e) { return avisar('No se marcó', explicar(e)) }
-  } else if (accion === 'hablar') await hablar(c)
-  else await preguntar(c)
+  } else if (await (accion === 'anotar' ? preguntar(c) : accion === 'hablar' ? hablar(c) : ver(c, id ? { abierta: { id, fecha } } : {})) === false) return // ya salió
   if (accion) App.close() // vuelve a la pantalla de inicio
 }

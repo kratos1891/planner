@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
-import { aMano, anotar, atender, completar, cuandoEs, ordenar, planDe, tareas, type Fila } from './lista'
-import { pasar } from '../datos'
+import { aMano, anotar, atender, buscar, completar, cuandoEs, desmarcar, grupos, hechasHoy, ordenar, planDe, reescribir, tareas, volverAtras, type Fila } from './lista'
+import { alternar, bandeja, borrar, borrarCategoria, camposDe, crear, delDia, editar, marcar, pasar, type Alcance, type Datos, type Planner } from '../datos'
+import { mezclar, pendientes, type Guardado } from '../sincronizar'
 
 const ahora = new Date(2026, 11, 29, 10, 0)
 const filas: Fila[] = [
@@ -51,15 +52,6 @@ it('hablado: anota, marca y mueve con las reglas del asistente', () => {
   expect(atender(p, 'comprar pan', ahora).cambios[0].datos).toMatchObject({ titulo: 'Comprar pan', desde: '' })
 })
 
-it('hablado: corregir reescribe la misma tarea', () => {
-  const mal = atender(planDe(filas), 'dentista mañana', ahora)
-  const f = sumar(filas, mal.cambios)
-  const bien = atender(planDe(f), 'dentista viernes 16:00', ahora, undefined, mal.nueva)
-  expect(bien.cambios).toHaveLength(1)
-  expect(titulos(sumar(f, bien.cambios))).toEqual(['Estudiar', 'Dentista', 'Disco duro'])
-  expect(bien.cambios[0].datos).toMatchObject({ id: mal.nueva, desde: '2027-01-01', hora: '16:00' })
-})
-
 it('hablado: contesta sin guardar nada, y no promete lo que el widget no puede', () => {
   const p = planDe(filas), t = (s: string) => { const r = atender(p, s, ahora); expect(r.cambios).toEqual([]); return r.texto }
   expect(t('¿Qué tengo hoy?')).toContain('Estudiar')
@@ -95,4 +87,114 @@ it('a mano: respeta el orden elegido, lo nuevo va arriba y se puede volver', () 
   // Cambiarle el día a una no la saca de su lugar
   expect(ver(pasar(q, tareas(q, ahora)[0], '2026-12-31'))).toEqual(al)
   expect(ordenar(q).actividades).toEqual(p.actividades)
+})
+
+// ---- Lo que se cambia en el planner tiene que verse en el widget, y al revés ----
+
+/** La nube de verdad, con lo que deja pasar `widget_traer` (20261229040000_widget.sql). */
+function nube(actividades: object[]) {
+  const guardadas = new Map<string, unknown>([['categoria|estudio', { id: 'estudio', nombre: 'Estudio', color: '#fff', orden: 0 }], ...actividades.map(a => [`actividad|${(a as { id: string }).id}`, a] as const)])
+  const filasDe = () => [...guardadas].map(([clave, datos]) => ({ clave, datos, actualizado: 'x' }))
+  let app: Guardado = mezclar({ plan: planDe([]), nube: { usuario: 'u', base: {}, cursor: null } }, filasDe())
+  const viajar = (c: Fila[]) => { for (const f of c) guardadas.set(f.clave, JSON.parse(JSON.stringify(f.datos))) }
+  return {
+    get plan() { return app.plan },
+    enLaApp(f: (p: Planner) => Planner) { app = { ...app, plan: f(app.plan) }; viajar(pendientes(app)); app = mezclar(app, filasDe()) },
+    desdeElWidget(f: (p: Planner) => Fila[]) { viajar(f(this.widget)); app = mezclar(app, filasDe()); viajar(pendientes(app)) },
+    get widget() { return planDe(filasDe().filter(f => f.datos !== null && (/^(actividad|categoria)/.test(f.clave) || (f.clave.startsWith('registro') && f.clave.slice(-10) >= '2026-12-27')))) },
+    get ve() { return grupos(this.widget, ahora).flatMap(g => g.lista.map(o => `${g.titulo}: ${[o.titulo, o.hora].filter(Boolean).join(' ')}`)) },
+  }
+}
+const hoy = '2026-12-29', mañana = '2026-12-30'
+const suelta = { id: 's', titulo: 'Casa', desde: hoy, hora: '14:00', orden: 1 }, rutina = { id: 'r', titulo: 'Leer', desde: '2026-12-01', dias: [0, 1, 2, 3, 4, 5, 6], hora: '21:00', orden: 2 }, sinDia = { id: 'b', titulo: 'Disco', desde: '', orden: 3 }
+const de = (p: Planner, id: string, f: string) => (f ? delDia(p, f) : bandeja(p)).find(o => o.actividad.id === id)!
+const cambio = (id: string, f: string, nuevo: Partial<Datos>, alcance: Alcance = 'siguientes') => (p: Planner) => { const o = de(p, id, f); return editar(p, o, { ...camposDe(o), fecha: f, dias: o.actividad.dias, ...nuevo }, alcance) }
+
+it.each<[string, (p: Planner) => Planner, string[]]>([
+  ['el nombre de una tarea', cambio('s', hoy, { titulo: 'Casa de chengue' }), ['Hoy: Casa de chengue 14:00', 'Hoy: Leer 21:00', 'Sin día: Disco']],
+  ['el nombre de una de la bandeja', cambio('b', '', { titulo: 'Disco duro' }), ['Hoy: Casa 14:00', 'Hoy: Leer 21:00', 'Sin día: Disco duro']],
+  ['el nombre de una rutina en todos sus días', cambio('r', hoy, { titulo: 'Leer 20 páginas' }), ['Hoy: Casa 14:00', 'Hoy: Leer 20 páginas 21:00', 'Sin día: Disco']],
+  ['el nombre de una rutina solo por hoy', cambio('r', hoy, { titulo: 'Leer el libro nuevo' }, 'dia'), ['Hoy: Casa 14:00', 'Hoy: Leer el libro nuevo 21:00', 'Sin día: Disco']],
+  ['la hora', cambio('s', hoy, { hora: '22:00' }), ['Hoy: Leer 21:00', 'Hoy: Casa 22:00', 'Sin día: Disco']],
+  ['sin hora', cambio('s', hoy, { hora: undefined }), ['Hoy: Leer 21:00', 'Hoy: Casa', 'Sin día: Disco']],
+  ['el día', cambio('s', hoy, { fecha: mañana }), ['Hoy: Leer 21:00', 'Mañana: Casa 14:00', 'Sin día: Disco']],
+  ['pasarla a la bandeja', cambio('s', hoy, { fecha: '', hora: undefined }), ['Hoy: Leer 21:00', 'Sin día: Disco', 'Sin día: Casa']],
+  ['darle día a una de la bandeja', cambio('b', '', { fecha: hoy, hora: '16:00' }), ['Hoy: Casa 14:00', 'Hoy: Disco 16:00', 'Hoy: Leer 21:00']],
+  ['volverla rutina', cambio('s', hoy, { dias: [3] }), ['Hoy: Leer 21:00', 'Mañana: Casa 14:00', 'Sin día: Disco']],
+  ['marcarla hecha', p => alternar(p, de(p, 's', hoy)), ['Hoy: Leer 21:00', 'Sin día: Disco']],
+  ['marcarla hecha y desmarcarla', p => { const q = alternar(p, de(p, 's', hoy)); return alternar(q, de(q, 's', hoy)) }, ['Hoy: Casa 14:00', 'Hoy: Leer 21:00', 'Sin día: Disco']],
+  ['dejarla sin hacer', p => marcar(p, de(p, 's', hoy), 'sin-hacer'), ['Hoy: Leer 21:00', 'Sin día: Disco']],
+  ['borrarla', p => borrar(p, de(p, 's', hoy), 'dia'), ['Hoy: Leer 21:00', 'Sin día: Disco']],
+  ['borrar una rutina solo por hoy', p => borrar(p, de(p, 'r', hoy), 'dia'), ['Hoy: Casa 14:00', 'Mañana: Leer 21:00', 'Sin día: Disco']],
+  ['borrar una rutina desde hoy', p => borrar(p, de(p, 'r', hoy), 'siguientes'), ['Hoy: Casa 14:00', 'Sin día: Disco']],
+  ['pasarla para mañana', p => pasar(p, de(p, 's', hoy), mañana, '09:00'), ['Hoy: Leer 21:00', 'Mañana: Casa 09:00', 'Sin día: Disco']],
+  ['sumar otra', p => crear(p, { titulo: 'Pan', fecha: mañana }), ['Hoy: Casa 14:00', 'Hoy: Leer 21:00', 'Mañana: Pan', 'Sin día: Disco']],
+  ['el orden a mano', p => ordenar(p, ['b', 'r', 's']), ['En tu orden: Disco', 'En tu orden: Leer 21:00', 'En tu orden: Casa 14:00']],
+  ['borrar una categoría', p => borrarCategoria(p, 'estudio'), ['Hoy: Casa 14:00', 'Hoy: Leer 21:00', 'Sin día: Disco']],
+])('lo que cambia en el planner llega al widget: %s', (_, f, ve) => {
+  const n = nube([suelta, rutina, sinDia])
+  n.enLaApp(f)
+  expect(n.ve).toEqual(ve)
+})
+
+it('dos cambios de nombre seguidos: queda el último, también si estaba ordenada a mano', () => {
+  const n = nube([suelta, rutina, sinDia])
+  n.enLaApp(p => ordenar(p, ['b', 's', 'r']))
+  n.enLaApp(cambio('s', hoy, { titulo: 'Casa de chinge' }))
+  n.enLaApp(cambio('s', hoy, { titulo: 'Casa de chengue' }))
+  expect(n.ve).toEqual(['En tu orden: Disco', 'En tu orden: Casa de chengue 14:00', 'En tu orden: Leer 21:00'])
+})
+
+it('lo que quedó de ayer se ve en la lista hasta resolverlo', () => {
+  const n = nube([{ ...suelta, desde: '2026-12-28' }])
+  expect(n.ve).toEqual(['Quedó de ayer: Casa 14:00'])
+  n.desdeElWidget(p => completar(p, buscar(p, 's', '2026-12-28')!, ahora))
+  expect(n.ve).toEqual([])
+})
+
+it('desde la lista: editar cambia lo mismo en el planner', () => {
+  const n = nube([suelta, rutina, sinDia])
+  const editarla = (id: string, f: string, nuevo: Parameters<typeof reescribir>[2]) => n.desdeElWidget(p => reescribir(p, buscar(p, id, f)!, nuevo, ahora))
+  editarla('s', hoy, { titulo: ' Casa de chengue ', fecha: mañana, hora: '15:00' })
+  editarla('r', hoy, { titulo: 'Leer un rato', fecha: hoy, hora: '' })
+  editarla('b', '', { titulo: 'Disco', fecha: '', hora: '18:00' }) // con hora y sin día es de hoy
+  expect(n.ve).toEqual(['Hoy: Disco 18:00', 'Hoy: Leer un rato', 'Mañana: Casa de chengue 15:00'])
+  expect(delDia(n.plan, mañana).map(o => o.titulo)).toEqual(['Casa de chengue', 'Leer un rato'])
+  expect(n.plan.actividades).toHaveLength(3)
+  editarla('s', mañana, { titulo: 'Casa de chengue', fecha: '', hora: '' })
+  expect(bandeja(n.plan).map(o => o.titulo)).toEqual(['Casa de chengue'])
+  expect(reescribir(n.widget, buscar(n.widget, 's', '')!, { titulo: '  ', fecha: '' })).toEqual([])
+})
+
+it('desde la lista: una rutina cambiada solo por hoy también se puede renombrar', () => {
+  const n = nube([rutina])
+  n.enLaApp(cambio('r', hoy, { titulo: 'Leer el diario' }, 'dia'))
+  n.desdeElWidget(p => reescribir(p, buscar(p, 'r', hoy)!, { titulo: 'Leer algo', fecha: hoy, hora: '20:00' }, ahora))
+  expect(n.ve).toEqual(['Hoy: Leer algo 20:00'])
+  expect(delDia(n.plan, mañana)[0]).toMatchObject({ titulo: 'Leer algo', hora: '20:00' })
+})
+
+it.each([['s', hoy], ['r', hoy], ['b', '']])('desde la lista: marcar, deshacer y desmarcar dejan todo como estaba (%s)', (id, f) => {
+  const n = nube([suelta, rutina, sinDia]), antes = n.ve
+  let previo = n.widget, hechos: Fila[] = []
+  n.desdeElWidget(p => { previo = p; return hechos = completar(p, buscar(p, id, f)!, ahora) })
+  expect(n.ve).toHaveLength(2)
+  expect(hechasHoy(n.widget, ahora).map(o => o.actividad.id)).toEqual([id])
+  expect(hechasHoy(n.plan, ahora).map(o => o.actividad.id)).toEqual([id])
+  n.desdeElWidget(() => volverAtras(previo, hechos))
+  expect(n.ve).toEqual(antes)
+  expect(Object.values(n.plan.registros).filter(r => r.estado || r.campos)).toEqual([])
+  n.desdeElWidget(p => completar(p, buscar(p, id, f)!, ahora))
+  n.desdeElWidget(p => desmarcar(p, buscar(p, id, hoy)!))
+  expect(n.ve).toHaveLength(3)
+  expect(hechasHoy(n.plan, ahora)).toEqual([])
+})
+
+it('marcar algo que ya cambió de nombre no le devuelve el viejo', () => {
+  const n = nube([sinDia]), vieja = buscar(n.widget, 'b', '')!
+  n.enLaApp(cambio('b', '', { titulo: 'Disco nuevo' }))
+  n.desdeElWidget(p => completar(p, buscar(p, vieja.actividad.id, vieja.fecha)!, ahora))
+  expect(delDia(n.plan, hoy)[0]).toMatchObject({ titulo: 'Disco nuevo', estado: 'hecha' })
+  n.enLaApp(p => borrar(p, de(p, 'b', hoy), 'dia'))
+  expect(buscar(n.widget, 'b', '')).toBeUndefined()
 })

@@ -1,5 +1,5 @@
 import { pideTutorial, responder, type Ultima } from '../reglas'
-import { bandeja, clave, crear, delDia, hacerHoy, marcar, nombreDia, sumarDias, textoDias, type Ocurrencia, type Planner } from '../datos'
+import { bandeja, camposDe, clave, crear, delDia, hacerHoy, marcar, nombreDia, sumarDias, textoDias, type Actividad, type Ocurrencia, type Planner } from '../datos'
 import { interpretar } from '../frase'
 import { aplanar, armar } from '../sincronizar'
 
@@ -34,6 +34,26 @@ export function tareas(p: Planner, ahora = new Date()) {
   const lista = porTiempo(p, ahora)
   return aMano(p) ? lista.sort((a, b) => (a.actividad.lugar ?? -1) - (b.actividad.lugar ?? -1)) : lista
 }
+
+export type Grupo = { titulo: string; lista: Ocurrencia[] }
+
+/** Lo mismo que muestra el widget, completo y separado por día, más lo que quedó de ayer. Una rutina no: hoy vuelve a tocar. */
+export function grupos(p: Planner, ahora = new Date()): Grupo[] {
+  const hoy = clave(ahora)
+  // De antes de ayer no hay seguridad: el widget no recibe si se hizo
+  const ayer = delDia(p, sumarDias(hoy, -1)).filter(o => !o.estado && !o.actividad.dias)
+  const armados: Grupo[] = ayer.length ? [{ titulo: 'Quedó de ayer', lista: ayer }] : []
+  const titulo = (f: string) => !f ? 'Sin día' : f === hoy ? 'Hoy' : f === sumarDias(hoy, 1) ? 'Mañana' : nombreDia(f).replace(/^./, l => l.toUpperCase())
+  if (aMano(p)) return [...armados, { titulo: 'En tu orden', lista: tareas(p, ahora) }].filter(g => g.lista.length)
+  for (const o of porTiempo(p, ahora)) {
+    const t = titulo(o.fecha), ultimo = armados[armados.length - 1]
+    if (ultimo?.titulo === t) ultimo.lista.push(o)
+    else armados.push({ titulo: t, lista: [o] })
+  }
+  return armados
+}
+
+export const hechasHoy = (p: Planner, ahora = new Date()) => delDia(p, clave(ahora)).filter(o => o.estado === 'hecha')
 
 /** Guarda el orden elegido. Sin lista, vuelve a ordenarse por tiempo. */
 export const ordenar = (p: Planner, ids?: string[]): Planner => ({
@@ -79,28 +99,54 @@ export function anotar(p: Planner, textos: string[], ahora = new Date()) {
 /**
  * Un pedido hablado, con las mismas reglas que el asistente de la app. La clave del widget no
  * permite borrar, y desde acá tampoco llega a Groq ni a las pantallas: eso se manda al planner.
- * `corrige` es la actividad que se acaba de anotar mal: se reescribe en vez de sumar otra.
  */
-export function atender(p: Planner, dicho: string, ahora = new Date(), ultima?: Ultima, corrige?: string) {
+export function atender(p: Planner, dicho: string, ahora = new Date(), ultima?: Ultima) {
   const nada = (texto: string) => ({ texto, cambios: [] as Fila[], ultima, nueva: undefined as string | undefined })
   if (pideTutorial(dicho)) return nada('El tutorial está en el planner, en Ayuda.')
-  const base = corrige ? { ...p, actividades: p.actividades.filter(a => a.id !== corrige) } : p
-  const r = responder(dicho, base, ahora, clave(ahora), '', ultima)
+  const r = responder(dicho, p, ahora, clave(ahora), '', ultima)
   if (r.vista) return nada('Las pantallas se ven abriendo el planner.')
   if (r.deshacer) return nada('Para deshacer, abrí el planner.')
   if (r.dudosa && /^Eso todavía/.test(r.texto)) return nada('Eso no lo sé responder desde acá. Preguntáselo al asistente del planner.')
   // El widget solo recibe los últimos días, así que no puede contar rachas
   if (!r.cambio) return { ...nada(r.texto.replace(/ Llevás .*$/, '')), ultima: r.ultima ?? ultima }
-  const q = r.cambio(base), quedan = aplanar(q)
-  if (Object.keys(aplanar(base)).some(k => !(k in quedan))) return nada('Para borrar, abrí el planner.')
-  let nuevos = cambios(base, q)
-  const creadas = q.actividades.filter(a => !base.actividades.some(b => b.id === a.id))
-  if (corrige) {
-    if (creadas.length !== 1 || nuevos.length !== 1) return nada('Escribí solo la tarea, con su día y hora si tiene.')
-    nuevos = [{ clave: `actividad|${corrige}`, datos: { ...creadas[0], id: corrige } }]
-  }
-  return { texto: r.texto, cambios: nuevos, ultima: r.ultima ?? ultima, nueva: corrige ?? (creadas.length === 1 && nuevos.length === 1 ? creadas[0].id : undefined) }
+  const q = r.cambio(p), quedan = aplanar(q)
+  if (Object.keys(aplanar(p)).some(k => !(k in quedan))) return nada('Para borrar, abrí el planner.')
+  const nuevos = cambios(p, q), creadas = q.actividades.filter(a => !p.actividades.some(b => b.id === a.id))
+  return { texto: r.texto, cambios: nuevos, ultima: r.ultima ?? ultima, nueva: creadas.length === 1 && nuevos.length === 1 ? creadas[0].id : undefined }
 }
 
 export const completar = (p: Planner, o: Ocurrencia, ahora = new Date()) =>
   cambios(p, o.fecha ? marcar(p, o, 'hecha') : hacerHoy(p, o, clave(ahora)))
+
+/** La misma tarea en lo último que se leyó: pudo cambiar de nombre o de hora, o ya no estar. */
+export const buscar = (p: Planner, id: string, fecha: string) =>
+  (fecha ? delDia(p, fecha) : bandeja(p)).find(o => o.actividad.id === id)
+
+export const desmarcar = (p: Planner, o: Ocurrencia): Fila[] => {
+  const k = `registro|${o.actividad.id}|${o.fecha}`
+  // La clave del widget no permite borrar filas: queda un registro vacío, que es lo mismo que no tener
+  return [{ clave: k, datos: { ...p.registros[k.slice(9)], estado: undefined } }]
+}
+
+/** Deja como estaban las filas que se acaban de cambiar. */
+export const volverAtras = (antes: Planner, hechos: Fila[]): Fila[] => {
+  const previas = aplanar(antes)
+  return hechos.filter(f => f.clave in previas || f.clave.startsWith('registro|')).map(f => ({ clave: f.clave, datos: previas[f.clave] ?? {} }))
+}
+
+/** El nombre y la hora de una rutina cambian en todos sus días; el día, solo en lo que no se repite. */
+export function reescribir(p: Planner, o: Ocurrencia, nuevo: { titulo: string; fecha: string; hora?: string }, ahora = new Date()): Fila[] {
+  const titulo = nuevo.titulo.trim(), hora = nuevo.hora || undefined
+  if (!titulo) return []
+  const a = p.actividades.find(x => x.id === o.actividad.id)
+  if (!a) return []
+  const k = `${a.id}|${o.fecha}`, r = p.registros[k]
+  const cambiada: Actividad = a.dias ? { ...a, titulo, hora } : { ...a, titulo, hora, desde: nuevo.fecha || (hora ? clave(ahora) : '') }
+  const q = {
+    ...p,
+    actividades: p.actividades.map(x => x === a ? cambiada : x),
+    // Si ese día tenía datos propios, son los que se ven: también cambian
+    registros: r?.campos ? { ...p.registros, [k]: { ...r, campos: { ...camposDe(r.campos), titulo, hora } } } : p.registros,
+  }
+  return cambios(p, q)
+}
