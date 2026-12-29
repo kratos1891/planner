@@ -193,8 +193,8 @@ function PedirCodigo({ nube, tipo, email, clave, enviado: alEntrar, enlace, camb
       mirando = false
       if (!vivo || r === '') return
       if (r) return entrar(r)
-      const paso = Date.now() - desde // pasada una hora el código ya venció
-      if (paso < 60 * minuto) id = window.setTimeout(() => void mirar(), paso < 10 * minuto ? 5000 : 20_000)
+      const paso = Date.now() - desde // a los 15 minutos el código vence
+      if (paso < 15 * minuto) id = window.setTimeout(() => void mirar(), paso < 10 * minuto ? 5000 : 20_000)
     }
     const visible = () => { if (!document.hidden) void mirar() }
     id = window.setTimeout(() => void mirar(), 1500)
@@ -221,9 +221,6 @@ function PedirCodigo({ nube, tipo, email, clave, enviado: alEntrar, enlace, camb
         <button disabled={faltan > 0} onClick={() => void reenviar()} className={`${enlace} tabular-nums disabled:text-suave disabled:no-underline`}>{faltan > 0 ? `Enviar otro en ${faltan} s` : 'Enviar otro'}</button>
         <button onClick={cambiar} className={enlace}>Cambiar el correo</button>
       </p>
-      <p className="mt-5 text-center text-sm text-suave">{registro
-        ? 'Si el correo trae un enlace en vez de un código, ábrelo donde quieras y esta pantalla entra sola.'
-        : 'Si el correo trae un enlace en vez de un código, ábrelo y elige ahí la contraseña.'}</p>
     </>
   )
 }
