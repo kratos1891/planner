@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { nombreDia, sumarDias, textoDias, textoMinutos, type Categoria, type Datos } from './datos'
 import { interpretar } from './frase'
 import { claseHoja, useHoja } from './useHoja'
@@ -9,6 +9,7 @@ type Props = {
   hoy: string
   categorias: Categoria[]
   guardar: (d: Datos) => void
+  sumar: (d: Datos) => void // guarda y deja abierto para seguir anotando
   masOpciones: (d: Datos) => void
   cerrar: () => void
 }
@@ -18,9 +19,11 @@ const cuando = (f: string, hoy: string) =>
     : nombreDia(f, { weekday: 'long', day: 'numeric', month: 'short', year: f.slice(0, 4) === hoy.slice(0, 4) ? undefined : 'numeric' })
 
 /** Una sola línea: "estudiar mañana 15:00 1h". Abajo se ve cómo se entendió, antes de guardar. */
-export default function CargaRapida({ fecha, hora, hoy, categorias, guardar, masOpciones, cerrar }: Props) {
+export default function CargaRapida({ fecha, hora, hoy, categorias, guardar, sumar, masOpciones, cerrar }: Props) {
   const { hoja, salir } = useHoja(cerrar)
   const [texto, setTexto] = useState('')
+  const [guardadas, setGuardadas] = useState<string[]>([])
+  const campo = useRef<HTMLInputElement>(null)
   const [supuesta, setSupuesta] = useState(fecha)
 
   const r = interpretar(texto, hoy, categorias)
@@ -30,10 +33,19 @@ export default function CargaRapida({ fecha, hora, hoy, categorias, guardar, mas
   const elegible = !r.fecha && !r.dias && !conHora
   const dato = 'rounded-full border border-acento bg-acento/15 px-3 py-1.5 text-sm first-letter:uppercase'
 
+  const seguir = () => {
+    if (r.titulo) {
+      sumar(d)
+      setGuardadas([...guardadas, r.titulo])
+      setTexto('')
+    }
+    campo.current?.focus()
+  }
+
   return (
     <dialog {...hoja} aria-label="Nueva actividad" className={claseHoja}>
       <form onSubmit={e => { e.preventDefault(); if (r.titulo) guardar(d) }}>
-        <input autoFocus value={texto} onChange={e => setTexto(e.target.value)} maxLength={200} aria-label="¿Qué querés hacer?" enterKeyHint="done" autoComplete="off"
+        <input ref={campo} autoFocus value={texto} onChange={e => setTexto(e.target.value)} maxLength={200} aria-label="¿Qué querés hacer?" enterKeyHint="done" autoComplete="off"
           placeholder="Estudiar mañana 15:00 1h" className="campo py-3.5 text-lg" />
         <div className="mt-3 flex min-h-9 flex-wrap items-center gap-2" aria-live="polite">
           {r.dias && <span className={dato}>{textoDias(r.dias)}{r.fecha && `, desde ${cuando(r.fecha, hoy)}`}</span>}
@@ -56,9 +68,11 @@ export default function CargaRapida({ fecha, hora, hoy, categorias, guardar, mas
         <p className="mt-3 text-sm text-suave">
           {texto.trim() ? <>Se guarda como <b className="break-words text-texto">{r.titulo}</b></> : 'Podés sumar el día, la hora, cuánto dura, “los martes y jueves” o #estudio.'}
         </p>
-        <div className="mt-5 flex gap-2">
+        {guardadas.length > 0 && <p role="status" className="mt-3 text-sm break-words"><span className="text-[#3fc380]">✓</span> {guardadas.length === 1 ? 'Guardada' : `${guardadas.length} guardadas`}: {guardadas.slice(-3).join(', ')}</p>}
+        <button type="button" onClick={seguir} className="boton mt-5 w-full">Guardar y sumar otra</button>
+        <div className="mt-2 flex gap-2">
           <button type="button" onClick={() => masOpciones({ ...d, titulo: r.titulo })} className="boton mr-auto">Más opciones</button>
-          <button type="button" onClick={() => void salir()} className="boton max-sm:hidden">Cancelar</button>
+          <button type="button" onClick={() => void salir()} className="boton max-sm:hidden">{guardadas.length ? 'Cerrar' : 'Cancelar'}</button>
           <button className="boton-fuerte">Guardar</button>
         </div>
       </form>

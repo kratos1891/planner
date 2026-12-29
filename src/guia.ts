@@ -22,7 +22,7 @@ export const temas: Tema[] = [
     { titulo: 'Agregar algo', vista: 'hoy', en: [marca('nueva'), 'button[aria-label="Nueva actividad"]'], texto: {
       pc: 'Tocá acá o apretá la tecla N. Escribís todo en una línea, por ejemplo “estudiar mañana 15:00 1h”, y el planner acomoda el día, la hora y la duración.',
       cel: 'Tocá el + y escribí todo en una línea, por ejemplo “estudiar mañana 15:00 1h”. El planner acomoda el día, la hora y la duración.' } },
-    { titulo: 'Escribir con atajos', vista: 'hoy', texto: '“gimnasio lunes y jueves 19:00” crea una rutina. “#estudio” le pone categoría y “urgente” la marca como prioritaria. Si pegás un enlace, queda como botón. Con “Más opciones” completás todo a mano.' },
+    { titulo: 'Escribir con atajos', vista: 'hoy', texto: '“gimnasio lunes y jueves 19:00” crea una rutina. “#estudio” le pone categoría y “urgente” la marca como prioritaria. Si pegás un enlace, queda como botón. Con “Guardar y sumar otra” anotás varias seguidas, y con “Más opciones” completás todo a mano.' },
     { titulo: 'Si te equivocás', vista: 'hoy', texto: 'Después de agregar, mover o borrar aparece un cartel abajo con “Deshacer” durante unos segundos.' },
   ] },
   { id: 'hoy', icono: '☀️', nombre: 'Tu día', resumen: 'Completar, enfocarte y cerrar el día', pasos: [

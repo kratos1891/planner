@@ -1,6 +1,6 @@
 // PLANNER-WIDGET. Corre en la app Scriptable del iPhone. El código que se pega ahí (ver codigo.ts)
 // baja este archivo cada vez, así que el widget se actualiza junto con el planner.
-import { anotar, completar, planDe, tareas, type Fila } from './lista'
+import { anotar, completar, cuandoEs, planDe, tareas, type Fila } from './lista'
 import type { Ocurrencia, Planner } from '../datos'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -81,7 +81,7 @@ function dibujar(plan: Planner | undefined, problema: string) {
   w.addSpacer(chico ? 5 : 8)
 
   const entran = familia === 'large' ? 11 : 4
-  const ver = lista.slice(0, lista.length > entran ? entran - (chico ? 0 : 1) : entran)
+  const ver = lista.slice(0, lista.length > entran && !chico ? entran - 1 : entran)
   for (const o of ver) {
     const fila = w.addStack()
     fila.centerAlignContent()
@@ -91,18 +91,19 @@ function dibujar(plan: Planner | undefined, problema: string) {
       fila.url = enlace({ accion: 'hecha', id: o.actividad.id, fecha: o.fecha })
       poner(fila, '○', 16, new Color(plan!.categorias.find(c => c.id === o.categoria)?.color ?? '#8aa2ff'))
     }
-    poner(fila, chico ? nombre(o) : o.titulo, chico ? 13 : 15, texto)
+    poner(fila, o.titulo, chico ? 13 : 15, texto)
     fila.addSpacer()
-    if (!chico && o.hora) poner(fila, o.hora, 13, suave)
+    const cuando = cuandoEs(o, new Date(), !chico)
+    if (cuando) poner(fila, cuando, chico ? 11 : 13, suave)
     w.addSpacer(chico ? 5 : 6)
   }
-  if (lista.length > ver.length && !chico) poner(w, `y ${lista.length - ver.length} más`, 12, suave)
+  if (lista.length > ver.length) poner(w, `y ${lista.length - ver.length} más`, chico ? 11 : 12, suave)
   if (!lista.length) poner(w, plan ? 'No queda nada pendiente' : 'Sin datos todavía', 13, suave)
   w.addSpacer()
   if (problema) poner(w, problema, 10, suave)
   return w
 }
-const nombre = (o: Ocurrencia) => `${o.hora ? `${o.hora} ` : ''}${o.titulo}`
+const nombre = (o: Ocurrencia) => [o.titulo, cuandoEs(o)].filter(Boolean).join(' · ')
 
 async function avisar(titulo: string, mensaje: string) {
   const a = new Alert()
@@ -125,30 +126,33 @@ async function marcarHecha(c: Conexion) {
   if (n >= 0) await llamar(c, 'widget_guardar', { p_cambios: completar(plan, lista[n]) })
 }
 
+const renglones = 5
+
 async function preguntar(c: Conexion) {
-  let escrito = '', mensaje = 'Por ejemplo: dentista mañana 15:00'
+  let escritos: string[] = [], titulo = 'Nuevas tareas', mensaje = 'Una por renglón. Por ejemplo: dentista mañana 15:00'
   for (;;) {
     const a = new Alert()
-    a.title = 'Nueva tarea'
+    a.title = titulo
     a.message = mensaje
-    a.addTextField('¿Qué querés hacer?', escrito)
+    for (let i = 0; i < renglones; i++) a.addTextField(i ? 'Otra más (opcional)' : '¿Qué querés hacer?', escritos[i] ?? '')
     a.addAction('Guardar')
-    a.addAction('Guardar y sumar otra')
+    a.addAction('Guardar y seguir anotando')
     a.addAction('Marcar una como hecha')
     a.addCancelAction('Cancelar')
     const n = await a.presentAlert()
     if (n < 0) return
-    escrito = String(a.textFieldValue(0) ?? '').trim()
+    escritos = Array.from({ length: renglones }, (_, i) => String(a.textFieldValue(i) ?? '').trim()).filter(Boolean)
     try {
-      if (n === 2) { await marcarHecha(c); return }
-      if (!escrito) { mensaje = 'Escribí algo para guardar.'; continue }
-      // Si no hay internet para leer las categorías, tampoco se puede guardar: el texto se conserva
-      const r = anotar(await traer(c), escrito)
-      if (!r) { mensaje = 'Falta decir qué querés hacer.'; continue }
-      await llamar(c, 'widget_guardar', { p_cambios: r.cambios })
+      if (n === 2) return await marcarHecha(c)
+      if (!escritos.length) { mensaje = 'Escribí algo para guardar.'; continue }
+      // Si no hay internet para leer las categorías, tampoco se puede guardar: lo escrito se conserva
+      const { cambios, dichos } = anotar(await traer(c), escritos)
+      if (!dichos.length) { mensaje = 'Falta decir qué querés hacer.'; continue }
+      await llamar(c, 'widget_guardar', { p_cambios: cambios })
       if (n === 0) return
-      escrito = ''
-      mensaje = `Guardada. ${r.dicho}`
+      escritos = []
+      titulo = dichos.length === 1 ? 'Guardada' : `${dichos.length} guardadas`
+      mensaje = dichos.join('\n')
     } catch (e) { mensaje = explicar(e) }
   }
 }

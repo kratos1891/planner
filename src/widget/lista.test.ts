@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { anotar, completar, planDe, tareas, type Fila } from './lista'
+import { anotar, completar, cuandoEs, planDe, tareas, type Fila } from './lista'
 
 const ahora = new Date(2026, 11, 29, 10, 0)
 const filas: Fila[] = [
@@ -15,12 +15,21 @@ const titulos = (f: Fila[]) => tareas(planDe(f), ahora).map(o => o.titulo)
 it('muestra lo que falta de hoy y la bandeja', () => expect(titulos(filas)).toEqual(['Estudiar', 'Disco duro']))
 
 it('anota entendiendo el día y la hora, y manda solo lo nuevo', () => {
-  const r = anotar(planDe(filas), 'dentista mañana 15:00 #estudio', ahora)!
-  expect(r.dicho).toBe('Dentista: mañana a las 15:00')
+  const r = anotar(planDe(filas), ['dentista mañana 15:00 #estudio'], ahora)
+  expect(r.dichos).toEqual(['Dentista: mañana a las 15:00'])
   expect(r.cambios).toHaveLength(1)
   expect(r.cambios[0].datos).toMatchObject({ desde: '2026-12-30', hora: '15:00', categoria: 'estudio' })
-  expect(anotar(planDe(filas), 'comprar pan', ahora)!.cambios[0].datos).toMatchObject({ desde: '' })
-  expect(anotar(planDe(filas), 'mañana', ahora)?.cambios.length ?? 0).toBeLessThan(2)
+})
+
+it('anota varias juntas y las deja en el orden en que se escribieron', () => {
+  const { cambios, dichos } = anotar(planDe(filas), ['comprar pan', '', 'llamar a Ana', 'gimnasio lunes y jueves 19:00'], ahora)
+  expect(dichos).toHaveLength(3)
+  expect(titulos(sumar(filas, cambios))).toEqual(['Estudiar', 'Comprar pan', 'Llamar a Ana', 'Disco duro'])
+})
+
+it('lo que tiene fecha más adelante también se ve, con su día', () => {
+  const f = sumar(filas, anotar(planDe(filas), ['juntada viernes 15:00', 'dentista mañana', 'viaje 20/1'], ahora).cambios)
+  expect(tareas(planDe(f), ahora).map(o => `${o.titulo} ${cuandoEs(o, ahora)}`.trim())).toEqual(['Estudiar 15:00', 'Dentista mañana', 'Juntada vie 15:00', 'Viaje 20/1', 'Disco duro'])
 })
 
 it('completa lo de hoy y lo de la bandeja', () => {

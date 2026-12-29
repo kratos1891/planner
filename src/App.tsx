@@ -95,8 +95,9 @@ export default function App() {
   const nueva = (fecha = fechaNueva, hora?: string) => setCargando({ fecha, hora })
   // Lo que tiene hora o se repite necesita un día; si no se dijo cuál, es hoy
   const conDia = (d: Datos): Datos => ({ ...d, fecha: d.fecha || (d.hora || d.dias?.length ? hoy : '') })
+  const sumar = (d: Datos) => aplicar(p => crear(p, conDia(d)), `“${d.titulo}” ${!conDia(d).fecha ? 'guardada en la bandeja' : conDia(d).fecha === hoy ? 'agregada a hoy' : `agregada al ${nombreDia(conDia(d).fecha)}`}`)
   const agregar = (d: Datos) => conTransicion(() => {
-    aplicar(p => crear(p, conDia(d)), `“${d.titulo}” ${!conDia(d).fecha ? 'guardada en la bandeja' : conDia(d).fecha === hoy ? 'agregada a hoy' : `agregada al ${nombreDia(conDia(d).fecha)}`}`)
+    sumar(d)
     setCargando(null)
     setEditando(null)
   })
@@ -179,7 +180,7 @@ export default function App() {
       {enFoco && <Temporizador key={enFoco.actividad.id} o={enFoco} cerrar={() => setEnFoco(null)} />}
       {cargando && (
         <CargaRapida fecha={cargando.fecha} hora={cargando.hora} hoy={hoy} categorias={plan.categorias} cerrar={() => setCargando(null)}
-          guardar={agregar} masOpciones={inicial => { setCargando(null); setEditando({ inicial, fecha: inicial.fecha }) }} />
+          guardar={agregar} sumar={sumar} masOpciones={inicial => { setCargando(null); setEditando({ inicial, fecha: inicial.fecha }) }} />
       )}
       {editando && (
         <Editor o={editando.o} inicial={editando.inicial} fecha={editando.fecha} categorias={plan.categorias} avisosDeSiempre={perfil.avisos} cerrar={() => setEditando(null)}
