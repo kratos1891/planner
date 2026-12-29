@@ -7,7 +7,7 @@ import Calendario from './Calendario'
 import Editor from './Editor'
 import Hoy from './Hoy'
 import Navegacion, { vistas, type Vista } from './Navegacion'
-import Perfil from './Perfil'
+import PantallaPerfil from './PantallaPerfil'
 import Progreso from './Progreso'
 import Temporizador from './Temporizador'
 import { cambiar as guardar, useAlmacen } from './almacen'
@@ -99,7 +99,7 @@ export default function App() {
           avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} />} cambiar={cambiar} nueva={() => nueva()} abrir={abrir} enfocar={setEnFoco} />}
         {vista === 'calendario' && <Calendario plan={plan} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
         {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} cambiar={cambiar} />}
-        {vista === 'perfil' && <Perfil plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
+        {vista === 'perfil' && <PantallaPerfil plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
           editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))}
           categorias={<Categorias plan={plan} cambiar={cambiar} />}
           cuenta={<Cuenta plan={plan} nube={nube} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />} />}

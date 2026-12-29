@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import Aspecto from './Aspecto'
 import Avatar from './Avatar'
 import { numeros, type Planner } from './datos'
-import { achicarFoto, emojis, type Perfil as Datos } from './perfil'
+import { achicarFoto, emojis, type Perfil } from './perfil'
 
 const secciones = ['vos', 'aspecto', 'categorías', 'cuenta'] as const
 
@@ -12,12 +12,12 @@ type Props = {
   nombre: string // el elegido o, si no hay, el de Google
   foto?: string
   conGoogle: boolean
-  editar: (p: Partial<Datos>) => void
+  editar: (p: Partial<Perfil>) => void
   categorias: ReactNode
   cuenta: ReactNode
 }
 
-export default function Perfil({ plan, hoy, nombre, foto, conGoogle, editar, categorias, cuenta }: Props) {
+export default function PantallaPerfil({ plan, hoy, nombre, foto, conGoogle, editar, categorias, cuenta }: Props) {
   const [seccion, setSeccion] = useState<(typeof secciones)[number]>('vos')
   const [fallo, setFallo] = useState(false)
   const { perfil } = plan
