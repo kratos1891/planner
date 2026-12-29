@@ -38,6 +38,7 @@ const explicaciones: Record<string, string> = {
   email_not_confirmed: 'Falta confirmar tu correo.',
   email_address_invalid: 'Ese correo no es válido.',
   email_address_not_authorized: 'Por ahora no podemos enviar correos a esa dirección. Entra con Google.',
+  correo_caido: 'Ahora no podemos enviar correos. Entra con Google o prueba más tarde.',
   over_email_send_rate_limit: 'Ya se enviaron varios correos. Espera un rato, hasta una hora, y prueba de nuevo.',
   over_request_rate_limit: 'Demasiados intentos seguidos. Espera unos minutos.',
   weak_password: 'Esa contraseña es fácil de adivinar. Prueba con una más larga, con letras y números.',
@@ -53,6 +54,7 @@ const explicar = (codigo?: string | null) => explicaciones[codigo ?? ''] ?? 'No 
 const problema = (error: AuthError | null) => {
   if (!error) return ''
   if (/not authorized/i.test(error.message)) return explicar('email_address_not_authorized')
+  if (/error sending/i.test(error.message)) return explicar('correo_caido') // Brevo caído o con la clave vencida
   return explicar(error.code)
 }
 const alVolver = { fallo: vuelta.error ? explicar(vuelta.error) : '', aviso: vuelta.confirmo ? 'Tu correo quedó confirmado. Ya puedes iniciar sesión.' : '' }
