@@ -1,18 +1,42 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+// Todo va dentro de index.html. Con archivos separados, una página guardada en caché podía
+// pedir los de una versión ya reemplazada y quedar en blanco.
+const enUnSoloArchivo: Plugin = {
+  name: 'en-un-solo-archivo',
+  apply: 'build',
+  enforce: 'post',
+  generateBundle(_, archivos) {
+    const html = archivos['index.html']
+    if (html?.type !== 'asset') throw new Error('Falta index.html')
+    let texto = String(html.source)
+    for (const [ruta, a] of Object.entries(archivos)) {
+      const adentro = a.type === 'chunk' ? `<script type="module">${a.code.replace(/<\/(script)/gi, '<\\/$1')}</script>`
+        : ruta.endsWith('.css') ? `<style>${a.source}</style>` : ''
+      if (!adentro) continue
+      const etiqueta = new RegExp(a.type === 'chunk' ? `<script[^>]*${ruta}[^>]*></script>` : `<link[^>]*${ruta}[^>]*>`)
+      if (!etiqueta.test(texto)) throw new Error(`index.html no usa ${ruta}`)
+      texto = texto.replace(etiqueta, () => adentro)
+      delete archivos[ruta]
+    }
+    html.source = texto
+  },
+}
 
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/planner/' : '/', // GitHub Pages publica en /planner/
   plugins: [
     react(),
     tailwindcss(),
+    enUnSoloArchivo,
     VitePWA({
-      // La versión nueva entra al reabrir la app, sin recargar mientras se escribe
-      registerType: 'prompt',
+      // La versión nueva se usa en la próxima carga, sin recargar mientras se escribe
+      registerType: 'autoUpdate',
       injectRegister: 'script-defer',
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/*-{latin-ext,cyrillic,cyrillic-ext,vietnamese,extra}-wght*'] },
+      workbox: { skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/*-{latin-ext,cyrillic,cyrillic-ext,vietnamese,extra}-wght*'] },
       manifest: {
         name: 'Planner',
         short_name: 'Planner',
