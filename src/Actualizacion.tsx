@@ -20,10 +20,13 @@ export default function Actualizacion() {
       else setHay(true)
     }
     const buscar = () => { if (!document.hidden) void sw.getRegistration().then(r => r?.update()).catch(() => { /* sin internet */ }) }
+    const contestar = (e: MessageEvent) => { if (e.data === 'se-actualiza-sola') e.ports[0]?.postMessage(true) } // ver public/recargar.js
+    sw.addEventListener('message', contestar)
+    sw.startMessages()
     sw.addEventListener('controllerchange', cambio)
     document.addEventListener('visibilitychange', buscar)
     const id = setInterval(buscar, 10 * 60_000)
-    return () => { sw.removeEventListener('controllerchange', cambio); document.removeEventListener('visibilitychange', buscar); clearInterval(id) }
+    return () => { sw.removeEventListener('message', contestar); sw.removeEventListener('controllerchange', cambio); document.removeEventListener('visibilitychange', buscar); clearInterval(id) }
   }, [])
 
   if (!hay) return null
