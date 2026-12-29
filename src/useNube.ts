@@ -58,6 +58,22 @@ const aca = () => new URL('.', location.href).href
 
 export type EstadoNube = 'al-dia' | 'sincronizando' | 'sin-conexion' | 'error'
 
+/** La función de Supabase que habla con Groq. Devuelve null si no hay sesión o no está disponible. */
+export async function pedirAsistente(cuerpo?: FormData | object): Promise<Record<string, unknown> | null> {
+  const { data } = await nube?.auth.getSession() ?? {}
+  if (!data?.session) return null
+  const esForm = cuerpo instanceof FormData
+  const r = await fetch(`${supabaseUrl}/functions/v1/asistente`, {
+    method: cuerpo ? 'POST' : 'GET',
+    signal: AbortSignal.timeout(40_000),
+    headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: supabaseClave, ...(cuerpo && !esForm && { 'Content-Type': 'application/json' }) },
+    body: esForm ? cuerpo : cuerpo && JSON.stringify(cuerpo),
+  })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(String(j.error ?? r.status))
+  return j
+}
+
 const porPagina = 1000
 const remotoDe = (usuario: string): Remoto => ({
   async traer(desde) {

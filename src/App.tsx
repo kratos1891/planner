@@ -129,7 +129,7 @@ export default function App() {
           className="fixed right-4 bottom-20 z-10 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full bg-acento text-3xl text-fondo shadow-xl md:hidden">+</button>
       )}
 
-      <Asistente plan={plan} ahora={ahora} hoy={hoy} nombre={nombre} ir={ir} cambiar={cambiar} listo={nube.sesion === null || nube.estado !== 'sincronizando'}
+      <Asistente usuario={nube.sesion?.user.id} plan={plan} ahora={ahora} hoy={hoy} nombre={nombre} ir={ir} cambiar={cambiar} listo={nube.sesion === null || nube.estado !== 'sincronizando'}
         conBoton={vista === 'hoy' || vista === 'bandeja' || vista === 'calendario'} deshacer={aviso ? () => conTransicion(() => aplicar(() => aviso.previo)) : undefined} />
 
       {aviso && (

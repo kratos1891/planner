@@ -76,3 +76,8 @@ it('abre pantallas y saluda con el día', () => {
   expect(di('mostrame la semana').vista).toBe('semana')
   expect(saludo(base, ahora, hoy, 'Kratos')).toBe('Buenas tardes, Kratos. Hoy tenés 2 cosas. A las 3 de la tarde, Estudiar química. Sin hora: Pagar la luz.')
 })
+
+it.each([
+  ['qué tengo hoy', false], ['¿Qué tengo mañana?', false], ['estudiar mañana a las 3', false], ['anotá comprar pan', false], ['contame mi día', false],
+  ['estoy cansado', true], ['¿qué puedo hacer para dormir mejor?', true], ['qué hay de nuevo en el mundo', true], ['y el viernes', true], ['¿cuánto es 15 por 8?', true],
+])('sabe cuándo duda: %s', (t, duda) => expect(!!di(t).dudosa).toBe(duda))

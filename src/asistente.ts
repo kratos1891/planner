@@ -12,6 +12,7 @@ export type Respuesta = {
   aviso?: string
   vista?: Vista
   deshacer?: boolean
+  dudosa?: boolean // las reglas no están seguras: si hay un modelo conectado, que responda él
   ultima?: Ultima
 }
 
@@ -156,7 +157,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
   const cortes = comer(/^(?:me |te )?(?:podes|podrias|puedes|quiero|quisiera|necesito)\s+(?=\w+r(?:me|la|lo|las|los)?\b)/)
   const pide = (v: string) => comer(verbos(v)) || (cortes && comer(infinitivos(v)))
   const fechaDe = (s: string) => interpretar(`x ${s}`, hoy, []).fecha
-  const no = (que: string): Respuesta => ({ texto: que ? `No encontré “${que}” en tu planner.` : 'No sé de qué actividad hablás. Decime el nombre.' })
+  const no = (que: string): Respuesta => ({ dudosa: true, texto: que ? `No encontré “${que}” en tu planner.` : 'No sé de qué actividad hablás. Decime el nombre.' })
 
   if (!n) return { texto: 'No escuché nada. Probá de nuevo.' }
   if (/^(?:deshace|deshacer|volve atras|no era eso)/.test(n)) return { texto: 'Listo, lo deshice.', deshacer: true }
@@ -210,7 +211,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
         ultima: o.actividad.dias ? undefined : { id: o.actividad.id, fecha },
       }
     }
-    return { texto: 'Decime a qué día u hora la paso. Por ejemplo: pasá estudiar al viernes a las 4.' }
+    return { dudosa: true, texto: 'Decime a qué día u hora la paso. Por ejemplo: pasá estudiar al viernes a las 4.' }
   }
 
   const hecha = comer(/^(?:ya )?(?:hice|termine|complete)\b/) || comer(/^ya (?:esta (?:hech[oa]|list[oa])|(?:la|lo) (?:hice|termine))\b/) || pide(MARCAR)
@@ -236,7 +237,10 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
   }
 
   const consulta = conSigno || /^(?:que|cual|cuales|cuando|cuant[oa]s?|como|a que|donde|quien|por que|estoy|decime|dime|contame|cuentame|leeme|lee|resumi|resumen|mi dia|agenda|lo proximo|hay|tengo (?:algo|alg[uo]n|libre|tiempo|cosas))\b/.test(n)
-  if (!consulta) return agregar(t)
+  if (!consulta) {
+    const d = interpretar(t, hoy, p.categorias)
+    return { ...agregar(t), dudosa: /^y\b/.test(n) || !(d.fecha || d.hora || d.dias) }
+  }
 
   if (/libre|ocupad|disponible|tiempo/.test(n)) {
     const d = interpretar(`x ${t}`, hoy, []), fecha = d.fecha ?? hoy
@@ -284,6 +288,7 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
     return { texto: o.fecha ? `${o.titulo} es ${cuando(o.fecha, hoy)}${o.hora ? ` a ${horaHablada(o.hora)}` : ', sin hora'}.` : `${o.titulo} está en la bandeja, todavía sin día.`, ultima: { id: o.actividad.id, fecha: o.fecha } }
   }
   const fecha = fechaDe(t)
-  if (fecha || /tengo|hay|falta|queda|toca|dia\b|agenda|pendiente|hacer|resum|lee/.test(n)) return { texto: resumen(p, fecha ?? hoy, hoy) }
-  return { texto: `Eso todavía no lo sé responder. ${ayuda}` }
+  const directa = n.split(' ').length <= 7 && /^(?:y )?(?:que|cual(?:es)?|decime|dime|contame|cuentame|leeme|resumi|tengo|hay)?\s*(?:son |es |las |los |mis? |cosas |tareas |actividades |algo )*(?:tengo|hay|me (?:falta|queda|toca)|falta|queda|dia|agenda|pendientes?|resumen)\b(?! de\b)/.test(n)
+  if (fecha || /tengo|hay|falta|queda|toca|dia\b|agenda|pendiente|hacer|resum|lee/.test(n)) return { texto: resumen(p, fecha ?? hoy, hoy), dudosa: !directa }
+  return { dudosa: true, texto: `Eso todavía no lo sé responder. ${ayuda}` }
 }

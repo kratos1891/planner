@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { pedirAsistente } from './useNube'
 
 /** Preferencias de este dispositivo: Voice Studio corre en una PC, no en todas. */
 export type AjustesDeVoz = {
@@ -6,9 +7,10 @@ export type AjustesDeVoz = {
   hablar: boolean  // responder en voz alta
   studio: string   // dirección de Voice Studio; vacío = la voz del navegador
   voz: string      // id de la voz en Voice Studio
+  groq: boolean    // preguntas libres y dictado con Groq
 }
 const nombre = 'planner-voz'
-const deFabrica: AjustesDeVoz = { saludar: true, hablar: true, studio: '', voz: 'default' }
+const deFabrica: AjustesDeVoz = { saludar: true, hablar: true, studio: '', voz: 'default', groq: true }
 let ajustes: AjustesDeVoz = (() => {
   try { return { ...deFabrica, ...JSON.parse(localStorage.getItem(nombre) ?? '{}') } } catch { return deFabrica }
 })()
@@ -20,6 +22,25 @@ export function ajustar(x: Partial<AjustesDeVoz>) {
 }
 export const leerAjustes = () => ajustes
 export const useAjustesDeVoz = () => useSyncExternalStore(f => { oyentes.add(f); return () => { oyentes.delete(f) } }, leerAjustes)
+
+// ---- Groq ----
+
+export type EstadoGroq = 'buscando' | 'listo' | 'sin-sesion' | 'sin-clave' | 'sin-permiso' | 'error'
+let groq: EstadoGroq = 'buscando'
+export const useGroq = () => useSyncExternalStore(f => { oyentes.add(f); return () => { oyentes.delete(f) } }, () => groq)
+export const conGroq = () => ajustes.groq && groq === 'listo'
+export async function revisarGroq() {
+  try { groq = await pedirAsistente() ? 'listo' : 'sin-sesion' } catch (e) {
+    const m = (e as Error).message
+    groq = m === 'sin-clave' || m === 'sin-permiso' || m === 'sin-sesion' ? m : 'error'
+  }
+  oyentes.forEach(f => f())
+}
+async function transcribirConGroq(audio: Blob) {
+  const f = new FormData()
+  f.append('audio', audio, audio.type.includes('mp4') ? 'voz.mp4' : 'voz.webm')
+  return String((await pedirAsistente(f))?.texto ?? '')
+}
 
 // ---- Voice Studio ----
 // Habla el mismo idioma que la API de audio de OpenAI: /v1/audio/speech y /v1/audio/transcriptions.
@@ -152,12 +173,12 @@ const Reconocimiento = () => {
   const w = window as unknown as Record<string, (new () => Reconocedor) | undefined>
   return w.SpeechRecognition ?? w.webkitSpeechRecognition
 }
-export const puedeEscuchar = () => !!Reconocimiento() || (!!ajustes.studio && !!navigator.mediaDevices)
+export const puedeEscuchar = () => !!Reconocimiento() || ((!!ajustes.studio || conGroq()) && !!navigator.mediaDevices)
 
 export type Escucha = { texto: Promise<string>; terminar: () => void; cancelar: () => void }
 type AlOir = { parcial: (t: string) => void; pensando: () => void }
 
-export const escuchar = (al: AlOir): Escucha => ajustes.studio && navigator.mediaDevices ? grabar(al) : reconocer(al)
+export const escuchar = (al: AlOir): Escucha => (ajustes.studio || conGroq()) && navigator.mediaDevices ? grabar(al) : reconocer(al)
 
 function reconocer({ parcial }: AlOir): Escucha {
   const R = Reconocimiento()
@@ -178,7 +199,17 @@ function reconocer({ parcial }: AlOir): Escucha {
   return { texto, terminar: () => r.stop(), cancelar: () => { cancelado = true; r.abort() } }
 }
 
-/** Graba hasta que se hace silencio y lo transcribe Voice Studio, sin que el audio salga de la PC. */
+/** Con Voice Studio el audio no sale de la PC; si no responde, o no está, lo pasa a texto Groq. */
+async function aTexto(audio: Blob) {
+  if (!ajustes.studio) return transcribirConGroq(audio)
+  try { return await transcribir(audio) } catch (e) {
+    if (!conGroq()) throw e
+    console.warn('Voice Studio no transcribió; lo hace Groq', e)
+    return transcribirConGroq(audio)
+  }
+}
+
+/** Graba hasta que se hace silencio y lo pasa a texto. */
 function grabar({ pensando }: AlOir): Escucha {
   let cortar = () => {}, cancelado = false, pedido = false
   const terminar = () => { pedido = true; cortar() }
@@ -212,7 +243,7 @@ function grabar({ pensando }: AlOir): Escucha {
       await fin
       if (cancelado || (!habloA && !pedido)) return ''
       pensando()
-      return await transcribir(new Blob(partes, { type: g.mimeType }))
+      return await aTexto(new Blob(partes, { type: g.mimeType }))
     } finally {
       clearInterval(reloj)
       micro.getTracks().forEach(x => x.stop())

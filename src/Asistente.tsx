@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { responder, saludo, type Ultima } from './asistente'
 import type { Planner } from './datos'
+import { agenda, preparar } from './libre'
 import type { Vista } from './Navegacion'
-import { callar, decir, escuchar, habilitarSonido, leerAjustes, puedeEscuchar, type Escucha } from './voz'
+import { pedirAsistente } from './useNube'
+import { callar, conGroq, decir, escuchar, habilitarSonido, leerAjustes, puedeEscuchar, revisarGroq, type Escucha } from './voz'
 
 type Props = {
   plan: Planner
@@ -10,6 +12,7 @@ type Props = {
   hoy: string
   nombre: string
   listo: boolean // los datos ya bajaron: antes no se sabe qué hay para hoy
+  usuario?: string
   conBoton: boolean // hay un botón + al lado, en el celular
   ir: (v: Vista) => void
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
@@ -30,13 +33,14 @@ const problemas: Record<string, string> = {
 }
 const cada = 30 * 60_000 // no repite el saludo al recargar
 
-export default function Asistente({ plan, ahora, hoy, nombre, listo, conBoton, ir, cambiar, deshacer }: Props) {
+export default function Asistente({ plan, ahora, hoy, nombre, listo, usuario, conBoton, ir, cambiar, deshacer }: Props) {
   const [abierto, setAbierto] = useState(false)
   const [estado, setEstado] = useState<Estado>('quieto')
   const [dicho, setDicho] = useState('')
   const [respuesta, setRespuesta] = useState('')
   const escucha = useRef<Escucha>()
   const ultima = useRef<Ultima>()
+  const charla = useRef<{ role: 'user' | 'assistant'; content: string }[]>([])
   const vuelta = useRef(0)
   // Entre que se habla y se responde pueden cambiar los datos: se usan los últimos
   const datos = useRef({ plan, ahora, hoy, nombre, deshacer })
@@ -52,10 +56,40 @@ export default function Asistente({ plan, ahora, hoy, nombre, listo, conBoton, i
     si('quieto')
   }
 
-  const atender = (texto: string) => {
+  /** Lo que las reglas no saben lo responde Groq. Devuelve false si no pudo. */
+  const preguntar = async (texto: string) => {
+    const { plan, hoy, nombre } = datos.current
+    const mia = ++vuelta.current
+    setEstado('pensando')
+    setRespuesta('')
+    const { texto: filas, refs } = agenda(plan, new Date(), hoy, nombre)
+    try {
+      const r = await pedirAsistente({ pregunta: texto, agenda: filas, historial: charla.current })
+      const dicho = typeof r?.respuesta === 'string' ? r.respuesta.trim() : ''
+      if (mia !== vuelta.current) return true
+      if (!dicho) return false
+      const { cambio, vista, cuantos } = preparar(r!.acciones, refs, datos.current.plan, hoy)
+      if (cambio) cambiar(cambio, cuantos === 1 ? 'Cambio hecho por el asistente' : `${cuantos} cambios hechos por el asistente`)
+      if (vista) ir(vista)
+      charla.current = [...charla.current, { role: 'user' as const, content: texto }, { role: 'assistant' as const, content: dicho }].slice(-6)
+      void contar(dicho)
+      return true
+    } catch (e) {
+      if (mia !== vuelta.current) return true
+      const m = (e as Error).message
+      console.warn('Groq no respondió', m)
+      if (m !== 'sin-cupo') return false
+      void contar('Se terminó el cupo gratis de Groq por ahora. Igual puedo anotar, mover y contarte lo que tenés.')
+      return true
+    }
+  }
+
+  const atender = async (texto: string) => {
     const { plan, hoy, nombre, deshacer } = datos.current
     setDicho(texto)
     const r = responder(texto, plan, new Date(), hoy, nombre, ultima.current)
+    if (r.dudosa && conGroq() && await preguntar(texto)) return
+    charla.current = [...charla.current, { role: 'user' as const, content: texto }, { role: 'assistant' as const, content: r.texto }].slice(-6)
     if (r.ultima) ultima.current = r.ultima
     if (r.cambio) cambiar(r.cambio, r.aviso ?? 'Listo')
     if (r.vista) ir(r.vista)
@@ -86,13 +120,13 @@ export default function Asistente({ plan, ahora, hoy, nombre, listo, conBoton, i
     try {
       const texto = await e.texto
       if (!sigue()) return
-      if (texto) return atender(texto)
+      if (texto) return void atender(texto)
       setRespuesta('No escuché nada. Tocá el micrófono y probá de nuevo.')
     } catch (x) {
       if (!sigue()) return
       const error = x as Error
       setRespuesta(problemas[error.name] ?? problemas[error.message]
-        ?? (leerAjustes().studio ? 'Voice Studio no pudo pasar tu voz a texto. Fijate que esté abierto, o escribime acá abajo.' : 'No te pude escuchar. Probá de nuevo o escribime acá abajo.'))
+        ?? (leerAjustes().studio ? 'Voice Studio no pudo pasar tu voz a texto. Fijate que esté abierto, o escribime acá abajo.' : error.message === 'sin-cupo' ? 'Se terminó el cupo gratis de Groq por ahora. Podés escribirme acá abajo.' : 'No te pude escuchar. Probá de nuevo o escribime acá abajo.'))
     }
     setEstado('quieto')
   }
@@ -112,6 +146,7 @@ export default function Asistente({ plan, ahora, hoy, nombre, listo, conBoton, i
 
   // Al entrar, cuenta el día una sola vez
   const saludado = useRef(false)
+  useEffect(() => { void revisarGroq() }, [usuario])
   useEffect(() => {
     if (!listo || saludado.current) return
     saludado.current = true
@@ -134,7 +169,7 @@ export default function Asistente({ plan, ahora, hoy, nombre, listo, conBoton, i
     campo.value = ''
     parar()
     habilitarSonido()
-    atender(texto)
+    void atender(texto)
   }
 
   return (

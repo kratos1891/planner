@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react'
-import { ajustar, callar, conectar, decir, direccionStudio, useAjustesDeVoz, type Conexion } from './voz'
+import { ajustar, callar, conectar, decir, direccionStudio, revisarGroq, useAjustesDeVoz, useGroq, type Conexion, type EstadoGroq } from './voz'
 
 const origenes = [...new Set([location.origin, 'https://kratos1891.github.io'])]
 const linea = `OMNIVOICE_ALLOWED_ORIGINS=${origenes.join(',')},http://localhost:3901,http://127.0.0.1:3901,app://voicestudio`
 const comando = `$f="$HOME\\.config\\omnivoice\\env"; New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null; Add-Content $f "\`n${linea}"`
 
+const textoGroq: Record<EstadoGroq, string> = {
+  buscando: 'Revisando…',
+  listo: 'Conectado. Podés preguntarle lo que quieras.',
+  'sin-sesion': 'Entrá con tu cuenta para usarlo.',
+  'sin-clave': 'Falta cargar la clave de Groq en Supabase.',
+  'sin-permiso': 'Tu cuenta no está habilitada para usarlo.',
+  error: 'No responde. Mientras tanto entiende solo pedidos del planner.',
+}
+
 export default function AjustesVoz() {
+  const groq = useGroq()
   const a = useAjustesDeVoz()
   const [direccion, setDireccion] = useState(a.studio || direccionStudio)
   const [conexion, setConexion] = useState<Conexion>()
@@ -43,6 +53,16 @@ export default function AjustesVoz() {
         ))}
         <p className="text-sm text-suave">Tocá el micrófono, o la tecla V, y hablale. Estos ajustes son de este dispositivo.</p>
       </fieldset>
+
+      <section>
+        <h2 className="text-lg font-bold">Preguntas libres</h2>
+        <label className="mt-3 flex items-center justify-between gap-4 rounded-2xl border border-linea bg-panel p-4">
+          <span>Usar Groq<span role="status" className="block text-sm text-suave">{a.groq ? textoGroq[groq] : 'Apagado'}</span></span>
+          <input type="checkbox" checked={a.groq} onChange={e => ajustar({ groq: e.target.checked })} className="size-5 accent-acento" />
+        </label>
+        {a.groq && groq !== 'listo' && groq !== 'buscando' && <button onClick={() => void revisarGroq()} className="boton mt-3">Revisar de nuevo</button>}
+        <p className="mt-2 text-sm text-suave">Cuando le preguntás algo que no sabe resolver solo, manda a Groq tu pregunta y las actividades cercanas. Si no hay Voice Studio, también le manda tu voz para pasarla a texto.</p>
+      </section>
 
       <section>
         <h2 className="text-lg font-bold">Voice Studio</h2>
@@ -98,7 +118,8 @@ export default function AjustesVoz() {
         <button disabled={!!ocupado} onClick={() => void probar()} className="boton mt-4">{ocupado === 'probar' ? 'Preparando la voz…' : 'Probar la voz'}</button>
         {mensaje && <p role="status" className="mt-3">{mensaje}</p>}
         <p className="mt-4 text-sm text-suave">{a.studio
-          ? 'Con Voice Studio conectado, tu voz se procesa en tu PC.'
+          ? 'Con Voice Studio conectado, tu voz se procesa en tu PC. Si no responde y Groq está activo, la procesa Groq.'
+          : a.groq && groq === 'listo' ? 'Sin Voice Studio, tu voz la pasa a texto Groq y responde la voz del dispositivo.'
           : 'Sin Voice Studio, el dictado es el del navegador, que puede enviar el audio a Google o Apple para pasarlo a texto.'}</p>
       </section>
     </div>
