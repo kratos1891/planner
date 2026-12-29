@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree", system-ui, sans-serif;
+  --color-fondo: #14171f;
+  --color-panel: #1c212c;
+  --color-linea: #2b3241;
+  --color-texto: #e8eaf0;
+  --color-suave: #8b93a7;
+  --color-acento: #8aa2ff;
+}
+
+:root { color-scheme: dark; }
+body { @apply bg-fondo text-texto font-sans antialiased; }
