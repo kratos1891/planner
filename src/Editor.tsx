@@ -1,3 +1,4 @@
+import { sinMovimiento } from './movimiento'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Alcance, Categoria, Datos, Ocurrencia } from './datos'
 
@@ -25,6 +26,13 @@ export default function Editor({ o, fecha, categorias, guardar, borrar, cerrar }
     if (d && !d.open) d.showModal()
   }, [])
 
+  const salir = async () => {
+    if (!sinMovimiento()) {
+      await ref.current?.animate({ opacity: 0, transform: 'translateY(30px) scale(.97)' }, { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {})
+    }
+    cerrar()
+  }
+
   const enviar = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const d = new FormData(e.currentTarget)
@@ -44,8 +52,8 @@ export default function Editor({ o, fecha, categorias, guardar, borrar, cerrar }
     `rounded-full border px-3 py-1.5 text-sm transition-colors ${activo ? 'border-acento bg-acento/15 font-bold' : 'border-linea text-suave hover:border-suave'}`
 
   return (
-    <dialog ref={ref} onClose={cerrar} aria-label={o ? 'Editar actividad' : 'Nueva actividad'}
-      className="entra m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl border border-linea bg-panel p-5 text-texto shadow-2xl backdrop:bg-black/60">
+    <dialog ref={ref} onClose={cerrar} onCancel={e => { e.preventDefault(); void salir() }} aria-label={o ? 'Editar actividad' : 'Nueva actividad'}
+      className="hoja mx-auto mt-auto mb-4 md:mb-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl border border-linea bg-panel p-5 text-texto shadow-2xl backdrop:bg-black/60">
       <form onSubmit={enviar} className="space-y-4">
         <h2 className="text-xl font-bold">{o ? 'Editar actividad' : 'Nueva actividad'}</h2>
         <input name="titulo" required autoFocus={!o} maxLength={200} defaultValue={o?.titulo} aria-label="Título"
@@ -102,7 +110,7 @@ export default function Editor({ o, fecha, categorias, guardar, borrar, cerrar }
 
         <div className="flex gap-2 pt-1">
           {o && <button type="button" onClick={() => borrar(alcance)} className="boton">Borrar</button>}
-          <button type="button" onClick={cerrar} className="boton ml-auto">Cancelar</button>
+          <button type="button" onClick={() => void salir()} className="boton ml-auto">Cancelar</button>
           <button className="boton-fuerte">Guardar</button>
         </div>
       </form>

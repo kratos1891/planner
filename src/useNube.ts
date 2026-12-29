@@ -106,6 +106,8 @@ export function useNube(plan: Planner) {
     disponible: !!nube,
     sesion,
     estado,
+    nombre: String(sesion?.user.user_metadata.full_name ?? sesion?.user.user_metadata.name ?? '').split(' ')[0],
+    foto: sesion?.user.user_metadata.avatar_url as string | undefined,
     entrar: async () => {
       const { error } = await nube!.auth.signInWithOAuth({
         provider: 'google',

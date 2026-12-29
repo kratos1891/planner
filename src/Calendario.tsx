@@ -29,7 +29,7 @@ export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setD
         <button className="boton" aria-label="Mes siguiente" onClick={() => setDia(new Date(año, mes + 1, 1))}>›</button>
       </div>
 
-      <div className="mt-6 grid grid-cols-7 gap-1 text-center">
+      <div key={`${año}-${mes}`} className="entra mt-6 grid grid-cols-7 gap-1 text-center">
         {['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map(d => <span key={d} className="pb-1 text-sm text-suave">{d}</span>)}
         {Array.from({ length: huecos }, (_, i) => <span key={`h${i}`} />)}
         {Array.from({ length: total }, (_, i) => {
@@ -51,7 +51,7 @@ export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setD
         <h2 className="mr-auto text-lg font-bold first-letter:uppercase">{nombreDia(elegido)}</h2>
         <button className="boton" onClick={() => nueva(elegido)}>Agregar</button>
       </div>
-      <ul className="space-y-2.5">
+      <ul key={elegido} className="entra space-y-2.5">
         {lista.map(o => (
           <li key={o.actividad.id} className="flex items-start gap-3">
             <span className="w-11 pt-4.5 text-sm tabular-nums text-suave">{o.hora ?? 'libre'}</span>

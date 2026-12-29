@@ -1,3 +1,4 @@
+import { perfilInicial, type Perfil } from './perfil'
 import { plannerInicial, type Actividad, type Categoria, type Planner, type Registro, type Sesion } from './datos'
 
 // La nube guarda filas sueltas (clave, datos). `datos` nulo = borrado.
@@ -9,7 +10,20 @@ export type Remoto = {
 }
 
 /** Lo último que este dispositivo sabe de la nube: la huella de cada fila. */
-export type Nube = { usuario: string; base: Record<string, string>; cursor: string | null }
+export type Nube = { usuario: string; base: Record<string, string>; cursor: string | null; tipos?: string[] }
+
+// Una versión vieja de la app ignora los tipos que no conoce, en vez de darlos por borrados
+const tipos = ['actividad', 'registro', 'categoria', 'meta', 'entreno', 'perfil']
+const deEsteTipo = (lista: string[]) => (clave: string) => lista.includes(clave.split('|')[0])
+const conocida = deEsteTipo(tipos)
+
+/** Al sumar un tipo nuevo se vuelve a bajar todo, y para ese tipo manda la nube. */
+const alDia = (n: Nube): Nube => {
+  const antes = n.tipos ?? tipos.slice(0, 5)
+  if (tipos.every(t => antes.includes(t))) return n
+  const conocidaAntes = deEsteTipo(antes)
+  return { ...n, tipos, cursor: null, base: Object.fromEntries(Object.entries(n.base).filter(([k]) => conocidaAntes(k))) }
+}
 export type Guardado = { plan: Planner; nube?: Nube }
 
 type Mapa = Record<string, unknown>
@@ -43,6 +57,7 @@ export function aplanar(p: Planner): Mapa {
   for (const c of p.categorias) m[`categoria|${c.id}`] = c
   for (const [k, n] of Object.entries(p.metas)) m[`meta|${k}`] = n
   for (const e of p.entrenos) m[`entreno|${e.id}`] = e
+  m['perfil|yo'] = p.perfil
   return m
 }
 
@@ -57,6 +72,7 @@ export function armar(m: Mapa): Planner {
       case 'categoria': p.categorias.push(datos as Categoria); break
       case 'meta': p.metas[id] = datos as number; break
       case 'entreno': p.entrenos.push(datos as Sesion); break
+      case 'perfil': p.perfil = { ...perfilInicial, ...(datos as Partial<Perfil>) }; break
     }
   }
   const orden = (a: { orden?: number; id: string }, b: { orden?: number; id: string }) =>
@@ -74,6 +90,7 @@ export function mezclar(g: Guardado, filas: Fila[]): Guardado {
   const base = { ...g.nube.base }
   let cambio = false
   for (const { clave, datos } of filas) {
+    if (!conocida(clave)) continue
     const remota = huella(datos)
     if (remota === base[clave]) continue
     const sinTocar = base[clave] === undefined || huella(mapa[clave]) === base[clave]
@@ -94,7 +111,7 @@ export function pendientes(g: Guardado): Cambio[] {
   const { base } = g.nube
   const mapa = aplanar(g.plan)
   return [...new Set([...Object.keys(mapa), ...Object.keys(base)])]
-    .filter(k => huella(mapa[k]) !== (base[k] ?? borrada))
+    .filter(k => conocida(k) && huella(mapa[k]) !== (base[k] ?? borrada))
     .map(clave => ({ clave, datos: mapa[clave] ?? null }))
 }
 
@@ -102,9 +119,12 @@ type Almacen = { leer: () => Guardado; cambiar: (f: (g: Guardado) => Guardado) =
 
 export async function sincronizar(almacen: Almacen, remoto: Remoto, usuario: string) {
   almacen.cambiar(g => {
-    if (g.nube?.usuario === usuario) return g
+    if (g.nube?.usuario === usuario) {
+      const nube = alDia(g.nube)
+      return nube === g.nube ? g : { ...g, nube }
+    }
     // Si había otra cuenta en este dispositivo, sus datos no pasan a esta
-    return { plan: g.nube ? plannerInicial : g.plan, nube: { usuario, base: {}, cursor: null } }
+    return { plan: g.nube ? plannerInicial : g.plan, nube: { usuario, base: {}, cursor: null, tipos } }
   })
   const cursor = almacen.leer().nube!.cursor
   // Se repasan los últimos segundos por si algo se guardó a destiempo

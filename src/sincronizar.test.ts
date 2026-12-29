@@ -26,6 +26,8 @@ const aparato = (plan: Planner = plannerInicial) => {
     editar: (f: (p: Planner) => Planner) => almacen.cambiar(x => ({ ...x, plan: f(x.plan) })),
     sync: (r = remoto, usuario = 'yo') => sincronizar(almacen, r, usuario),
     get plan() { return g.plan },
+    get guardado() { return g },
+    set guardado(x: Guardado) { g = x },
     hoy: () => delDia(g.plan, hoy).map(o => [o.titulo, o.estado]),
   }
 }
@@ -113,4 +115,31 @@ it('los datos de una cuenta no pasan a otra', async () => {
   await pc.sync(remoto, 'otra')
   expect(pc.hoy()).toEqual([])
   expect(JSON.stringify(subidas)).not.toContain('Privado')
+})
+
+it('el perfil viaja, y una versión anterior de la app no lo pisa', async () => {
+  const pc = aparato()
+  pc.editar(p => ({ ...p, perfil: { ...p.perfil, nombre: 'Kratos', tema: 'bosque' } }))
+  await pc.sync()
+  // un dispositivo que ya sincronizaba cuando el perfil no existía
+  const viejo = aparato()
+  await sincronizar({
+    leer: () => viejo.guardado,
+    cambiar: f => { viejo.guardado = f(viejo.guardado) },
+  }, remoto, 'yo')
+  const n = viejo.guardado.nube!
+  viejo.guardado = { plan: plannerInicial, nube: { ...n, tipos: undefined } }
+  subidas = []
+  await viejo.sync()
+  expect(viejo.plan.perfil).toMatchObject({ nombre: 'Kratos', tema: 'bosque' })
+  expect(subidas).toEqual([])
+})
+
+it('no toca filas de un tipo que no conoce', async () => {
+  const pc = aparato()
+  await pc.sync()
+  await remoto.subir([{ clave: 'futuro|1', datos: { a: 1 } }])
+  subidas = []
+  await pc.sync(); await pc.sync()
+  expect(subidas).toEqual([])
 })

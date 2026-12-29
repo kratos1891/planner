@@ -1,12 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { borrarCategoria, nuevoId, paleta, type Categoria, type Planner } from './datos'
 
 type Props = {
   plan: Planner
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
-  tema: 'oscuro' | 'claro'
-  setTema: (t: 'oscuro' | 'claro') => void
-  children: ReactNode
 }
 
 function Colores({ valor, elegir }: { valor: string; elegir: (c: string) => void }) {
@@ -20,7 +17,7 @@ function Colores({ valor, elegir }: { valor: string; elegir: (c: string) => void
   )
 }
 
-export default function Ajustes({ plan, cambiar, tema, setTema, children }: Props) {
+export default function Categorias({ plan, cambiar }: Props) {
   const [abierta, setAbierta] = useState<string | null>(null)
   const editar = (id: string, c: Partial<Categoria>) =>
     cambiar(p => ({ ...p, categorias: p.categorias.map(x => x.id === id ? { ...x, ...c } : x) }))
@@ -41,9 +38,7 @@ export default function Ajustes({ plan, cambiar, tema, setTema, children }: Prop
 
   return (
     <>
-      <h1 className="text-3xl font-bold tracking-tight">Ajustes</h1>
-      <h2 className="mt-8 mb-3 text-lg font-bold">Categorías</h2>
-      <ul className="space-y-2">
+      <ul className="mt-6 space-y-2">
         {plan.categorias.map(c => (
           <li key={c.id} className="rounded-2xl border border-linea bg-panel p-2">
             <div className="flex items-center gap-2">
@@ -71,15 +66,6 @@ export default function Ajustes({ plan, cambiar, tema, setTema, children }: Prop
         <button className="boton-fuerte">Agregar</button>
       </form>
       <p className="mt-2 text-sm text-suave">Si borrás una categoría, sus actividades se conservan sin categoría.</p>
-
-      <h2 className="mt-8 mb-3 text-lg font-bold">Aspecto</h2>
-      <div className="flex gap-2">
-        {(['oscuro', 'claro'] as const).map(t => (
-          <button key={t} aria-pressed={tema === t} onClick={() => setTema(t)}
-            className={`boton capitalize ${tema === t ? 'border-acento bg-acento/15 font-bold' : ''}`}>{t}</button>
-        ))}
-      </div>
-      {children}
     </>
   )
 }

@@ -1,10 +1,15 @@
 import { useSyncExternalStore } from 'react'
 import { clave, completar, migrar, plannerInicial, type Planner } from './datos'
+import { perfilInicial } from './perfil'
 import type { Guardado } from './sincronizar'
 
 // El plan y lo que se sabe de la nube van juntos en un solo valor, para que nunca se
 // guarde uno sin el otro: si no, un dato recién bajado podría parecer borrado acá.
 const nombre = 'planner-v3'
+
+// Antes el modo claro era una preferencia de cada dispositivo
+const conTema = (p: Partial<Planner>) =>
+  completar(p.perfil ? p : { ...p, perfil: { ...perfilInicial, tema: parsear(localStorage.getItem('planner-tema')) === 'claro' ? 'claro' : 'noche' } })
 
 const parsear = (texto: string | null) => {
   try { return texto ? JSON.parse(texto) : null } catch { return null }
@@ -15,9 +20,9 @@ function inicial(): Guardado {
     const v2 = parsear(localStorage.getItem('planner-v2'))
     const v1 = parsear(localStorage.getItem('planner-tareas'))
     const plan: Partial<Planner> | null = v2 ?? (v1 && migrar(v1, clave(new Date())))
-    if (!plan) return { plan: plannerInicial }
+    if (!plan) return { plan: conTema({}) }
     return {
-      plan: completar({
+      plan: conTema({
         ...plan,
         metas: parsear(localStorage.getItem('planner-metas')) ?? undefined,
         entrenos: parsear(localStorage.getItem('planner-entrenos')) ?? undefined,
@@ -39,7 +44,7 @@ export function leer(): Guardado {
       const t = localStorage.getItem(nombre)
       if (t !== null && t !== texto) {
         const g = parsear(t)
-        if (g?.plan) actual = { ...g, plan: completar(g.plan) }
+        if (g?.plan) actual = { ...g, plan: conTema(g.plan) }
         else localStorage.setItem(`${nombre}-ilegible`, t) // se aparta en vez de pisarlo
         texto = t
       }

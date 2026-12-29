@@ -1,32 +1,38 @@
 import { useEffect, useState } from 'react'
-import Ajustes from './Ajustes'
+import Avatar from './Avatar'
+import Categorias from './Categorias'
 import Cuenta, { textoEstado } from './Cuenta'
 import Entrada from './Entrada'
 import Calendario from './Calendario'
 import Editor from './Editor'
 import Hoy from './Hoy'
+import Navegacion, { vistas, type Vista } from './Navegacion'
+import Perfil from './Perfil'
 import Progreso from './Progreso'
 import Temporizador from './Temporizador'
 import { cambiar as guardar, useAlmacen } from './almacen'
+import { conTransicion } from './movimiento'
+import { useAspecto } from './useAspecto'
 import { useGuardado } from './useGuardado'
 import { useNube } from './useNube'
 import { borrar, clave, crear, editar, type Ocurrencia, type Planner } from './datos'
-
-const vistas = ['hoy', 'calendario', 'progreso', 'ajustes'] as const
 
 export default function App() {
   const { guardado, fallo } = useAlmacen()
   const { plan } = guardado
   const nube = useNube(plan)
   const [sinCuenta, setSinCuenta] = useGuardado('planner-sin-cuenta', false)
-  const [tema, setTema] = useGuardado<'oscuro' | 'claro'>('planner-tema', 'oscuro')
-  const [vista, setVista] = useState<(typeof vistas)[number]>('hoy')
+  const [vista, setVista] = useState<Vista>('hoy')
+  const [lado, setLado] = useState(1)
   const [dia, setDia] = useState(new Date())
   const [editando, setEditando] = useState<{ o?: Ocurrencia; fecha: string } | null>(null)
   const [enFoco, setEnFoco] = useState<Ocurrencia | null>(null)
   const [aviso, setAviso] = useState<{ texto: string; previo: Planner } | null>(null)
   const [ahora, setAhora] = useState(new Date())
   const hoy = clave(ahora)
+  const { perfil } = plan
+  const nombre = perfil.nombre || nube.nombre
+  useAspecto(perfil)
 
   useEffect(() => { if (nube.sesion) setSinCuenta(false) }, [nube.sesion, setSinCuenta])
 
@@ -38,19 +44,22 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    document.documentElement.dataset.tema = tema
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', tema === 'claro' ? '#f5f6fa' : '#14171f')
-  }, [tema])
-
-  useEffect(() => {
     if (!aviso) return
     const id = setTimeout(() => setAviso(null), 7000)
     return () => clearTimeout(id)
   }, [aviso])
 
-  const cambiar = (f: (p: Planner) => Planner, texto?: string) => {
+  // Lo que mueve filas de lugar se anima; el resto, como marcar o escribir, es inmediato
+  const cambiar = (f: (p: Planner) => Planner, texto?: string) => texto ? conTransicion(() => aplicar(f, texto)) : aplicar(f)
+  const aplicar = (f: (p: Planner) => Planner, texto?: string) => {
     setAviso(texto ? { texto, previo: plan } : null)
     guardar(g => ({ ...g, plan: f(g.plan) }))
+  }
+  const ir = (v: Vista) => {
+    if (v === vista) return
+    setLado(vistas.indexOf(v) > vistas.indexOf(vista) ? 1 : -1)
+    setVista(v)
+    scrollTo(0, 0)
   }
   const fechaNueva = vista === 'calendario' ? clave(dia) : hoy
   const nueva = (fecha = fechaNueva) => setEditando({ fecha })
@@ -75,19 +84,7 @@ export default function App() {
 
   return (
     <div className="min-h-dvh md:flex">
-      {/* Barra lateral en PC, barra inferior en celular */}
-      <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-linea bg-fondo p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:sticky md:top-0 md:h-dvh md:w-56 md:shrink-0 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:p-4">
-        <button onClick={() => nueva()} className="boton-fuerte mb-4 hidden justify-between md:flex">
-          Nueva actividad <kbd className="font-sans opacity-70">Q</kbd>
-        </button>
-        {vistas.map(v => (
-          <button key={v} onClick={() => setVista(v)} aria-current={vista === v ? 'page' : undefined}
-            className={`min-h-11 rounded-xl px-3 py-2 text-left text-sm capitalize transition-colors md:px-4 md:text-base ${vista === v ? 'bg-panel font-bold text-acento' : 'text-suave hover:text-texto'}`}>
-            {v}
-          </button>
-        ))}
-        {nube.sesion && <p className="mt-auto hidden px-4 text-sm text-suave md:block">{textoEstado[nube.estado]}</p>}
-      </nav>
+      <Navegacion vista={vista} ir={ir} nueva={() => nueva()} pie={nube.sesion ? textoEstado[nube.estado] : undefined} />
 
       <main className="mx-auto w-full max-w-2xl min-w-0 px-4 pt-8 pb-48 md:px-8 md:pb-24">
         {fallo && <p role="alert" className="mb-6 rounded-2xl border border-acento p-4">No se puede guardar en este navegador. Lo que cargues se pierde al cerrar.</p>}
@@ -97,12 +94,16 @@ export default function App() {
             <button onClick={() => void nube.entrar()} className="boton">Volver a entrar</button>
           </div>
         )}
-        {vista === 'hoy' && <Hoy plan={plan} ahora={ahora} cambiar={cambiar} nueva={() => nueva()} abrir={abrir} enfocar={setEnFoco} />}
+        <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>
+        {vista === 'hoy' && <Hoy plan={plan} ahora={ahora} nombre={nombre} verPerfil={() => ir('perfil')}
+          avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} />} cambiar={cambiar} nueva={() => nueva()} abrir={abrir} enfocar={setEnFoco} />}
         {vista === 'calendario' && <Calendario plan={plan} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
         {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} cambiar={cambiar} />}
-        {vista === 'ajustes' && <Ajustes plan={plan} cambiar={cambiar} tema={tema} setTema={setTema}>
-          <Cuenta plan={plan} nube={nube} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />
-        </Ajustes>}
+        {vista === 'perfil' && <Perfil plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
+          editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))}
+          categorias={<Categorias plan={plan} cambiar={cambiar} />}
+          cuenta={<Cuenta plan={plan} nube={nube} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />} />}
+        </div>
       </main>
 
       {(vista === 'hoy' || vista === 'calendario') && (
@@ -113,7 +114,7 @@ export default function App() {
       {aviso && (
         <div role="status" className="entra fixed bottom-20 left-4 z-30 flex max-w-[calc(100%-6.5rem)] items-center gap-4 rounded-2xl border border-linea bg-panel px-4 py-3 shadow-xl md:bottom-6 md:left-62">
           <span className="min-w-0">{aviso.texto}</span>
-          <button className="font-bold text-acento" onClick={() => cambiar(() => aviso.previo)}>Deshacer</button>
+          <button className="font-bold text-acento" onClick={() => conTransicion(() => aplicar(() => aviso.previo))}>Deshacer</button>
         </div>
       )}
 
@@ -122,13 +123,17 @@ export default function App() {
         <Editor o={editando.o} fecha={editando.fecha} categorias={plan.categorias} cerrar={() => setEditando(null)}
           guardar={(d, alcance) => {
             const { o } = editando
-            cambiar(p => o ? editar(p, o, d, alcance) : crear(p, d), o && 'Cambios guardados')
-            setEditando(null)
+            conTransicion(() => {
+              aplicar(p => o ? editar(p, o, d, alcance) : crear(p, d), o && 'Cambios guardados')
+              setEditando(null)
+            })
           }}
           borrar={alcance => {
             const { o } = editando
-            if (o) cambiar(p => borrar(p, o, alcance), 'Actividad borrada')
-            setEditando(null)
+            conTransicion(() => {
+              if (o) aplicar(p => borrar(p, o, alcance), 'Actividad borrada')
+              setEditando(null)
+            })
           }} />
       )}
     </div>

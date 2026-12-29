@@ -1,3 +1,5 @@
+import { perfilInicial, type Perfil } from './perfil'
+
 export type Categoria = { id: string; nombre: string; color: string; orden?: number }
 export type Sesion = { id: number; fecha: string; texto: string }
 
@@ -27,6 +29,7 @@ export type Planner = {
   categorias: Categoria[]
   metas: Record<string, number> // veces por semana, por categoría
   entrenos: Sesion[]
+  perfil: Perfil
 }
 
 export type Ocurrencia = Campos & { actividad: Actividad; fecha: string; estado?: Estado }
@@ -52,6 +55,7 @@ export const plannerInicial: Planner = {
   ].map((c, orden) => ({ ...c, orden })),
   metas: { entreno: 3, estudio: 5, proyectos: 5 },
   entrenos: [],
+  perfil: perfilInicial,
 }
 
 /** Rellena lo que le falte a datos guardados por una versión anterior. */
@@ -61,6 +65,7 @@ export const completar = (p: Partial<Planner>): Planner => ({
   categorias: (p.categorias ?? plannerInicial.categorias).map((c, orden) => ({ orden, ...c })),
   metas: p.metas ?? plannerInicial.metas,
   entrenos: p.entrenos ?? [],
+  perfil: { ...perfilInicial, ...p.perfil },
 })
 
 // crypto.randomUUID no existe al abrir la app por http desde el celular
@@ -174,6 +179,19 @@ export function pasar(p: Planner, o: Ocurrencia, destino: string, hora?: string)
   if (!o.actividad.dias) return editar(p, o, datos, 'siguientes')
   const movida = marcar(p, o, 'movida')
   return yaEsta(p, o, destino, hora) ? movida : crear(movida, datos)
+}
+
+/** Días seguidos con al menos una actividad hecha. Hoy no corta la racha: todavía hay tiempo. */
+export function numeros(p: Planner, hoy: string) {
+  const hechas = Object.entries(p.registros).filter(([, r]) => r.estado === 'hecha').map(([k]) => k.split('|')[1])
+  const dias = [...new Set(hechas)].sort()
+  let seguidos = 0, mejor = 0, anterior = ''
+  for (const d of dias) {
+    seguidos = anterior && sumarDias(anterior, 1) === d ? seguidos + 1 : 1
+    mejor = Math.max(mejor, seguidos)
+    anterior = d
+  }
+  return { racha: anterior >= sumarDias(hoy, -1) ? seguidos : 0, mejor, total: hechas.length }
 }
 
 export const borrarCategoria = (p: Planner, id: string): Planner => ({

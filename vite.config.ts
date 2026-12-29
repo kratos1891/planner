@@ -12,7 +12,7 @@ export default defineConfig(({ command }) => ({
       // La versión nueva entra al reabrir la app, sin recargar mientras se escribe
       registerType: 'prompt',
       injectRegister: 'script-defer',
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/figtree-latin-ext*'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], globIgnores: ['**/*-{latin-ext,cyrillic,cyrillic-ext,vietnamese,extra}-wght*'] },
       manifest: {
         name: 'Planner',
         short_name: 'Planner',

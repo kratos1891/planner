@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alternar, borrar, borrarCategoria, crear, delDia, editar, marcar, migrar, pasar, plannerInicial, sinResolver, type Planner } from './datos'
+import { alternar, borrar, borrarCategoria, crear, delDia, editar, marcar, migrar, numeros, pasar, plannerInicial, sinResolver, type Planner } from './datos'
 
 const lun = '2026-12-28', mar = '2026-12-29', mie = '2026-12-30', jue = '2026-12-31'
 const todos = [0, 1, 2, 3, 4, 5, 6]
@@ -68,4 +68,11 @@ it('migra los datos de la primera versión', () => {
   ], mar)
   expect(ver(p, lun)).toEqual([['Leer', undefined, 'hecha']])
   expect(ver(p, mie)).toEqual([['Leer', undefined, undefined], ['Banco', undefined, undefined]])
+})
+
+it('cuenta la racha sin cortarla por hoy', () => {
+  const p = [lun, mar, jue].reduce((q, f) => alternar(q, delDia(q, f)[0]), rutina)
+  expect(numeros(p, mie)).toEqual({ racha: 1, mejor: 2, total: 3 })
+  expect(numeros(p, '2027-01-01').racha).toBe(1)
+  expect(numeros(p, '2027-01-02').racha).toBe(0)
 })
