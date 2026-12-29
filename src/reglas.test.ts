@@ -115,3 +115,14 @@ it('a la tarde, "a las 9" es de la noche si es de hoy y de la mañana si es de o
   expect(ver(tras('pasá estudiar a las 9'), hoy)).toContain('Estudiar química 21:00')
   expect(ver(tras('pasá estudiar al viernes a las 9'), '2027-01-01')).toContain('Estudiar química 09:00')
 })
+
+it('“buscá” encuentra también en las notas, y “buscar” sigue siendo algo para hacer', () => {
+  const p = [{ titulo: 'Turno del pediatra', hora: '09:30', fecha: '2027-01-05', notas: 'Llevar la cédula.' }, { titulo: 'Comprar pan', fecha: hoy }, { titulo: 'Comprar pintura', fecha: '' }].reduce(crear, base)
+  expect(di('buscá la cédula', p).texto).toBe('Turno del pediatra, el martes, 5 de enero a las 9 y media de la mañana. Dice: Llevar la cédula.')
+  expect(di('¿dónde anoté lo de la cédula?', p).texto).toMatch(/^Turno del pediatra/)
+  expect(di('buscame comprar', p).texto).toBe('Encontré 3 cosas. Comprar pan, hoy. Comprar pintura, en la bandeja, sin día. Comprar auriculares, en la bandeja, sin día.')
+  expect(di('buscá el pasaporte', p)).toEqual({ dudosa: true, texto: 'No encontré “el pasaporte” en tu planner.' })
+  expect(ver(tras('buscar a Leo a las 17'), hoy)).toContain('Buscar a Leo 17:00')
+  expect(ver(tras('buscá a Leo a las 17'), hoy).join()).toMatch(/a Leo 17:00/)
+  expect(di('buscar el paquete').cambio).toBeDefined()
+})

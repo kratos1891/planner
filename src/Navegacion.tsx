@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Icono } from './iconos'
 
 export const vistas = ['hoy', 'semana', 'bandeja', 'calendario', 'progreso', 'perfil'] as const
 export type Vista = (typeof vistas)[number]
@@ -18,6 +19,7 @@ type Props = {
   vista: Vista
   ir: (v: Vista) => void
   nueva: () => void
+  buscar: () => void
   hablar: () => void
   ayuda: () => void
   novedades: boolean // hay pasos del tutorial que no vio
@@ -26,7 +28,7 @@ type Props = {
 }
 
 /** Barra lateral en PC, barra inferior en celular. La marca se desliza hasta la pantalla elegida. */
-export default function Navegacion({ vista, ir, nueva, hablar, ayuda, novedades, pie, cuentas }: Props) {
+export default function Navegacion({ vista, ir, nueva, buscar, hablar, ayuda, novedades, pie, cuentas }: Props) {
   const suave = ['calendario', 'progreso', 'perfil'].includes(vista)
   return (
     <nav style={{ '--i': vistas.indexOf(vista) } as React.CSSProperties}
@@ -36,8 +38,11 @@ export default function Navegacion({ vista, ir, nueva, hablar, ayuda, novedades,
           <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" className="w-9" />Planner
           <span className="ml-auto rounded-full border border-linea bg-panel px-2 py-0.5 text-xs font-medium text-suave">v1.4</span>
         </p>
-        <button data-guia="nueva" onClick={nueva} className="boton-fuerte mb-5 hidden w-full items-center gap-2 px-3 text-sm md:flex">
+        <button data-guia="nueva" onClick={nueva} className="boton-fuerte mb-2 hidden w-full items-center gap-2 px-3 text-sm md:flex">
           <span aria-hidden="true" className="text-xl leading-none font-normal">+</span>Nueva actividad <kbd className="ml-auto rounded-md bg-white/20 px-1.5 py-0.5 font-sans text-xs">N</kbd>
+        </button>
+        <button data-guia="buscar" onClick={buscar} className="mb-4 hidden w-full items-center gap-2.5 rounded-xl border border-linea bg-ficha/60 px-3 py-2 text-sm text-suave hover:border-suave hover:text-texto md:flex">
+          <Icono de="lupa" className="size-4.5" />Buscar <kbd className="ml-auto rounded-md border border-linea px-1.5 py-0.5 font-sans text-xs whitespace-nowrap">Ctrl K</kbd>
         </button>
         <div data-guia="menu" className="relative grid auto-rows-fr grid-cols-6 md:grid-cols-1">
           <span aria-hidden="true" className={`${suave ? 'md:bg-ficha' : 'md:bg-marca'} absolute top-0 left-0 h-full w-1/6 translate-x-[calc(var(--i)*100%)] rounded-xl max-md:h-0.5 max-md:rounded-none max-md:bg-acento transition-[transform,background-color] duration-300 ease-out md:h-1/6 md:w-full md:translate-x-0 md:translate-y-[calc(var(--i)*100%)]`} />

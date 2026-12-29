@@ -5,7 +5,7 @@ import type { Vista } from './Navegacion'
 import type { Seccion } from './PantallaPerfil'
 
 type Caja = { x: number; y: number; ancho: number; alto: number }
-type Props = { tema?: string; visto: number; ir: (v: Vista) => void; setSeccion: (s: Seccion) => void; cerrar: () => void; temas: () => void }
+type Props = { tema?: string; inicio?: string; visto: number; ir: (v: Vista) => void; setSeccion: (s: Seccion) => void; cerrar: () => void; temas: () => void }
 
 const aire = 8, borde = 12
 
@@ -14,10 +14,10 @@ const buscar = (en: string[] = []) => {
 }
 
 /** Oscurece todo menos lo que se explica. Es un <dialog>, así que lo de atrás no se puede tocar por error. */
-export default function Recorrido({ tema, visto, ir, setSeccion, cerrar, temas }: Props) {
+export default function Recorrido({ tema, inicio, visto, ir, setSeccion, cerrar, temas }: Props) {
   const movil = useMovil()
   const pasos = pasosDe(movil, tema, visto)
-  const [i, setI] = useState(0)
+  const [i, setI] = useState(() => Math.max(0, pasos.findIndex(p => p.titulo === inicio)))
   const [caja, setCaja] = useState<Caja>()
   const [lugar, setLugar] = useState<{ left: number; top: number }>()
   const hoja = useRef<HTMLDialogElement>(null)

@@ -4,7 +4,7 @@ import { edicion, pasosDe, temas } from './guia'
 import type { Vista } from './Navegacion'
 import { claseHoja, useHoja } from './useHoja'
 
-const atajos = [['N', 'Agregar algo'], ['V', 'Hablarle al planner'], ['?', 'Abrir esta ayuda'], ['Esc', 'Cerrar lo que esté abierto']]
+const atajos = [['N', 'Agregar algo'], ['Ctrl K', 'Buscar'], ['V', 'Hablarle al planner'], ['?', 'Abrir esta ayuda'], ['Esc', 'Cerrar lo que esté abierto']]
 
 type Props = { bienvenida: boolean; visto: number; vista: Vista; empezar: (tema?: string) => void; cerrar: () => void }
 

@@ -2,6 +2,7 @@ import {
   alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, numeros, proxima, seRepite, sinResolver, sumarDias, textoPlan,
   type Datos, type Ocurrencia, type Planner,
 } from './datos'
+import { encontrar } from './busqueda'
 import { aNumero, esPedido, interpretar, NUM, simple } from './frase'
 import type { Vista } from './Navegacion'
 
@@ -229,6 +230,18 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
       cambio: q => o.fecha ? alternar(q, o) : hacerHoy(q, o, hoy),
       aviso: `Hecha: ${o.titulo}`,
     }
+  }
+
+  // "buscá la cédula" mira también en notas y pasos. "Buscar a Leo" es algo para hacer, igual que "buscá a Leo a las 5"
+  const busca = /^(?:(?:busca|encontra|encuentra)(?:me)?|donde (?:anote|puse|escribi|deje))\s+(?=\S)/.exec(n)
+  if (busca && fichas(t.slice(busca[0].length)).length && !interpretar(`x ${t.slice(busca[0].length)}`, hoy, [], ahora).hora) {
+    const que = t.slice(busca[0].length), halladas = encontrar(p, fichas(que).join(' '), hoy)
+    if (!halladas.length) return no(que)
+    const donde = (o: Ocurrencia) => o.fecha ? `${cuando(o.fecha, hoy)}${o.hora ? ` a ${horaHablada(o.hora)}` : ''}` : 'en la bandeja, sin día'
+    const [{ o, trozo }] = halladas
+    return halladas.length === 1
+      ? { texto: `${o.titulo}, ${donde(o)}.${trozo ? ` Dice: ${trozo.replace(/\.$/, '')}.` : ''}`, ultima: { id: o.actividad.id, fecha: o.fecha } }
+      : { texto: [`Encontré ${cosas(halladas.length)}.`, ...halladas.slice(0, 4).map(h => `${h.o.titulo}, ${donde(h.o)}.`), halladas.length > 4 && `Y ${halladas.length - 4} más.`].filter(Boolean).join(' ') }
   }
 
   const abre = /^(?:(?:abri|abre|mostra|muestra)(?:me)?\b|(?:anda|lleva(?:me)?|ir|ve) (?:a |al )(?=(?:\S+ ?){1,3}$))(.*)/.exec(n)

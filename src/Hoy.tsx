@@ -19,6 +19,7 @@ type Props = {
   avatar: ReactNode
   avatarChico: ReactNode
   verAvisos: () => void
+  buscar: () => void
   ayuda: () => void
   novedades: boolean
   verDia: (fecha: string) => void
@@ -31,7 +32,7 @@ type Props = {
   hablar: () => void
 }
 
-export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAvisos, ayuda, novedades, verDia, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
+export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAvisos, buscar, ayuda, novedades, verDia, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
   const [cerrando, setCerrando] = useState(false)
   const { clima, activar } = useClima()
   const movil = useMovil()
@@ -125,7 +126,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
 
   if (movil) return (
     <>
-      <BarraMovil ayuda={ayuda} novedades={novedades} verAvisos={verAvisos} avatar={avatarChico} verPerfil={() => ir('perfil')} atrasadas={atrasadas.length} proxima={proxima && `Lo próximo: ${proxima.titulo}, a las ${proxima.hora}.`} />
+      <BarraMovil buscar={buscar} ayuda={ayuda} novedades={novedades} verAvisos={verAvisos} avatar={avatarChico} verPerfil={() => ir('perfil')} atrasadas={atrasadas.length} proxima={proxima && `Lo próximo: ${proxima.titulo}, a las ${proxima.hora}.`} />
       <h1 className="text-2xl font-bold tracking-tight first-letter:uppercase">{nombreDia(hoy)}</h1>
       <p data-guia="clima" className="mt-0.5 text-sm break-words text-suave">{saludo}{nombre && `, ${nombre}`}
         {clima ? ` · ${clima.grados}°C ${clima.icono}` : activar && <> · <button onClick={activar} className="underline underline-offset-4">Ver el clima</button></>}</p>

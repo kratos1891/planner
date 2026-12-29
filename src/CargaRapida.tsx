@@ -6,6 +6,7 @@ import { claseHoja, useHoja } from './useHoja'
 type Props = {
   fecha: string // el día que se supone si no se escribe otro; vacío = bandeja
   hora?: string
+  texto?: string // con esto ya escrito
   hoy: string
   categorias: Categoria[]
   guardar: (d: Datos) => void
@@ -19,9 +20,9 @@ const cuando = (f: string, hoy: string) =>
     : nombreDia(f, { weekday: 'long', day: 'numeric', month: 'short', year: f.slice(0, 4) === hoy.slice(0, 4) ? undefined : 'numeric' })
 
 /** Una sola línea: "estudiar mañana 15:00 1h". Abajo se ve cómo se entendió, antes de guardar. */
-export default function CargaRapida({ fecha, hora, hoy, categorias, guardar, sumar, masOpciones, cerrar }: Props) {
+export default function CargaRapida({ fecha, hora, texto: escrito = '', hoy, categorias, guardar, sumar, masOpciones, cerrar }: Props) {
   const { hoja, salir } = useHoja(cerrar)
-  const [texto, setTexto] = useState('')
+  const [texto, setTexto] = useState(escrito)
   const [guardadas, setGuardadas] = useState<string[]>([])
   const campo = useRef<HTMLInputElement>(null)
   const [supuesta, setSupuesta] = useState(fecha)

@@ -9,6 +9,7 @@ import Entrada from './Entrada'
 import Asistente, { type Mando } from './Asistente'
 import AjustesVoz from './AjustesVoz'
 import Bandeja from './Bandeja'
+import Buscar from './Buscar'
 import CargaRapida from './CargaRapida'
 import Calendario from './Calendario'
 import Editor from './Editor'
@@ -26,7 +27,7 @@ import { useAspecto } from './useAspecto'
 import AjustesAvisos from './AjustesAvisos'
 import { apagarAvisos, revisarAvisos } from './avisos'
 import { useNube } from './useNube'
-import { aFecha, bandeja, borrar, clave, crear, delDia, editar, nombreDia, semanaDe, seRepite, textoPlan, type Datos, type Ocurrencia, type Planner } from './datos'
+import { aFecha, alternar, bandeja, borrar, clave, crear, delDia, editar, hacerHoy, nombreDia, semanaDe, seRepite, textoPlan, type Datos, type Ocurrencia, type Planner } from './datos'
 
 export default function App() {
   const { guardado, fallo } = useAlmacen()
@@ -38,11 +39,12 @@ export default function App() {
   const [entrando, setEntrando] = useState(false)
   const [vista, setVista] = useState<Vista>('hoy')
   const [seccion, setSeccion] = useState<Seccion>('vos')
-  const [ayuda, setAyuda] = useState<'menu' | 'bienvenida' | { tema?: string }>()
+  const [ayuda, setAyuda] = useState<'menu' | 'bienvenida' | { tema?: string; inicio?: string }>()
   const [lado, setLado] = useState(1)
   const [dia, setDia] = useState(new Date())
   const [editando, setEditando] = useState<{ o?: Ocurrencia; inicial?: Datos; fecha: string } | null>(null)
-  const [cargando, setCargando] = useState<{ fecha: string; hora?: string } | null>(null)
+  const [cargando, setCargando] = useState<{ fecha: string; hora?: string; texto?: string } | null>(null)
+  const [buscando, setBuscando] = useState(false)
   const [enFoco, setEnFoco] = useState<Ocurrencia | null>(null)
   const [aviso, setAviso] = useState<{ texto: string; previo: Planner } | null>(null)
   const [ahora, setAhora] = useState(new Date())
@@ -113,6 +115,11 @@ export default function App() {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const escribiendo = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')
+      if ((e.key === '/' && !escribiendo) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey)) {
+        e.preventDefault()
+        if (!document.querySelector('dialog[open]')) setBuscando(true)
+        return
+      }
       if (e.key === '?' && !escribiendo) return setAyuda('menu')
       if (!['n', 'q'].includes(e.key.toLowerCase()) || e.ctrlKey || e.metaKey || e.altKey || escribiendo) return
       e.preventDefault()
@@ -134,7 +141,7 @@ export default function App() {
 
   return (
     <div className="min-h-dvh md:flex">
-      <Navegacion vista={vista} ir={ir} nueva={() => nueva()} hablar={() => asistente.current?.hablar()} ayuda={verAyuda} novedades={novedades}
+      <Navegacion vista={vista} ir={ir} nueva={() => nueva()} buscar={() => setBuscando(true)} hablar={() => asistente.current?.hablar()} ayuda={verAyuda} novedades={novedades}
         cuentas={{ hoy: faltan([hoy]), semana: faltan(semanaDe(hoy)), bandeja: bandeja(plan).length }}
         pie={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} />
 
@@ -153,7 +160,7 @@ export default function App() {
           </div>
         )}
         <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>
-        {vista === 'hoy' && <Hoy ayuda={verAyuda} novedades={novedades} verAvisos={() => { setSeccion('avisos'); ir('perfil') }} avatarChico={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-9 text-lg" />} verDia={f => { setDia(aFecha(f)); elegir('dia') }} plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
+        {vista === 'hoy' && <Hoy buscar={() => setBuscando(true)} ayuda={verAyuda} novedades={novedades} verAvisos={() => { setSeccion('avisos'); ir('perfil') }} avatarChico={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-9 text-lg" />} verDia={f => { setDia(aFecha(f)); elegir('dia') }} plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
           avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-16 text-3xl shadow-[0_0_26px_-4px_var(--color-marca)]" />} cambiar={cambiar} nueva={nueva} abrir={abrir} enfocar={setEnFoco} />}
         {vista === 'semana' && <Semana modo={modo} elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
           mover={(o, d) => cambiar(p => editar(p, o, { ...o, fecha: d.fecha, hora: d.hora, minutos: d.minutos }, 'dia'),
@@ -190,10 +197,19 @@ export default function App() {
       {(ayuda === 'menu' || ayuda === 'bienvenida') && (
         <Ayuda bienvenida={ayuda === 'bienvenida'} visto={perfil.guiaEdicion} vista={vista} cerrar={cerrarAyuda} empezar={tema => { asistente.current?.cerrar(); setAyuda({ tema }) }} />
       )}
-      {typeof ayuda === 'object' && <Recorrido tema={ayuda.tema} visto={perfil.guiaEdicion} ir={ir} setSeccion={setSeccion} cerrar={cerrarAyuda} temas={verAyuda} />}
+      {typeof ayuda === 'object' && <Recorrido tema={ayuda.tema} inicio={ayuda.inicio} visto={perfil.guiaEdicion} ir={ir} setSeccion={setSeccion} cerrar={cerrarAyuda} temas={verAyuda} />}
       {enFoco && <Temporizador key={enFoco.actividad.id} o={enFoco} cerrar={() => setEnFoco(null)} />}
+      {/* Va antes que el editor: al cerrarlo sin guardar, se vuelve a lo encontrado */}
+      {buscando && (
+        <Buscar plan={plan} hoy={hoy} cerrar={() => setBuscando(false)} abrir={abrir}
+          alternar={o => cambiar(p => o.fecha ? alternar(p, o) : hacerHoy(p, o, hoy))}
+          verDia={f => { setBuscando(false); setDia(aFecha(f)); elegir('dia') }}
+          anotar={texto => { setBuscando(false); setCargando({ fecha: '', texto }) }}
+          ayuda={(tema, inicio) => { setBuscando(false); setAyuda({ tema, inicio }) }}
+          verCopias={nube.sesion ? () => { setBuscando(false); setSeccion('cuenta'); ir('perfil') } : undefined} />
+      )}
       {cargando && (
-        <CargaRapida fecha={cargando.fecha} hora={cargando.hora} hoy={hoy} categorias={plan.categorias} cerrar={() => setCargando(null)}
+        <CargaRapida fecha={cargando.fecha} hora={cargando.hora} texto={cargando.texto} hoy={hoy} categorias={plan.categorias} cerrar={() => setCargando(null)}
           guardar={agregar} sumar={sumar} masOpciones={inicial => { setCargando(null); setEditando({ inicial, fecha: inicial.fecha }) }} />
       )}
       {editando && (
@@ -204,6 +220,7 @@ export default function App() {
             conTransicion(() => {
               aplicar(p => editar(p, o, conDia(d), alcance), 'Cambios guardados')
               setEditando(null)
+              setBuscando(false)
             })
           }}
           borrar={alcance => {
@@ -211,6 +228,7 @@ export default function App() {
             conTransicion(() => {
               if (o) aplicar(p => borrar(p, o, alcance), 'Actividad borrada')
               setEditando(null)
+              setBuscando(false)
             })
           }} />
       )}

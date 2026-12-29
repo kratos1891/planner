@@ -197,13 +197,16 @@ export function proxima(a: Actividad, desde: string, hasta: number) {
 export const camposDe = ({ titulo, categoria, hora, minutos, prioridad, enlace, avisos, notas, pasos }: Campos): Campos =>
   ({ titulo, categoria, hora, minutos, prioridad, enlace, avisos, notas, pasos })
 
+/** Cómo quedó una actividad en un día, con lo que se haya cambiado solo para ese. */
+export function ocurrenciaDe(p: Planner, a: Actividad, fecha: string): Ocurrencia {
+  const r = p.registros[llave(a.id, fecha)]
+  return { ...camposDe(r?.campos ?? a), actividad: a, fecha, estado: r?.estado }
+}
+
 export function delDia(p: Planner, fecha: string): Ocurrencia[] {
   return p.actividades
     .filter(a => tocaEl(a, fecha))
-    .map(a => {
-      const r = p.registros[llave(a.id, fecha)]
-      return { ...camposDe(r?.campos ?? a), actividad: a, fecha, estado: r?.estado }
-    })
+    .map(a => ocurrenciaDe(p, a, fecha))
     .filter(o => o.estado !== 'movida' && o.estado !== 'borrada')
     .sort((a, b) => (a.hora ?? '99').localeCompare(b.hora ?? '99') || (a.actividad.orden ?? 0) - (b.actividad.orden ?? 0))
 }
