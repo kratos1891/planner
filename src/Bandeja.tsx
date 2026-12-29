@@ -67,7 +67,7 @@ export default function Bandeja({ plan, ahora, cambiar, agregar, abrir, verSeman
       </header>
       )}
       <div className="mx-auto mt-6 max-w-160 space-y-5">
-        <form className="tarjeta flex gap-3 p-3" onSubmit={e => {
+        <form data-guia="idea" className="tarjeta flex gap-3 p-3" onSubmit={e => {
           e.preventDefault()
           const r = interpretar(texto, hoy, plan.categorias)
           if (!r.titulo) return
@@ -96,7 +96,7 @@ export default function Bandeja({ plan, ahora, cambiar, agregar, abrir, verSeman
             const alta = o.prioridad === 'alta'
             const poner = (x: Partial<Datos>, aviso?: string) => cambiar(p => editar(p, o, { ...camposDe(o), ...x, fecha: '' }, 'siguientes'), aviso)
             return (
-              <li key={o.actividad.id} style={{ viewTransitionName: `f-${o.actividad.id}-` }} className={`entra rounded-2xl p-4 ${i ? 'tarjeta' : 'destacada'}`}>
+              <li key={o.actividad.id} data-guia={i ? undefined : 'ordenar'} style={{ viewTransitionName: `f-${o.actividad.id}-` }} className={`entra rounded-2xl p-4 ${i ? 'tarjeta' : 'destacada'}`}>
                 <div className="flex items-center gap-2.5">
                   <button role="checkbox" aria-checked={false} aria-label={`Completar ${o.titulo}`} onClick={() => cambiar(p => hacerHoy(p, o, hoy), 'Hecha. Quedó en el día de hoy')}
                     className="-m-2.5 grid size-10 shrink-0 place-items-center"><span className="size-4.5 rounded-full border-2 border-suave hover:border-acento" /></button>
@@ -138,7 +138,7 @@ export default function Bandeja({ plan, ahora, cambiar, agregar, abrir, verSeman
           </svg>
           <span><b className="block">💡 Consejo:</b><span className="mt-1 block text-suave">Arrastrá o programá tus tareas de la bandeja en el calendario semanal para reservar tu tiempo.</span></span>
         </button>
-        <p className="flex gap-x-4 gap-y-1 text-sm text-suave max-md:-mx-4 max-md:gap-x-2.5 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none] md:flex-wrap">
+        <p data-guia="etiquetas" className="flex gap-x-4 gap-y-1 text-sm text-suave max-md:-mx-4 max-md:gap-x-2.5 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none] md:flex-wrap">
           {plan.categorias.map(c => <button key={c.id} className="shrink-0 py-1 hover:text-texto max-md:rounded-full max-md:border max-md:border-linea max-md:bg-panel max-md:px-3" aria-label={`Anotar en ${c.nombre}`}
             onClick={() => { setTexto(t => `${t.replace(/\s*#\S*/g, '').trim()} #${c.nombre.split(' ')[0].toLowerCase()} `.trimStart()); campo.current?.focus() }}>#{c.nombre.split(' ')[0]}</button>)}
         </p>

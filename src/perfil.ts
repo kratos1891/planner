@@ -34,6 +34,7 @@ export type Perfil = {
   // Si cambian los valores de fábrica, cambiarlos también en privado.avisos_de (supabase/migrations)
   avisos: number[] // minutos antes
   silencio: { desde: string; hasta: string } | null
+  guiaVista: boolean // ya se le ofreció el recorrido
 }
 
 export const perfilInicial: Perfil = {
@@ -50,6 +51,7 @@ export const perfilInicial: Perfil = {
   festejo: true,
   avisos: [1440, 720, 60],
   silencio: { desde: '23:00', hasta: '08:00' },
+  guiaVista: false,
 }
 
 export type Recorte = { x: number; y: number; lado: number } // en píxeles de la foto original

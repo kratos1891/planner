@@ -70,7 +70,7 @@ export default function Costado({ soloHabitos, plan, hoy, racha, cambiar, abrir,
         {!enEspera.length && <button onClick={anotar} className="w-full rounded-lg border border-dashed border-linea py-2 text-sm text-suave hover:border-suave">+ Anotar una idea</button>}
       </section></>}
 
-      <section className="tarjeta xl:py-3">
+      <section data-guia="habitos" className="tarjeta xl:py-3">
         <h2 className={titulo}>Hábitos diarios</h2>
         <p className={bajada}>{rutinas.length ? 'Tus rutinas de esta semana' : 'Lo que cargues con “se repite” aparece acá'}</p>
         {rutinas.length > 0 && (

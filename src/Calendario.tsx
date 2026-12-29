@@ -41,7 +41,7 @@ export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setD
       </div>
       <div className="mt-2 flex"><Vistas modo="mes" elegir={elegir} filtro={filtro} filtrar={filtrar} categorias={plan.categorias} /></div>
 
-      <div key={`${año}-${mes}`} style={{ '--filas': filas } as React.CSSProperties} className="entra mt-3 grid grid-cols-7 gap-1.5 md:gap-2">
+      <div key={`${año}-${mes}`} data-guia="mes" style={{ '--filas': filas } as React.CSSProperties} className="entra mt-3 grid grid-cols-7 gap-1.5 md:gap-2">
         {['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map(d => <span key={d} className="text-center text-sm text-suave">{movil ? d[0].toUpperCase() : d}</span>)}
         {Array.from({ length: huecos }, (_, i) => hueco(`h${i}`))}
         {Array.from({ length: total }, (_, i) => {
@@ -75,7 +75,7 @@ export default function Calendario({ plan, hoy, cambiar, nueva, abrir, dia, setD
         {Array.from({ length: filas * 7 - huecos - total }, (_, i) => hueco(`f${i}`))}
       </div>
 
-      <div className="mt-3 mb-3 flex flex-wrap items-center gap-3 border-t border-linea pt-3 max-md:-mx-4 max-md:px-4">
+      <div data-guia="del-dia" className="mt-3 mb-3 flex flex-wrap items-center gap-3 border-t border-linea pt-3 max-md:-mx-4 max-md:px-4">
         <h2 className="text-lg font-bold first-letter:uppercase">{nombreDia(elegido)}</h2>
         <p className="mr-auto text-sm text-suave">{elegido === hoy && 'Hoy · '}{lista.length} {lista.length === 1 ? 'actividad' : 'actividades'}</p>
         <button className="boton py-2 text-sm max-md:hidden" onClick={() => nueva(elegido)}>+ Agregar actividad</button>

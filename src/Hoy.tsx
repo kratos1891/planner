@@ -19,6 +19,7 @@ type Props = {
   avatar: ReactNode
   avatarChico: ReactNode
   verAvisos: () => void
+  ayuda: () => void
   verDia: (fecha: string) => void
   ir: (v: Vista) => void
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
@@ -29,7 +30,7 @@ type Props = {
   hablar: () => void
 }
 
-export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAvisos, verDia, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
+export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAvisos, ayuda, verDia, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
   const [cerrando, setCerrando] = useState(false)
   const { clima, activar } = useClima()
   const movil = useMovil()
@@ -83,12 +84,12 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
         </section>
       )}
       {lista.length === 0 && (
-        <div className="rounded-xl border border-linea bg-ficha p-6 text-center">
+        <div data-guia="dia-vacio" className="rounded-xl border border-linea bg-ficha p-6 text-center">
           <p className="font-bold">No tenés nada para hoy</p>
           <p className="mt-1 text-sm text-suave">Agregá lo que quieras hacer, con o sin hora.</p>
         </div>
       )}
-      <ul className="space-y-2 max-md:space-y-2.5">
+      <ul data-guia={lista.length ? 'dia' : undefined} className="space-y-2 max-md:space-y-2.5">
         {lista.map((o, i) => (
           <li key={o.actividad.id} className="entra" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
             <Tarjeta compacta={movil} o={o} categorias={plan.categorias} alternar={() => completar(o)} abrir={() => abrir(o)} enfocar={() => enfocar(o)} />
@@ -97,7 +98,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
       </ul>
       {lista.length > 0 && (
         <>
-          <button onClick={() => setCerrando(!cerrando)} aria-expanded={cerrando} className="mt-3 w-full py-1.5 text-sm text-suave hover:text-texto">Cerrar el día</button>
+          <button data-guia="cerrar" onClick={() => setCerrando(!cerrando)} aria-expanded={cerrando} className="mt-3 w-full py-1.5 text-sm text-suave hover:text-texto">Cerrar el día</button>
           {cerrando && (
             <div className="entra mt-1 rounded-xl bg-acento/10 p-3">
               <p className="font-bold">
@@ -123,7 +124,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
 
   if (movil) return (
     <>
-      <BarraMovil verAvisos={verAvisos} avatar={avatarChico} verPerfil={() => ir('perfil')} atrasadas={atrasadas.length} proxima={proxima && `Lo próximo: ${proxima.titulo}, a las ${proxima.hora}.`} />
+      <BarraMovil ayuda={ayuda} verAvisos={verAvisos} avatar={avatarChico} verPerfil={() => ir('perfil')} atrasadas={atrasadas.length} proxima={proxima && `Lo próximo: ${proxima.titulo}, a las ${proxima.hora}.`} />
       <h1 className="text-2xl font-bold tracking-tight first-letter:uppercase">{nombreDia(hoy)}</h1>
       <p className="mt-0.5 text-sm break-words text-suave">{saludo}{nombre && `, ${nombre}`}
         {clima ? ` · ${clima.grados}°C ${clima.icono}` : activar && <> · <button onClick={activar} className="underline underline-offset-4">Ver el clima</button></>}</p>
@@ -134,7 +135,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
         <li><Icono de="tilde" className="size-4 text-[#3fc380]" /><span><b>{porciento}%</b> hecho</span></li>
         <li aria-label={textoRacha(racha)}><span aria-hidden="true">🔥</span><b>{racha}</b></li>
       </ul>
-      <div className="-mx-4 mt-4 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+      <div data-guia="dias" className="-mx-4 mt-4 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i)).map(f => (
           <button key={f} onClick={() => { if (f !== hoy) verDia(f) }} aria-current={f === hoy ? 'date' : undefined} aria-label={nombreDia(f)}
             className={`w-15.5 shrink-0 rounded-xl py-2 text-center ${f === hoy ? 'boton-marca text-white shadow-[0_4px_18px_-6px_var(--color-marca)]' : 'border border-linea bg-panel'}`}>
@@ -194,7 +195,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
           {rapida}
         </section>
 
-        <section className="tarjeta flex min-h-0 flex-col">
+        <section data-guia="bloques" className="tarjeta flex min-h-0 flex-col">
           <h2 className="font-bold">Bloques de Tiempo & Horario</h2>
           <p className="text-xs text-suave">Tocá un hueco para ocuparlo</p>
           <BloquesDeHoy plan={plan} hoy={hoy} ahora={ahora} nueva={nueva} abrir={abrir} />

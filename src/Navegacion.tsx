@@ -19,12 +19,13 @@ type Props = {
   ir: (v: Vista) => void
   nueva: () => void
   hablar: () => void
+  ayuda: () => void
   pie?: { texto: string; bien: boolean }
   cuentas: Partial<Record<Vista, number>> // lo que falta hacer en cada pantalla
 }
 
 /** Barra lateral en PC, barra inferior en celular. La marca se desliza hasta la pantalla elegida. */
-export default function Navegacion({ vista, ir, nueva, hablar, pie, cuentas }: Props) {
+export default function Navegacion({ vista, ir, nueva, hablar, ayuda, pie, cuentas }: Props) {
   const suave = ['calendario', 'progreso', 'perfil'].includes(vista)
   return (
     <nav style={{ '--i': vistas.indexOf(vista) } as React.CSSProperties}
@@ -34,10 +35,10 @@ export default function Navegacion({ vista, ir, nueva, hablar, pie, cuentas }: P
           <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" className="w-9" />Planner
           <span className="ml-auto rounded-full border border-linea bg-panel px-2 py-0.5 text-xs font-medium text-suave">v1.4</span>
         </p>
-        <button onClick={nueva} className="boton-fuerte mb-5 hidden w-full items-center gap-2 px-3 text-sm md:flex">
+        <button data-guia="nueva" onClick={nueva} className="boton-fuerte mb-5 hidden w-full items-center gap-2 px-3 text-sm md:flex">
           <span aria-hidden="true" className="text-xl leading-none font-normal">+</span>Nueva actividad <kbd className="ml-auto rounded-md bg-white/20 px-1.5 py-0.5 font-sans text-xs">N</kbd>
         </button>
-        <div className="relative grid auto-rows-fr grid-cols-6 md:grid-cols-1">
+        <div data-guia="menu" className="relative grid auto-rows-fr grid-cols-6 md:grid-cols-1">
           <span aria-hidden="true" className={`${suave ? 'md:bg-ficha' : 'md:bg-marca'} absolute top-0 left-0 h-full w-1/6 translate-x-[calc(var(--i)*100%)] rounded-xl max-md:h-0.5 max-md:rounded-none max-md:bg-acento transition-[transform,background-color] duration-300 ease-out md:h-1/6 md:w-full md:translate-x-0 md:translate-y-[calc(var(--i)*100%)]`} />
           {vistas.map(v => {
             const n = cuentas[v] ?? 0
@@ -58,7 +59,10 @@ export default function Navegacion({ vista, ir, nueva, hablar, pie, cuentas }: P
         </div>
       </div>
       <button onClick={hablar} aria-label="Hablarle al planner" title="Hablar (V)"
-        className="mx-auto mt-auto mb-7 hidden size-12 place-items-center rounded-full border border-marca text-acento shadow-[0_0_18px_-4px_var(--color-marca)] hover:bg-marca/20 md:grid"><Microfono /></button>
+        className="mx-auto mt-auto mb-4 hidden size-12 place-items-center rounded-full border border-marca text-acento shadow-[0_0_18px_-4px_var(--color-marca)] hover:bg-marca/20 md:grid"><Microfono /></button>
+      <button data-guia="ayuda" onClick={ayuda} title="Ayuda (?)" className="mx-3.5 mb-3 hidden min-h-9 items-center gap-2.5 rounded-xl px-3 text-sm text-suave hover:bg-ficha hover:text-texto md:flex">
+        <span aria-hidden="true" className="grid size-4.5 place-items-center rounded-full border-2 border-current text-[0.65rem] font-bold">?</span>Ayuda y tutorial
+      </button>
       {pie && (
         <p className="hidden items-center gap-2 border-t border-linea px-4 py-3.5 text-xs text-suave md:flex">
           <span aria-hidden="true" className={`grid size-4 shrink-0 place-items-center rounded-full text-[0.6rem] font-bold text-[#08160f] ${pie.bien ? 'bg-[#3fc380]' : 'bg-[#e8b84a]'}`}>{pie.bien ? '✓' : '…'}</span>{pie.texto}

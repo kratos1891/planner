@@ -111,6 +111,9 @@
 
 .entra { animation: subir .28s cubic-bezier(.2, .8, .2, 1) backwards; }
 .pantalla { animation: de-lado .3s cubic-bezier(.2, .8, .2, 1); }
+/* Recorrido guiado: la sombra oscurece todo menos lo señalado */
+.foco { box-shadow: 0 0 0 200vmax rgb(0 0 0 / .66); transition: left .25s, top .25s, width .25s, height .25s; }
+.foco-cartel { transition: left .25s, top .25s; }
 .hoja { animation: hoja .3s cubic-bezier(.2, .9, .25, 1); }
 .hoja::backdrop { animation: velo .25s; }
 .trazo { stroke-dasharray: 24; animation: trazar .28s ease-out; }

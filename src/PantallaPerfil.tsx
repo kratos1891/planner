@@ -28,10 +28,11 @@ type Props = {
   voz: ReactNode
   avisos: ReactNode
   seccion: Seccion
+  ayuda: () => void
   setSeccion: (s: Seccion) => void
 }
 
-export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto, conGoogle, editar, categorias, cuenta, voz, avisos, seccion, setSeccion }: Props) {
+export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto, conGoogle, editar, categorias, cuenta, voz, avisos, ayuda, seccion, setSeccion }: Props) {
   const estadoAvisos = useAvisos()
   const [fallo, setFallo] = useState(false)
   const [renombrando, setRenombrando] = useState(false)
@@ -60,6 +61,7 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
     <>
       <div className="-mx-4 mb-5 flex items-center border-b border-linea px-4 pb-2 md:hidden">
         <p className="mr-auto text-xl font-bold">Perfil & Ajustes</p>
+        <button onClick={ayuda} aria-label="Ayuda y tutorial" className="grid size-11 place-items-center text-suave"><Icono de="ayuda" className="size-6" /></button>
         <button onClick={() => setSeccion('aspecto')} aria-label="Ajustes de aspecto" className="-mr-2 grid size-11 place-items-center text-suave"><Icono de="rueda" className="size-6" /></button>
       </div>
       <header className="flex items-center gap-5">
@@ -147,7 +149,7 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
             </fieldset>
           </>
         )}
-        {seccion === 'aspecto' && <><Aspecto perfil={perfil} editar={editar} />{movil && <div className="mt-8"><h2 className="text-lg font-bold">Categorías</h2>{categorias}</div>}</>}
+        {seccion === 'aspecto' && <><Aspecto perfil={perfil} editar={editar} />{movil && <div data-guia="categorias" className="mt-8"><h2 className="text-lg font-bold">Categorías</h2>{categorias}</div>}</>}
         {seccion === 'avisos' && avisos}
         {seccion === 'voz' && voz}
         {seccion === 'categorías' && !movil && categorias}

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import Ayuda from './Ayuda'
+import Recorrido from './Recorrido'
 import Avatar from './Avatar'
 import Categorias from './Categorias'
 import Cuenta, { textoEstado } from './Cuenta'
@@ -35,6 +37,7 @@ export default function App() {
   const [entrando, setEntrando] = useState(false)
   const [vista, setVista] = useState<Vista>('hoy')
   const [seccion, setSeccion] = useState<Seccion>('vos')
+  const [ayuda, setAyuda] = useState<'menu' | 'bienvenida' | { tema?: string }>()
   const [lado, setLado] = useState(1)
   const [dia, setDia] = useState(new Date())
   const [editando, setEditando] = useState<{ o?: Ocurrencia; inicial?: Datos; fecha: string } | null>(null)
@@ -80,6 +83,14 @@ export default function App() {
     if (m !== 'mes') setModo(m)
     ir(m === 'mes' ? 'calendario' : 'semana')
   }
+  const verAyuda = () => setAyuda('menu')
+  const cerrarAyuda = () => {
+    setAyuda(undefined)
+    if (!perfil.guiaVista) guardar(g => ({ ...g, plan: { ...g.plan, perfil: { ...g.plan.perfil, guiaVista: true } } }))
+  }
+  // La primera vez se ofrece solo; hay que esperar los datos para saber si ya se le ofreció en otro dispositivo
+  const alDia = nube.sesion ? nube.estado === 'al-dia' && !nube.recuperando : !nube.disponible
+  useEffect(() => { if (alDia && !perfil.guiaVista) setAyuda(a => a ?? 'bienvenida') }, [alDia, perfil.guiaVista])
   const fechaNueva = vista === 'calendario' ? clave(dia) : vista === 'hoy' ? hoy : ''
   const nueva = (fecha = fechaNueva, hora?: string) => setCargando({ fecha, hora })
   // Lo que tiene hora o se repite necesita un día; si no se dijo cuál, es hoy
@@ -94,6 +105,7 @@ export default function App() {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const escribiendo = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')
+      if (e.key === '?' && !escribiendo) return setAyuda('menu')
       if (!['n', 'q'].includes(e.key.toLowerCase()) || e.ctrlKey || e.metaKey || e.altKey || escribiendo) return
       e.preventDefault()
       setCargando({ fecha: fechaNueva })
@@ -113,7 +125,7 @@ export default function App() {
 
   return (
     <div className="min-h-dvh md:flex">
-      <Navegacion vista={vista} ir={ir} nueva={() => nueva()} hablar={() => asistente.current?.hablar()}
+      <Navegacion vista={vista} ir={ir} nueva={() => nueva()} hablar={() => asistente.current?.hablar()} ayuda={verAyuda}
         cuentas={{ hoy: faltan([hoy]), semana: faltan(semanaDe(hoy)), bandeja: bandeja(plan).length }}
         pie={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} />
 
@@ -126,7 +138,7 @@ export default function App() {
           </div>
         )}
         <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>
-        {vista === 'hoy' && <Hoy verAvisos={() => { setSeccion('avisos'); ir('perfil') }} avatarChico={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-9 text-lg" />} verDia={f => { setDia(aFecha(f)); elegir('dia') }} plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
+        {vista === 'hoy' && <Hoy ayuda={verAyuda} verAvisos={() => { setSeccion('avisos'); ir('perfil') }} avatarChico={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-9 text-lg" />} verDia={f => { setDia(aFecha(f)); elegir('dia') }} plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
           avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-16 text-3xl shadow-[0_0_26px_-4px_var(--color-marca)]" />} cambiar={cambiar} nueva={nueva} abrir={abrir} enfocar={setEnFoco} />}
         {vista === 'semana' && <Semana modo={modo} elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
           mover={(o, d) => cambiar(p => editar(p, o, { ...o, fecha: d.fecha, hora: d.hora, minutos: d.minutos }, 'dia'),
@@ -135,7 +147,7 @@ export default function App() {
           preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()} />}
         {vista === 'calendario' && <Calendario elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
         {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} cambiar={cambiar} />}
-        {vista === 'perfil' && <PantallaPerfil seccion={seccion} setSeccion={setSeccion} correo={nube.sesion?.user.email} estado={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
+        {vista === 'perfil' && <PantallaPerfil ayuda={verAyuda} seccion={seccion} setSeccion={setSeccion} correo={nube.sesion?.user.email} estado={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
           editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))}
           voz={<AjustesVoz />}
           avisos={<AjustesAvisos perfil={perfil} editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))} />}
@@ -149,7 +161,7 @@ export default function App() {
           className="fixed right-4 bottom-18 z-10 mb-[env(safe-area-inset-bottom)] grid size-14 place-items-center rounded-full boton-marca text-3xl text-white shadow-xl md:hidden">+</button>
       )}
 
-      <Asistente ref={asistente} usuario={nube.sesion?.user.id} plan={plan} ahora={ahora} hoy={hoy} nombre={nombre} ir={ir} cambiar={cambiar} listo={nube.sesion === null || nube.estado !== 'sincronizando'}
+      <Asistente ref={asistente} tutorial={verAyuda} usuario={nube.sesion?.user.id} plan={plan} ahora={ahora} hoy={hoy} nombre={nombre} ir={ir} cambiar={cambiar} listo={nube.sesion === null || nube.estado !== 'sincronizando'}
         boton={vista === 'hoy' ? 'pildora' : vista === 'bandeja' ? 'micro' : undefined} deshacer={aviso ? () => conTransicion(() => aplicar(() => aviso.previo)) : undefined} />
 
       {aviso && (
@@ -160,6 +172,10 @@ export default function App() {
         </div>
       )}
 
+      {(ayuda === 'menu' || ayuda === 'bienvenida') && (
+        <Ayuda bienvenida={ayuda === 'bienvenida'} vista={vista} cerrar={cerrarAyuda} empezar={tema => { asistente.current?.cerrar(); setAyuda({ tema }) }} />
+      )}
+      {typeof ayuda === 'object' && <Recorrido tema={ayuda.tema} ir={ir} setSeccion={setSeccion} cerrar={cerrarAyuda} temas={verAyuda} />}
       {enFoco && <Temporizador key={enFoco.actividad.id} o={enFoco} cerrar={() => setEnFoco(null)} />}
       {cargando && (
         <CargaRapida fecha={cargando.fecha} hora={cargando.hora} hoy={hoy} categorias={plan.categorias} cerrar={() => setCargando(null)}

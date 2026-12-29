@@ -26,7 +26,7 @@ export default function AjustesAvisos({ perfil, editar }: { perfil: Perfil; edit
 
   return (
     <div className="mt-6 space-y-7">
-      <section className="rounded-2xl border border-linea bg-panel p-4">
+      <section data-guia="avisos" className="rounded-2xl border border-linea bg-panel p-4">
         <h2 className="font-bold">Avisos en este dispositivo</h2>
         {estado === 'instalar' ? (
           <>
@@ -52,13 +52,13 @@ export default function AjustesAvisos({ perfil, editar }: { perfil: Perfil; edit
         )}
       </section>
 
-      <fieldset>
+      <fieldset data-guia="cuanto-antes">
         <legend className="font-bold">Cuánto antes avisarte</legend>
         <p className="mt-1 mb-3 text-sm text-suave">{textoAvisos(perfil.avisos)}. Vale para todo lo que tenga hora, y podés cambiarlo en cada actividad.</p>
         <ElegirAvisos valor={perfil.avisos} elegir={avisos => editar({ avisos })} />
       </fieldset>
 
-      <section>
+      <section data-guia="silencio">
         <label className="flex items-center justify-between gap-4 font-bold">No molestar de noche
           <input type="checkbox" checked={!!silencio} onChange={e => editar({ silencio: e.target.checked ? { desde: '23:00', hasta: '08:00' } : null })} className="size-5 accent-acento" />
         </label>

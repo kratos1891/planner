@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { limpiar, responder, saludo } from './asistente'
+import { limpiar, pideTutorial, responder, saludo } from './asistente'
 import { bandeja, crear, delDia, plannerInicial, type Planner } from './datos'
 
 const hoy = '2026-12-29', ahora = new Date(2026, 11, 29, 14, 0) // martes
@@ -81,3 +81,8 @@ it.each([
   ['qué tengo hoy', false], ['¿Qué tengo mañana?', false], ['estudiar mañana a las 3', false], ['anotá comprar pan', false], ['contame mi día', false],
   ['estoy cansado', true], ['¿qué puedo hacer para dormir mejor?', true], ['qué hay de nuevo en el mundo', true], ['y el viernes', true], ['¿cuánto es 15 por 8?', true],
 ])('sabe cuándo duda: %s', (t, duda) => expect(!!di(t).dudosa).toBe(duda))
+
+it('reconoce el pedido del tutorial sin confundirlo con una actividad', () => {
+  for (const x of ['tutorial', '¡Ayuda!', 'Mostrame el tutorial', 'abrí la guía', 'ver el recorrido guiado']) expect(pideTutorial(x)).toBe(true)
+  for (const x of ['ver tutorial de react mañana', 'comprar guía de viaje', 'ayuda a mamá el lunes']) expect(pideTutorial(x)).toBe(false)
+})

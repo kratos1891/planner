@@ -64,7 +64,7 @@ export default function Progreso({ plan, hoy, cambiar }: { plan: Planner; hoy: s
   const registro = (
     <>
       <h2 className="mt-8 mb-3 text-lg font-bold">Registro de entreno</h2>
-      <form onSubmit={anotar} className="flex gap-2">
+      <form data-guia="entreno" onSubmit={anotar} className="flex gap-2">
         <input name="texto" required placeholder="Ej.: piernas, 4 series de sentadillas" aria-label="Qué entrenaste" className="campo" />
         <button className="boton-fuerte">Anotar</button>
       </form>
@@ -90,7 +90,7 @@ export default function Progreso({ plan, hoy, cambiar }: { plan: Planner; hoy: s
       </div>
       {aviso && <p role="status" className="text-sm text-acento">{aviso}</p>}
 
-      <dl className="mt-4 grid grid-cols-2 gap-3 md:mt-5 xl:grid-cols-4">
+      <dl data-guia="resumen" className="mt-4 grid grid-cols-2 gap-3 md:mt-5 xl:grid-cols-4">
         {movil ? enCelular.map(([t, n]) => <div key={t} className="tarjeta p-3.5"><dt className="text-sm text-suave">{t}</dt><dd className="mt-0.5 flex items-baseline text-lg font-bold whitespace-nowrap">{n}</dd></div>) : resumen.map(([t, n, d]) => (
           <div key={t} className="tarjeta p-3.5">
             <dt className="text-sm text-suave">{t}</dt>
@@ -101,7 +101,7 @@ export default function Progreso({ plan, hoy, cambiar }: { plan: Planner; hoy: s
 
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="min-w-0">
-          <ul className="space-y-3">
+          <ul data-guia="metas" className="space-y-3">
             {plan.categorias.map(c => {
               const f = e.fila(c.id), meta = plan.metas[c.id] ?? 0
               const porciento = meta ? Math.min(100, Math.round((f.hechas / meta) * 100)) : 0

@@ -135,6 +135,10 @@ const AGREGAR = 'agrega|anota|agenda|recorda|recuerda|crea|suma|apunta|programa|
 const MOVER = 'pasa|move|mueve|cambia|reprograma|posterga|corre|adelanta'
 const BORRAR = 'borra|elimina|cancela|saca|quita'
 const MARCAR = 'marca|tilda|completa|termina'
+/** Pedidos de ver el recorrido, no de una actividad que se llame así. */
+export const pideTutorial = (dicho: string) =>
+  /^(?:(?:abri|abre|mostra|muestra|ver|quiero ver|hace|haceme|empeza|inicia|pone)(?:me)?\s+)?(?:el |la |un |una )?(?:tutorial|recorrido|guia|ayuda)(?: guiad[oa]| de la app| de uso)?$/.test(simple(dicho).replace(/[^a-z\s]/g, '').trim())
+
 export const ayuda = 'Podés decirme: “estudiar mañana a las 3 una hora”, “qué tengo hoy”, “qué sigue”, “cómo viene la semana”, “ya hice gimnasio”, “pasá estudiar al viernes”, “borrá dentista” o “deshacer”.'
 
 const vistasDichas: [RegExp, Vista, string][] = [

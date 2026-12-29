@@ -87,7 +87,7 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
             <Icono de="bandeja" className="size-4 text-suave" /><h2 className="shrink-0 text-suave">{esperando.length ? `${esperando.length} en bandeja:` : 'Bandeja vacía'}</h2>
             {esperando.map(o => ficha(o, 'max-w-44 shrink-0'))}
           </section>
-          <div className="-mx-4 mt-3 grid grid-cols-7 border-y border-linea bg-panel pl-12">
+          <div data-guia="siete" className="-mx-4 mt-3 grid grid-cols-7 border-y border-linea bg-panel pl-12">
             {siete.map(f => (
               <button key={f} data-dia={f} data-conserva="" onClick={() => irA(f)} aria-pressed={f === primero} aria-current={f === hoy ? 'date' : undefined} aria-label={nombreDia(f)}
                 className={`flex min-h-15 flex-col items-center justify-center gap-1 transition-colors ${destino?.fecha === f && f !== primero ? 'bg-acento/25' : f === primero ? 'bg-marca/20' : ''}`}>
@@ -119,7 +119,7 @@ export default function Semana({ plan, ahora, dia, setDia, nueva, abrir, mover, 
       </div>
       </>}
 
-      <div ref={caja} className="relative flex-1 overflow-auto overscroll-contain border-linea bg-panel/60 max-md:-mx-4 md:mt-2 md:rounded-2xl md:border [container-type:size]">
+      <div data-guia="semana" ref={caja} className="relative flex-1 overflow-auto overscroll-contain border-linea bg-panel/60 max-md:-mx-4 md:mt-2 md:rounded-2xl md:border [container-type:size]">
         <div className="grid w-max min-w-full" style={{ gridTemplateColumns: `3rem repeat(${salto}, minmax(6.6rem, 1fr))` }}>
           <div className={`sticky top-0 left-0 z-30 border-linea bg-panel ${movil && !ver(primero).some(o => !o.hora) ? '' : 'border-b'}`} />
           {dias.map(f => {

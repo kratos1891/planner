@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { responder, saludo, type Ultima } from './asistente'
+import { pideTutorial, responder, saludo, type Ultima } from './asistente'
 import type { Planner } from './datos'
 import { agenda, preparar } from './libre'
 import { Microfono, type Vista } from './Navegacion'
@@ -18,6 +18,7 @@ type Props = {
   ir: (v: Vista) => void
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
   deshacer?: () => void
+  tutorial: () => void
 }
 type Estado = 'quieto' | 'escuchando' | 'pensando' | 'hablando' | 'espera'
 
@@ -32,11 +33,11 @@ const problemas: Record<string, string> = {
   network: 'El dictado del navegador necesita internet.',
   'sin-soporte': 'Este navegador no puede escuchar. Podés escribirme acá abajo.',
 }
-export type Mando = { hablar: () => void; preguntar: (texto: string) => void }
+export type Mando = { hablar: () => void; preguntar: (texto: string) => void; cerrar: () => void }
 
 const cada = 30 * 60_000 // no repite el saludo al recargar
 
-export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, nombre, listo, usuario, boton, ir, cambiar, deshacer }, mando) {
+export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, nombre, listo, usuario, boton, ir, cambiar, deshacer, tutorial }, mando) {
   const [abierto, setAbierto] = useState(false)
   const [estado, setEstado] = useState<Estado>('quieto')
   const [dicho, setDicho] = useState('')
@@ -91,6 +92,7 @@ export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, n
   const atender = async (texto: string) => {
     const { plan, hoy, nombre, deshacer } = datos.current
     setDicho(texto)
+    if (pideTutorial(texto)) { cerrar(); return tutorial() }
     const r = responder(texto, plan, new Date(), hoy, nombre, ultima.current)
     if (r.dudosa && conGroq() && await preguntar(texto)) return
     charla.current = [...charla.current, { role: 'user' as const, content: texto }, { role: 'assistant' as const, content: r.texto }].slice(-6)
@@ -171,7 +173,7 @@ export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, n
     setAbierto(true)
     void atender(texto)
   }
-  useImperativeHandle(mando, () => ({ hablar: () => void hablar(), preguntar: escribir }))
+  useImperativeHandle(mando, () => ({ hablar: () => void hablar(), preguntar: escribir, cerrar }))
 
   const enviar = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -185,7 +187,7 @@ export default forwardRef<Mando, Props>(function Asistente({ plan, ahora, hoy, n
   return (
     <>
       {boton && (
-        <div className={`fixed right-21 bottom-18 z-30 mb-[env(safe-area-inset-bottom)] flex items-center md:hidden ${boton === 'pildora' ? 'pregunta rounded-full' : ''}`}>
+        <div data-guia="voz" className={`fixed right-21 bottom-18 z-30 mb-[env(safe-area-inset-bottom)] flex items-center md:hidden ${boton === 'pildora' ? 'pregunta rounded-full' : ''}`}>
           <button onClick={() => void hablar()} aria-label={estado === 'escuchando' ? 'Terminar de hablar' : 'Hablarle al planner'}
             className={`relative grid size-12 place-items-center rounded-full ${boton === 'micro' ? 'border border-linea shadow-xl' : ''} ${estado === 'escuchando' ? 'bg-acento text-fondo' : boton === 'micro' ? 'bg-panel text-acento' : 'text-suave'}`}>
             {estado === 'escuchando' && <span className="oyendo absolute inset-0 rounded-full bg-acento" />}
