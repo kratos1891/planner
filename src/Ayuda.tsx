@@ -1,16 +1,17 @@
 import { useEffect, useRef } from 'react'
 import { useMovil } from './useMovil'
-import { pasosDe, temas } from './guia'
+import { edicion, pasosDe, temas } from './guia'
 import type { Vista } from './Navegacion'
 import { claseHoja, useHoja } from './useHoja'
 
 const atajos = [['N', 'Agregar algo'], ['V', 'Hablarle al planner'], ['?', 'Abrir esta ayuda'], ['Esc', 'Cerrar lo que esté abierto']]
 
-type Props = { bienvenida: boolean; vista: Vista; empezar: (tema?: string) => void; cerrar: () => void }
+type Props = { bienvenida: boolean; visto: number; vista: Vista; empezar: (tema?: string) => void; cerrar: () => void }
 
-export default function Ayuda({ bienvenida, vista, empezar, cerrar }: Props) {
+export default function Ayuda({ bienvenida, visto, vista, empezar, cerrar }: Props) {
   const { hoja, salir } = useHoja(cerrar)
   const movil = useMovil()
+  const nuevos = !bienvenida && visto < edicion ? pasosDe(movil, 'nuevo', visto).length : 0
   const primero = useRef<HTMLButtonElement>(null)
   useEffect(() => primero.current?.focus(), []) // si no, el foco queda en la cruz
   return (
@@ -20,7 +21,8 @@ export default function Ayuda({ bienvenida, vista, empezar, cerrar }: Props) {
           <p className="mt-1 text-sm text-suave">{bienvenida ? 'Hay un recorrido guiado por todas las funciones. Podés hacerlo ahora o cuando quieras.' : 'Elegí un tema o hacé el recorrido entero.'}</p></div>
         <button onClick={() => void salir()} aria-label="Cerrar ayuda" className="-mt-1.5 -mr-2 grid size-11 shrink-0 place-items-center text-2xl text-suave hover:text-texto">×</button>
       </div>
-      <button ref={primero} onClick={() => empezar()} className="boton-fuerte mt-4 w-full py-3">Recorrido completo <span className="font-normal opacity-85">· {pasosDe(movil).length} pasos</span></button>
+      {nuevos > 0 && <button ref={primero} onClick={() => empezar('nuevo')} className="boton-fuerte mt-4 w-full py-3">Ver lo nuevo <span className="font-normal opacity-85">· {nuevos} {nuevos === 1 ? 'paso' : 'pasos'}</span></button>}
+      <button ref={nuevos ? undefined : primero} onClick={() => empezar()} className={`${nuevos ? 'boton mt-2.5' : 'boton-fuerte mt-4'} w-full py-3`}>Recorrido completo <span className="font-normal opacity-85">· {pasosDe(movil).length} pasos</span></button>
       <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {temas.map(t => {
           const aca = !bienvenida && t.id === vista

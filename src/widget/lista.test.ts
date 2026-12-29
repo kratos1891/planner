@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { anotar, completar, cuandoEs, planDe, tareas, type Fila } from './lista'
+import { anotar, atender, completar, cuandoEs, planDe, tareas, type Fila } from './lista'
 
 const ahora = new Date(2026, 11, 29, 10, 0)
 const filas: Fila[] = [
@@ -37,4 +37,35 @@ it('completa lo de hoy y lo de la bandeja', () => {
   for (const o of tareas(planDe(f), ahora)) f = sumar(f, completar(planDe(f), o, ahora))
   expect(titulos(f)).toEqual([])
   expect(f.find(x => x.clave === 'registro|b|2026-12-29')?.datos).toMatchObject({ estado: 'hecha' })
+})
+
+it('hablado: anota, marca y mueve con las reglas del asistente', () => {
+  const p = planDe(filas)
+  const r = atender(p, 'Anotá dentista mañana a las tres de la tarde.', ahora)
+  expect(r.texto).toBe('Anoté Dentista para mañana a las 3 de la tarde.')
+  expect(r.cambios).toHaveLength(1)
+  expect(r.cambios[0]).toMatchObject({ clave: `actividad|${r.nueva}`, datos: { titulo: 'Dentista', desde: '2026-12-30', hora: '15:00' } })
+  expect(titulos(sumar(filas, atender(p, 'ya hice estudiar', ahora).cambios))).toEqual(['Disco duro'])
+  expect(atender(p, 'pasá estudiar al viernes', ahora).cambios.length).toBeGreaterThan(0)
+  expect(atender(p, 'comprar pan', ahora).cambios[0].datos).toMatchObject({ titulo: 'Comprar pan', desde: '' })
+})
+
+it('hablado: corregir reescribe la misma tarea', () => {
+  const mal = atender(planDe(filas), 'dentista mañana', ahora)
+  const f = sumar(filas, mal.cambios)
+  const bien = atender(planDe(f), 'dentista viernes 16:00', ahora, undefined, mal.nueva)
+  expect(bien.cambios).toHaveLength(1)
+  expect(titulos(sumar(f, bien.cambios))).toEqual(['Estudiar', 'Dentista', 'Disco duro'])
+  expect(bien.cambios[0].datos).toMatchObject({ id: mal.nueva, desde: '2027-01-01', hora: '16:00' })
+})
+
+it('hablado: contesta sin guardar nada, y no promete lo que el widget no puede', () => {
+  const p = planDe(filas), t = (s: string) => { const r = atender(p, s, ahora); expect(r.cambios).toEqual([]); return r.texto }
+  expect(t('¿Qué tengo hoy?')).toContain('Estudiar')
+  expect(t('borrá disco duro')).toBe('Para borrar, abrí el planner.')
+  expect(t('abrí la semana')).toBe('Las pantallas se ven abriendo el planner.')
+  expect(t('deshacer')).toBe('Para deshacer, abrí el planner.')
+  expect(t('¿Quién ganó el mundial de 1950?')).toContain('Preguntáselo al asistente')
+  expect(t('cómo voy')).not.toContain('Llevás')
+  expect(t('mostrame el tutorial')).toContain('Ayuda')
 })

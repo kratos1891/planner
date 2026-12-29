@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { pideTutorial, responder, saludo, type Ultima } from './asistente'
+import { pideTutorial, responder, saludo, type Ultima } from './reglas'
 import type { Planner } from './datos'
 import { agenda, preparar } from './libre'
 import { Microfono, type Vista } from './Navegacion'

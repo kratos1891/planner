@@ -54,7 +54,7 @@ export default function AjustesVoz() {
         <p className="text-sm text-suave">Tocá el micrófono, o la tecla V, y hablale. Estos ajustes son de este dispositivo.</p>
       </fieldset>
 
-      <section>
+      <section data-guia="groq">
         <h2 className="text-lg font-bold">Preguntas libres</h2>
         <label className="mt-3 flex items-center justify-between gap-4 rounded-2xl border border-linea bg-panel p-4">
           <span>Usar Groq<span role="status" className="block text-sm text-suave">{a.groq ? textoGroq[groq] : 'Apagado'}</span></span>
@@ -64,7 +64,7 @@ export default function AjustesVoz() {
         <p className="mt-2 text-sm text-suave">Cuando le preguntás algo que no sabe resolver solo, manda a Groq tu pregunta y las actividades cercanas. Si no hay Voice Studio, también le manda tu voz para pasarla a texto.</p>
       </section>
 
-      <section>
+      <section data-guia="studio">
         <h2 className="text-lg font-bold">Voice Studio</h2>
         {!enPc && <p className="mt-1 text-suave">Se conecta desde la PC donde está instalado. En este dispositivo se usa la voz propia.</p>}
         {a.studio ? (

@@ -20,6 +20,7 @@ type Props = {
   avatarChico: ReactNode
   verAvisos: () => void
   ayuda: () => void
+  novedades: boolean
   verDia: (fecha: string) => void
   ir: (v: Vista) => void
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
@@ -30,7 +31,7 @@ type Props = {
   hablar: () => void
 }
 
-export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAvisos, ayuda, verDia, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
+export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAvisos, ayuda, novedades, verDia, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
   const [cerrando, setCerrando] = useState(false)
   const { clima, activar } = useClima()
   const movil = useMovil()
@@ -124,9 +125,9 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
 
   if (movil) return (
     <>
-      <BarraMovil ayuda={ayuda} verAvisos={verAvisos} avatar={avatarChico} verPerfil={() => ir('perfil')} atrasadas={atrasadas.length} proxima={proxima && `Lo próximo: ${proxima.titulo}, a las ${proxima.hora}.`} />
+      <BarraMovil ayuda={ayuda} novedades={novedades} verAvisos={verAvisos} avatar={avatarChico} verPerfil={() => ir('perfil')} atrasadas={atrasadas.length} proxima={proxima && `Lo próximo: ${proxima.titulo}, a las ${proxima.hora}.`} />
       <h1 className="text-2xl font-bold tracking-tight first-letter:uppercase">{nombreDia(hoy)}</h1>
-      <p className="mt-0.5 text-sm break-words text-suave">{saludo}{nombre && `, ${nombre}`}
+      <p data-guia="clima" className="mt-0.5 text-sm break-words text-suave">{saludo}{nombre && `, ${nombre}`}
         {clima ? ` · ${clima.grados}°C ${clima.icono}` : activar && <> · <button onClick={activar} className="underline underline-offset-4">Ver el clima</button></>}</p>
       {mensaje}
       <ul aria-label="Resumen de hoy" className="mt-4 flex items-center justify-between rounded-xl border border-linea bg-panel px-3 py-2.5 text-[0.82rem] text-suave [&>li]:flex [&>li]:items-center [&>li]:gap-1.5 [&>li+li]:border-l [&>li+li]:border-linea [&>li+li]:pl-2.5 [&_b]:font-medium [&_b]:text-texto">
@@ -164,7 +165,7 @@ export default function Hoy({ plan, ahora, nombre, avatar, avatarChico, verAviso
           <div className="min-w-0">
             <p className="text-sm break-words text-suave">{saludo}{nombre && `, ${nombre}`}</p>
             <h1 className="text-2xl leading-tight font-bold tracking-tight first-letter:uppercase">{nombreDia(hoy)}</h1>
-            <p className="text-sm text-suave">
+            <p data-guia="clima" className="text-sm text-suave">
               {clima ? `${clima.icono} ${clima.texto} · ${clima.grados}°C · ` : activar && <><button onClick={activar} className="underline underline-offset-4 hover:text-texto">Ver el clima</button> · </>}
               Semana {numeroDeSemana(hoy)}
             </p>

@@ -5,6 +5,11 @@ type Texto = string | { pc: string; cel: string }
 export type Paso = {
   titulo: string
   texto: Texto
+  /** Por qué es así. Va después de “Por qué:”, en minúscula. */
+  porque?: Texto
+  enlace?: { texto: string; url: string }
+  /** Edición del tutorial en que se sumó o cambió. La más alta es la actual; ver CLAUDE.md. */
+  desde?: number
   vista?: Vista
   seccion?: Seccion
   /** Se señala el primero que esté a la vista; si no hay ninguno, el paso se muestra solo. */
@@ -72,19 +77,61 @@ export const temas: Tema[] = [
     { titulo: 'Cuánto antes', vista: 'perfil', seccion: 'avisos', en: [marca('cuanto-antes')], texto: 'Marcá todos los que quieras, o sumá el tuyo con “Otro”. Valen para lo que tenga hora, y al editar una actividad podés ponerle otros.' },
     { titulo: 'No molestar', vista: 'perfil', seccion: 'avisos', en: [marca('silencio')], texto: 'Los avisos que caen en ese horario esperan a que termine.' },
   ] },
+  { id: 'externos', icono: '🧩', nombre: 'Con qué funciona', resumen: 'Scriptable, Groq, Voice Studio y por qué', pasos: [
+    { desde: 2, titulo: 'Los programas de afuera', vista: 'hoy', texto: 'Algunas funciones usan programas o servicios que no son del planner. Acá te muestro cuáles son, qué hace cada uno y qué pasa si no responde.',
+      porque: 'el planner es una página web. Por eso anda igual en la PC y en el celular, pero hay cosas que una página no puede hacer sola.' },
+    { desde: 2, titulo: 'Supabase: tus datos', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Es donde se guardan tu cuenta y tus actividades. Si no hay internet seguís usando el planner, y lo que cambies se sube al volver.',
+      porque: 'si los datos quedaran solo en el navegador, la PC y el celular no verían lo mismo.' },
+    { desde: 2, titulo: 'Google: entrar', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Google le dice al planner quién sos: tu nombre, tu correo y tu foto. No le da acceso a tus correos ni a tu calendario de Google.',
+      porque: 'así no tenés que crear otra contraseña. También podés entrar con correo y contraseña.' },
+    { desde: 2, titulo: 'Scriptable: el widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'Es una app gratis del iPhone que muestra tus tareas en la pantalla de inicio. Se prepara una sola vez, con los pasos de acá abajo.',
+      porque: 'Apple no deja que una página web ponga widgets, solo las apps. Hacer una app propia pide una Mac y una cuenta de Apple de 99 dólares por año. Scriptable ya es una app y nos presta ese lugar.',
+      enlace: { texto: 'Ver Scriptable en la App Store', url: 'https://apps.apple.com/app/id1405459188' } },
+    { desde: 2, titulo: 'Usar el widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'Tocalo y anotá hasta cinco tareas juntas, una por renglón. Podés sumarles día y hora: “dentista mañana 15:00”. Lo que anotás ahí aparece enseguida; lo que cambiás en el planner puede tardar 15 minutos o más.',
+      porque: 'el iPhone decide cuándo se actualiza cada widget, y una página no puede apurarlo.' },
+    { desde: 2, titulo: 'Hablarle al widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'En el widget mediano o grande tocá el micrófono. En el chico, tocalo y elegí “Decirlo con la voz”, o poné “voz” en su Parameter para que escuche directo. Decí lo que quieras anotar, mover o marcar como hecho, tocá Done y queda guardado.',
+      porque: 'el iPhone no deja usar el micrófono desde la pantalla de inicio, por eso se abre Scriptable un momento. El dictado es el del iPhone. Para borrar o hacer preguntas de otros temas, usá el planner.' },
+    { desde: 2, titulo: 'Quién entrega los avisos', vista: 'perfil', seccion: 'avisos', en: [marca('avisos')], texto: {
+      pc: 'Supabase revisa cada minuto qué viene y manda el aviso. Lo entrega Google si usás Chrome, y Apple en el iPhone. Viaja cifrado, así que ellos no pueden leerlo.',
+      cel: 'Supabase revisa cada minuto qué viene y manda el aviso. En el iPhone lo entrega Apple, y viaja cifrado, así que no puede leerlo.' },
+      porque: 'el planner cerrado no puede avisarte solo. En el iPhone, Apple lo permite únicamente si lo abrís desde un ícono en la pantalla de inicio.' },
+    { desde: 2, titulo: 'Groq: preguntas libres', vista: 'perfil', seccion: 'voz', en: [marca('groq')], texto: 'Es una inteligencia artificial por internet. Le llegan tu pregunta y las actividades cercanas. Si no hay Voice Studio, también tu voz, para pasarla a texto.',
+      porque: 'el planner entiende solo los pedidos sobre tus tareas. Para hablar de cualquier otro tema hace falta un modelo grande, y Groq es rápido y tiene un plan gratis.' },
+    { desde: 2, titulo: 'Si Groq no responde', vista: 'perfil', seccion: 'voz', en: [marca('groq')], texto: 'Acá ves cómo está. El plan gratis tiene un límite de preguntas por día; si se termina, el asistente sigue anotando y moviendo tus tareas. Si dice que falta la clave, se crea en Groq y se guarda en Supabase con el nombre GROQ_API_KEY.',
+      porque: 'la clave no se escribe en el planner porque la página es pública y cualquiera podría copiarla.',
+      enlace: { texto: 'Abrir las claves de Groq', url: 'https://console.groq.com/keys' } },
+    { desde: 2, titulo: 'Voice Studio: la voz', vista: 'perfil', seccion: 'voz', en: [marca('studio')], texto: {
+      pc: 'Es el programa de tu PC que crea voces. Tiene que estar abierto: tocá Conectar y elegí la voz del asistente. La primera vez pide un permiso, y acá mismo aparece cómo dárselo.',
+      cel: 'Es un programa de tu PC que crea voces. Se conecta desde esa PC; en el celular el asistente habla con la voz del teléfono.' },
+      porque: {
+        pc: 'las voces suenan mejor que la del navegador y tu voz se procesa en tu PC. Si está cerrado, habla el navegador.',
+        cel: 'Voice Studio, tal como viene, solo acepta conexiones de la misma PC, así que el celular no puede llegar hasta él.' } },
+    { desde: 2, titulo: 'Open-Meteo: el clima', vista: 'hoy', en: [marca('clima')], texto: 'Tocá “Ver el clima” y dale permiso a la ubicación. Se redondea a unos 10 km, queda en este dispositivo y solo se usa para pedir el clima.',
+      porque: 'el clima lo tiene que dar alguien de afuera, y Open-Meteo es gratis y no pide cuenta.' },
+    { desde: 2, titulo: 'GitHub: la página', vista: 'hoy', texto: 'Ahí están el código del planner y la página que abrís. Cada mejora se publica ahí y se instala sola cuando entrás. Tus tareas no están en GitHub. Si lo abrís desde la dirección de Render es el mismo planner con tu misma cuenta, pero ahí entrás y activás los avisos aparte.',
+      porque: 'publica gratis, y no hay que instalar nada de una tienda ni actualizar a mano.' },
+  ] },
   { id: 'perfil', icono: '🎨', nombre: 'A tu gusto', resumen: 'Foto, colores, categorías y cuenta', pasos: [
     { titulo: 'Vos', vista: 'perfil', seccion: 'vos', en: ['main header'], texto: 'Tocá la foto para cambiarla y el lápiz para cambiar tu nombre. Más abajo podés poner una frase que te acompañe cada día.' },
     { titulo: 'Aspecto', vista: 'perfil', seccion: 'aspecto', en: ['[role="tabpanel"]'], texto: 'Tema, color, fondo, tipo y tamaño de letra, esquinas y animaciones. Se ve igual en todos tus dispositivos.' },
     { titulo: 'Categorías', solo: 'pc', vista: 'perfil', seccion: 'categorías', en: ['[role="tabpanel"]'], texto: 'Creá las tuyas, cambiales el nombre o el color, o borrá las que no uses.' },
     { titulo: 'Categorías', solo: 'cel', vista: 'perfil', seccion: 'aspecto', en: [marca('categorias')], texto: 'Creá las tuyas, cambiales el nombre o el color, o borrá las que no uses.' },
     { titulo: 'Cuenta y copias', vista: 'perfil', seccion: 'cuenta', en: ['[role="tabpanel"]'], texto: 'Tus datos se guardan solos en tu cuenta. Acá cambiás la contraseña, descargás una copia o salís.' },
-    { titulo: 'Widget del iPhone', vista: 'perfil', seccion: 'cuenta', en: [marca('widget')], texto: 'Pone tus tareas en la pantalla de inicio y te deja anotar desde ahí. Seguí estos pasos una sola vez.' },
+    { titulo: 'Widget del iPhone', vista: 'perfil', seccion: 'cuenta', en: [marca('widget')], texto: 'Pone tus tareas en la pantalla de inicio y te deja anotar varias juntas desde ahí. Seguí estos pasos una sola vez.' },
     { titulo: 'Volver a esta ayuda', vista: 'hoy', en: [marca('ayuda')], texto: {
       pc: 'Está siempre acá. También se abre con la tecla ?, o diciéndole “tutorial” al asistente.',
       cel: 'Está siempre acá y arriba en Perfil. También se abre diciéndole “tutorial” al asistente.' } },
   ] },
 ]
 
-export const pasosDe = (movil: boolean, id?: string) => temas
-  .filter(t => !id || t.id === id)
-  .flatMap(t => t.pasos.filter(p => !p.solo || p.solo === (movil ? 'cel' : 'pc')).map(p => ({ ...p, tema: t.nombre, texto: typeof p.texto === 'string' ? p.texto : movil ? p.texto.cel : p.texto.pc })))
+export const edicion = Math.max(...temas.flatMap(t => t.pasos.map(p => p.desde ?? 1)))
+
+/** Sin tema, todos. Con `nuevo`, lo que se sumó después de la edición que ya vio. */
+export const pasosDe = (movil: boolean, id?: string, visto = 0) => {
+  const texto = (t?: Texto) => typeof t === 'object' ? movil ? t.cel : t.pc : t
+  return temas
+    .filter(t => !id || id === 'nuevo' || t.id === id)
+    .flatMap(t => t.pasos
+      .filter(p => (!p.solo || p.solo === (movil ? 'cel' : 'pc')) && (id !== 'nuevo' || (p.desde ?? 1) > visto))
+      .map(p => ({ ...p, tema: t.nombre, texto: texto(p.texto)!, porque: texto(p.porque) })))
+}

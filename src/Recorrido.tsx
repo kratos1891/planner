@@ -5,7 +5,7 @@ import type { Vista } from './Navegacion'
 import type { Seccion } from './PantallaPerfil'
 
 type Caja = { x: number; y: number; ancho: number; alto: number }
-type Props = { tema?: string; ir: (v: Vista) => void; setSeccion: (s: Seccion) => void; cerrar: () => void; temas: () => void }
+type Props = { tema?: string; visto: number; ir: (v: Vista) => void; setSeccion: (s: Seccion) => void; cerrar: () => void; temas: () => void }
 
 const aire = 8, borde = 12
 
@@ -14,9 +14,9 @@ const buscar = (en: string[] = []) => {
 }
 
 /** Oscurece todo menos lo que se explica. Es un <dialog>, así que lo de atrás no se puede tocar por error. */
-export default function Recorrido({ tema, ir, setSeccion, cerrar, temas }: Props) {
+export default function Recorrido({ tema, visto, ir, setSeccion, cerrar, temas }: Props) {
   const movil = useMovil()
-  const pasos = pasosDe(movil, tema)
+  const pasos = pasosDe(movil, tema, visto)
   const [i, setI] = useState(0)
   const [caja, setCaja] = useState<Caja>()
   const [lugar, setLugar] = useState<{ left: number; top: number }>()
@@ -38,8 +38,10 @@ export default function Recorrido({ tema, ir, setSeccion, cerrar, temas }: Props
       if (e && e !== centrado) {
         centrado = e
         // Lo que está fijo en la pantalla no necesita desplazarse
-        e.scrollIntoView({ block: e.offsetHeight > innerHeight * 0.55 ? 'start' : 'center', behavior: 'instant' })
-        if (e.offsetHeight > innerHeight * 0.55) document.scrollingElement!.scrollTop -= 24
+        // Al medio, salvo que ahí no quede lugar para el cartel: entonces arriba, con el cartel debajo
+        const arriba = (innerHeight - e.offsetHeight) / 2 < cartel.current!.offsetHeight + aire + 2 * borde
+        e.scrollIntoView({ block: arriba ? 'start' : 'center', behavior: 'instant' })
+        if (arriba) document.scrollingElement!.scrollTop -= aire + borde
       }
       const r = e?.getBoundingClientRect()
       const x = r && Math.max(4, r.left - aire), y = r && Math.max(4, r.top - aire)
@@ -89,6 +91,8 @@ export default function Recorrido({ tema, ir, setSeccion, cerrar, temas }: Props
         <div aria-live="polite">
           <h2 className="mt-1 text-lg font-bold">{paso.titulo}</h2>
           <p className="mt-1 leading-snug">{paso.texto}</p>
+          {paso.porque && <p className="mt-2.5 border-l-2 border-acento pl-2.5 text-sm leading-snug text-suave"><b className="text-texto">Por qué:</b> {paso.porque}</p>}
+          {paso.enlace && <a href={paso.enlace.url} target="_blank" rel="noopener noreferrer" className="mt-2.5 inline-block py-1 text-sm font-bold text-acento underline underline-offset-4">{paso.enlace.texto}</a>}
         </div>
         <div className="mt-3 h-1 overflow-hidden rounded-full bg-linea"><div className="degrade h-full transition-[width] duration-300" style={{ width: `${((n + 1) / pasos.length) * 100}%` }} /></div>
         <div className="mt-3 flex justify-between gap-2">

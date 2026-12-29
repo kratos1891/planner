@@ -35,6 +35,7 @@ export type Perfil = {
   avisos: number[] // minutos antes
   silencio: { desde: string; hasta: string } | null
   guiaVista: boolean // ya se le ofreció el recorrido
+  guiaEdicion: number // hasta qué edición del tutorial conoce (guia.ts)
 }
 
 export const perfilInicial: Perfil = {
@@ -52,6 +53,7 @@ export const perfilInicial: Perfil = {
   avisos: [1440, 720, 60],
   silencio: { desde: '23:00', hasta: '08:00' },
   guiaVista: false,
+  guiaEdicion: 1,
 }
 
 export type Recorte = { x: number; y: number; lado: number } // en píxeles de la foto original

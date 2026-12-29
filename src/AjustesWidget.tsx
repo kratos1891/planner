@@ -34,9 +34,11 @@ export default function AjustesWidget() {
   }
 
   return (
-    <section data-guia="widget">
-      <h2 className="mt-8 mb-1 text-lg font-bold">Widget para el iPhone</h2>
-      <p className="text-sm text-suave">Tus tareas en la pantalla de inicio. Al tocarlo, escribís una nueva sin abrir el planner.</p>
+    <section data-guia="widget" className="mt-8">
+      <div data-guia="widget-que">
+        <h2 className="mb-1 text-lg font-bold">Widget para el iPhone</h2>
+        <p className="text-sm text-suave">Tus tareas en la pantalla de inicio. Al tocarlo, escribís o decís una nueva sin abrir el planner.</p>
+      </div>
       <ol className="mt-3 list-decimal space-y-3 rounded-2xl border border-linea bg-panel p-4 pl-9">
         <li>Instalá <a href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noopener noreferrer" className="font-bold text-acento underline underline-offset-4">Scriptable</a> en el iPhone. Es gratis.</li>
         <li>Desde el iPhone, creá tu código y copialo.
@@ -52,6 +54,7 @@ export default function AjustesWidget() {
         <li>En la pantalla de inicio, mantené apretado un lugar vacío, tocá <b>Editar</b>, <b>Agregar widget</b> y elegí Scriptable.</li>
         <li>Mantené apretado el widget, tocá <b>Editar widget</b> y en <b>Script</b> elegí <b>Planner</b>.</li>
       </ol>
+      <p className="mt-3"><b>Para hablarle directo:</b> en ese mismo <b>Editar widget</b>, escribí <b>voz</b> donde dice <b>Parameter</b>. Al tocar el widget chico empieza a escuchar. El mediano y el grande ya traen un micrófono aparte.</p>
       {mensaje && <p role="status" className="mt-3">{mensaje}</p>}
       <p className="mt-2 text-sm text-suave">El código lleva una clave que permite ver y anotar tus tareas. No lo compartas; si se te escapa, tocá Desconectar.</p>
     </section>

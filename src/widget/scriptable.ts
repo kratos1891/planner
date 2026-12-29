@@ -1,10 +1,11 @@
 // PLANNER-WIDGET. Corre en la app Scriptable del iPhone. El código que se pega ahí (ver codigo.ts)
 // baja este archivo cada vez, así que el widget se actualiza junto con el planner.
-import { anotar, completar, cuandoEs, planDe, tareas, type Fila } from './lista'
+import { anotar, atender, completar, cuandoEs, planDe, tareas, type Fila } from './lista'
+import type { Ultima } from '../reglas'
 import type { Ocurrencia, Planner } from '../datos'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-declare const Request: any, FileManager: any, ListWidget: any, Font: any, Color: any, LinearGradient: any, Point: any, Alert: any, URLScheme: any, Script: any, App: any, UUID: any, config: any, args: any
+declare const Request: any, FileManager: any, ListWidget: any, Font: any, Color: any, LinearGradient: any, Point: any, Alert: any, URLScheme: any, Script: any, App: any, UUID: any, Dictation: any, Speech: any, SFSymbol: any, Size: any, config: any, args: any
 
 declare const __VERSION__: string // la pone vite.config.ts
 
@@ -49,7 +50,9 @@ function dibujar(plan: Planner | undefined, problema: string) {
   const chico = familia === 'small', bloqueo = familia.startsWith('accessory')
   const texto = new Color('#eef1fa'), suave = new Color('#9aa6c0')
   const w = new ListWidget()
-  w.url = enlace({ accion: 'anotar' })
+  // Con “voz” en el parámetro del widget, tocarlo empieza a escuchar
+  const voz = /^\s*(?:voz|hablar)\s*$/i.test(args.widgetParameter ?? '')
+  w.url = enlace({ accion: voz ? 'hablar' : 'anotar' })
   w.refreshAfterDate = new Date(Date.now() + 15 * 60_000)
   const lista = plan ? tareas(plan) : []
   const poner = (donde: any, t: string, tamaño: number, color: any, fuerte = false) => {
@@ -79,7 +82,22 @@ function dibujar(plan: Planner | undefined, problema: string) {
   arriba.centerAlignContent()
   poner(arriba, 'Mis tareas', chico ? 16 : 18, texto, true)
   arriba.addSpacer()
-  poner(arriba, '+', chico ? 20 : 24, new Color('#8aa2ff'), true)
+  const celeste = new Color('#8aa2ff')
+  if (voz || !chico) {
+    const boton = arriba.addStack()
+    boton.setPadding(4, 8, 4, chico ? 0 : 14)
+    boton.url = enlace({ accion: 'hablar' })
+    try {
+      const icono = boton.addImage(SFSymbol.named('mic.fill').image)
+      icono.imageSize = new Size(chico ? 15 : 19, chico ? 17 : 21)
+      icono.tintColor = celeste
+    } catch { poner(boton, '🎤', chico ? 14 : 17, celeste) }
+  }
+  if (!voz || !chico) {
+    const boton = arriba.addStack()
+    boton.url = enlace({ accion: 'anotar' })
+    poner(boton, '+', chico ? 20 : 24, celeste, true)
+  }
   w.addSpacer(chico ? 5 : 8)
 
   const entran = familia === 'large' ? 11 : 4
@@ -128,6 +146,60 @@ async function marcarHecha(c: Conexion) {
   if (n >= 0) await llamar(c, 'widget_guardar', { p_cambios: completar(plan, lista[n]) })
 }
 
+/** El dictado es el del iPhone: muestra lo que entiende y termina al tocar Done. */
+async function escuchar() {
+  const empezo = Date.now()
+  try { return String(await Dictation.start('es') ?? '').trim() } catch (e) {
+    // Si falla en el acto es que no pudo empezar, no que se canceló: se prueba con el idioma del iPhone
+    if (Date.now() - empezo > 1500) return ''
+    return String(await Dictation.start() ?? '').trim()
+  }
+}
+const decir = (texto: string) => { try { Speech.speak(texto) } catch { /* se lee en pantalla */ } }
+
+async function hablar(c: Conexion) {
+  let ultima: Ultima | undefined, dicho = '', corrige: string | undefined, repetir = false
+  for (;;) {
+    let mensaje: string, nueva: string | undefined, fallo = false
+    if (!repetir) {
+      try { dicho = await escuchar() } catch { return avisar('No pude escuchar', 'Fijate que Scriptable tenga permiso para el micrófono y el reconocimiento de voz en los Ajustes del iPhone.') }
+    }
+    repetir = false
+    if (!dicho) mensaje = 'No escuché nada.'
+    else try {
+      const r = atender(await traer(c), dicho, new Date(), ultima, corrige)
+      if (r.cambios.length) await llamar(c, 'widget_guardar', { p_cambios: r.cambios })
+      mensaje = r.texto
+      ultima = r.ultima
+      nueva = r.nueva
+      corrige = undefined
+      decir(mensaje)
+    } catch (e) { mensaje = explicar(e); fallo = true }
+    const a = new Alert()
+    a.title = dicho ? `“${dicho}”` : 'Hablar'
+    a.message = mensaje
+    const opciones: (() => Promise<unknown> | unknown)[] = []
+    const opcion = (texto: string, f: () => Promise<unknown> | unknown) => { a.addAction(texto); opciones.push(f) }
+    if (fallo) opcion('Probar de nuevo', () => { repetir = true })
+    opcion('Decir otra cosa', () => { corrige = undefined })
+    if (nueva) opcion('Corregir', async () => {
+      const b = new Alert()
+      b.title = 'Corregir'
+      b.addTextField('¿Qué querés hacer?', dicho)
+      b.addAction('Guardar')
+      b.addCancelAction('Dejarla así')
+      const n = await b.presentAlert(), texto = String(b.textFieldValue(0) ?? '').trim()
+      if (n < 0 || !texto) return true
+      dicho = texto
+      corrige = nueva
+      repetir = true
+    })
+    a.addCancelAction('Listo')
+    const n = await a.presentAlert()
+    if (n < 0 || await opciones[n]()) return
+  }
+}
+
 const renglones = 5
 
 async function preguntar(c: Conexion) {
@@ -139,19 +211,22 @@ async function preguntar(c: Conexion) {
     for (let i = 0; i < renglones; i++) a.addTextField(i ? 'Otra más (opcional)' : '¿Qué querés hacer?', escritos[i] ?? '')
     a.addAction('Guardar')
     a.addAction('Guardar y seguir anotando')
+    a.addAction('Decirlo con la voz')
     a.addAction('Marcar una como hecha')
     a.addCancelAction('Cancelar')
     const n = await a.presentAlert()
     if (n < 0) return
     escritos = Array.from({ length: renglones }, (_, i) => String(a.textFieldValue(i) ?? '').trim()).filter(Boolean)
     try {
-      if (n === 2) return await marcarHecha(c)
+      if (n === 3) return await marcarHecha(c)
+      if (n === 2 && !escritos.length) return await hablar(c)
       if (!escritos.length) { mensaje = 'Escribí algo para guardar.'; continue }
       // Si no hay internet para leer las categorías, tampoco se puede guardar: lo escrito se conserva
       const { cambios, dichos } = anotar(await traer(c), escritos)
       if (!dichos.length) { mensaje = 'Falta decir qué querés hacer.'; continue }
       await llamar(c, 'widget_guardar', { p_cambios: cambios })
       if (n === 0) return
+      if (n === 2) return await hablar(c)
       escritos = []
       titulo = dichos.length === 1 ? 'Guardada' : `${dichos.length} guardadas`
       mensaje = dichos.join('\n')
@@ -198,6 +273,7 @@ export async function correr(c: Conexion, revisar = true): Promise<void> {
       const plan = await traer(c), o = tareas(plan).find(x => x.actividad.id === id && x.fecha === (fecha ?? ''))
       if (o) await llamar(c, 'widget_guardar', { p_cambios: completar(plan, o) })
     } catch (e) { return avisar('No se marcó', explicar(e)) }
-  } else await preguntar(c)
+  } else if (accion === 'hablar') await hablar(c)
+  else await preguntar(c)
   if (accion) App.close() // vuelve a la pantalla de inicio
 }

@@ -29,10 +29,11 @@ type Props = {
   avisos: ReactNode
   seccion: Seccion
   ayuda: () => void
+  novedades: boolean
   setSeccion: (s: Seccion) => void
 }
 
-export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto, conGoogle, editar, categorias, cuenta, voz, avisos, ayuda, seccion, setSeccion }: Props) {
+export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto, conGoogle, editar, categorias, cuenta, voz, avisos, ayuda, novedades, seccion, setSeccion }: Props) {
   const estadoAvisos = useAvisos()
   const [fallo, setFallo] = useState(false)
   const [renombrando, setRenombrando] = useState(false)
@@ -61,7 +62,7 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
     <>
       <div className="-mx-4 mb-5 flex items-center border-b border-linea px-4 pb-2 md:hidden">
         <p className="mr-auto text-xl font-bold">Perfil & Ajustes</p>
-        <button onClick={ayuda} aria-label="Ayuda y tutorial" className="grid size-11 place-items-center text-suave"><Icono de="ayuda" className="size-6" /></button>
+        <button onClick={ayuda} aria-label={novedades ? 'Ayuda y tutorial, hay novedades' : 'Ayuda y tutorial'} className="relative grid size-11 place-items-center text-suave"><Icono de="ayuda" className="size-6" />{novedades && <span className="absolute top-2 right-2 size-2.5 rounded-full bg-acento" />}</button>
         <button onClick={() => setSeccion('aspecto')} aria-label="Ajustes de aspecto" className="-mr-2 grid size-11 place-items-center text-suave"><Icono de="rueda" className="size-6" /></button>
       </div>
       <header className="flex items-center gap-5">

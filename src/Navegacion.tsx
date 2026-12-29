@@ -20,12 +20,13 @@ type Props = {
   nueva: () => void
   hablar: () => void
   ayuda: () => void
+  novedades: boolean // hay pasos del tutorial que no vio
   pie?: { texto: string; bien: boolean }
   cuentas: Partial<Record<Vista, number>> // lo que falta hacer en cada pantalla
 }
 
 /** Barra lateral en PC, barra inferior en celular. La marca se desliza hasta la pantalla elegida. */
-export default function Navegacion({ vista, ir, nueva, hablar, ayuda, pie, cuentas }: Props) {
+export default function Navegacion({ vista, ir, nueva, hablar, ayuda, novedades, pie, cuentas }: Props) {
   const suave = ['calendario', 'progreso', 'perfil'].includes(vista)
   return (
     <nav style={{ '--i': vistas.indexOf(vista) } as React.CSSProperties}
@@ -62,6 +63,7 @@ export default function Navegacion({ vista, ir, nueva, hablar, ayuda, pie, cuent
         className="mx-auto mt-auto mb-4 hidden size-12 place-items-center rounded-full border border-marca text-acento shadow-[0_0_18px_-4px_var(--color-marca)] hover:bg-marca/20 md:grid"><Microfono /></button>
       <button data-guia="ayuda" onClick={ayuda} title="Ayuda (?)" className="mx-3.5 mb-3 hidden min-h-9 items-center gap-2.5 rounded-xl px-3 text-sm text-suave hover:bg-ficha hover:text-texto md:flex">
         <span aria-hidden="true" className="grid size-4.5 place-items-center rounded-full border-2 border-current text-[0.65rem] font-bold">?</span>Ayuda y tutorial
+        {novedades && <span className="ml-auto size-2.5 rounded-full bg-acento"><span className="sr-only">, hay novedades</span></span>}
       </button>
       {pie && (
         <p className="hidden items-center gap-2 border-t border-linea px-4 py-3.5 text-xs text-suave md:flex">

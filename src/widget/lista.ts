@@ -1,3 +1,4 @@
+import { pideTutorial, responder, type Ultima } from '../reglas'
 import { bandeja, clave, crear, delDia, hacerHoy, marcar, nombreDia, sumarDias, textoDias, type Ocurrencia, type Planner } from '../datos'
 import { interpretar } from '../frase'
 import { aplanar, armar } from '../sincronizar'
@@ -45,6 +46,32 @@ export function anotar(p: Planner, textos: string[], ahora = new Date()) {
     q = { ...q, actividades: q.actividades.map((a, n) => n === q.actividades.length - 1 ? { ...a, orden: ahora.getTime() - i } : a) }
   })
   return { cambios: cambios(p, q), dichos }
+}
+
+/**
+ * Un pedido hablado, con las mismas reglas que el asistente de la app. La clave del widget no
+ * permite borrar, y desde acá tampoco llega a Groq ni a las pantallas: eso se manda al planner.
+ * `corrige` es la actividad que se acaba de anotar mal: se reescribe en vez de sumar otra.
+ */
+export function atender(p: Planner, dicho: string, ahora = new Date(), ultima?: Ultima, corrige?: string) {
+  const nada = (texto: string) => ({ texto, cambios: [] as Fila[], ultima, nueva: undefined as string | undefined })
+  if (pideTutorial(dicho)) return nada('El tutorial está en el planner, en Ayuda.')
+  const base = corrige ? { ...p, actividades: p.actividades.filter(a => a.id !== corrige) } : p
+  const r = responder(dicho, base, ahora, clave(ahora), '', ultima)
+  if (r.vista) return nada('Las pantallas se ven abriendo el planner.')
+  if (r.deshacer) return nada('Para deshacer, abrí el planner.')
+  if (r.dudosa && /^Eso todavía/.test(r.texto)) return nada('Eso no lo sé responder desde acá. Preguntáselo al asistente del planner.')
+  // El widget solo recibe los últimos días, así que no puede contar rachas
+  if (!r.cambio) return { ...nada(r.texto.replace(/ Llevás .*$/, '')), ultima: r.ultima ?? ultima }
+  const q = r.cambio(base), quedan = aplanar(q)
+  if (Object.keys(aplanar(base)).some(k => !(k in quedan))) return nada('Para borrar, abrí el planner.')
+  let nuevos = cambios(base, q)
+  const creadas = q.actividades.filter(a => !base.actividades.some(b => b.id === a.id))
+  if (corrige) {
+    if (creadas.length !== 1 || nuevos.length !== 1) return nada('Escribí solo la tarea, con su día y hora si tiene.')
+    nuevos = [{ clave: `actividad|${corrige}`, datos: { ...creadas[0], id: corrige } }]
+  }
+  return { texto: r.texto, cambios: nuevos, ultima: r.ultima ?? ultima, nueva: corrige ?? (creadas.length === 1 && nuevos.length === 1 ? creadas[0].id : undefined) }
 }
 
 export const completar = (p: Planner, o: Ocurrencia, ahora = new Date()) =>

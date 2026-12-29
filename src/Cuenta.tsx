@@ -47,7 +47,7 @@ export default function Cuenta({ plan, nube, entrar, reemplazar }: Props) {
       {nube.disponible && (
         <>
           <h2 className="mt-8 mb-3 text-lg font-bold">Cuenta</h2>
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
+          <div data-guia="cuenta" className="flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
             {nube.sesion ? (
               <>
                 <div className="mr-auto min-w-0">

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { limpiar, pideTutorial, responder, saludo } from './asistente'
+import { limpiar, pideTutorial, responder, saludo } from './reglas'
 import { bandeja, crear, delDia, plannerInicial, type Planner } from './datos'
 
 const hoy = '2026-12-29', ahora = new Date(2026, 11, 29, 14, 0) // martes
