@@ -46,13 +46,17 @@ const nube = (c: Conexion) => {
     },
   }
 }
-const ultimas = (): Fila[] => fm.fileExists(copia) ? JSON.parse(fm.readString(copia)) : []
+/** Si el archivo todavía no existe, Scriptable devuelve null sin avisar. Uno a medio escribir tampoco sirve. */
+const leido = (archivo: string) => { try { return JSON.parse(fm.readString(archivo)) } catch { /* como si no estuviera */ } }
+const ultimas = (): Fila[] => leido(copia) ?? []
 
 const porDia = (calendarios: Leido[]): Eventos => { const dias = repartir(calendarios); return f => dias.get(f) ?? [] }
-const sabidos = (): { cuando: number; calendarios: Leido[] } => { try { return JSON.parse(fm.readString(copiaGoogle)) } catch { return { cuando: 0, calendarios: [] } } }
+const sabidos = (): { cuando: number; calendarios: Leido[] } => leido(copiaGoogle) ?? { cuando: 0, calendarios: [] }
 
-/** Lo de Google Calendar, con la misma clave. Si no responde sirve lo último que se supo: nunca frena las tareas. */
-async function agenda(c: Conexion, ya = false): Promise<Eventos> {
+/** Lo de Google Calendar. Pase lo que pase con eso, las tareas se tienen que ver. */
+const agenda = (c: Conexion, ya = false) => pedirAgenda(c, ya).catch(() => porDia([]))
+/** Se pide con la misma clave. Si no responde sirve lo último que se supo. */
+async function pedirAgenda(c: Conexion, ya: boolean): Promise<Eventos> {
   const antes = sabidos()
   // Sin calendarios conectados alcanza con preguntar cada una hora
   if (ya || Date.now() - antes.cuando > (antes.calendarios.length ? 15 : 60) * 60_000) try {
