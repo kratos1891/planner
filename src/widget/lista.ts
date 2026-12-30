@@ -110,7 +110,7 @@ export function anotar(p: Planner, textos: string[], ahora = new Date()) {
  * permite borrar, y desde acá tampoco llega a Groq ni a las pantallas: eso se manda al planner.
  */
 export function atender(p: Planner, dicho: string, ahora = new Date(), ultima?: Ultima, eventos?: Eventos) {
-  const nada = (texto: string) => ({ texto, cambios: [] as Fila[], ultima, nueva: undefined as string | undefined })
+  const nada = (texto: string) => ({ texto, cambios: [] as Fila[], ultima, nueva: undefined as string | undefined, duda: false })
   if (pideTutorial(dicho)) return nada('El tutorial está en el planner, en Ayuda.')
   const r = responder(dicho, p, ahora, clave(ahora), '', ultima, eventos)
   // Al widget le llegan solo las actividades: del sueño, las comidas y lo demás no sabe nada
@@ -123,7 +123,8 @@ export function atender(p: Planner, dicho: string, ahora = new Date(), ultima?: 
   const q = r.cambio(p), quedan = aplanar(q)
   if (Object.keys(aplanar(p)).some(k => !(k in quedan))) return nada('Para borrar, abrí el planner.')
   const nuevos = cambios(p, q), creadas = q.actividades.filter(a => !p.actividades.some(b => b.id === a.id))
-  return { texto: r.texto, cambios: nuevos, ultima: r.ultima ?? ultima, nueva: creadas.length === 1 && nuevos.length === 1 ? creadas[0].id : undefined }
+  // `duda`: no dijo cuándo ni pidió anotar. Puede ser una tarea suelta, o algo que el dictado oyó mal
+  return { texto: r.texto, cambios: nuevos, ultima: r.ultima ?? ultima, nueva: creadas.length === 1 && nuevos.length === 1 ? creadas[0].id : undefined, duda: !!r.dudosa && creadas.length > 0 }
 }
 
 export const completar = (p: Planner, o: Ocurrencia, ahora = new Date()) =>

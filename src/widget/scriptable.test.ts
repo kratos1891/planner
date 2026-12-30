@@ -77,3 +77,38 @@ test.each(['', '{"cuando":', 'null'])('un archivo guardado que quedó en %j no f
   await enLista()
   expect(vistos.filter(t => t.startsWith('Pagar la luz')).length).toBe(2)
 })
+
+// Hablarle: lo que no dice cuándo se muestra antes de anotarlo
+const hablar = async (dicho: string, contesta: { boton: number; texto?: string }) => {
+  const avisos: string[] = [], pedidos: unknown[] = []
+  vi.stubGlobal('Dictation', { start: async () => dicho })
+  vi.stubGlobal('Alert', class {
+    textos: string[] = []
+    title = ''
+    addTextField(_: string, t = '') { this.textos.push(t) }
+    addAction() { /* nada */ }
+    addDestructiveAction() { /* nada */ }
+    addCancelAction() { /* nada */ }
+    async presentAlert() { avisos.push(this.title, ...this.textos); return contesta.boton }
+    textFieldValue(i: number) { return contesta.texto ?? this.textos[i] }
+  })
+  vi.stubGlobal('Request', class extends Pedido {
+    body = ''
+    async loadString() { if (this.url.endsWith('widget_guardar')) pedidos.push(...JSON.parse(this.body).p_cambios); return super.loadString() }
+  })
+  vi.stubGlobal('args', { queryParameters: { accion: 'hablar' }, widgetParameter: null })
+  vi.stubGlobal('config', {})
+  try { await correr(conexion, false) } finally {
+    vi.stubGlobal('Alert', pieza()); vi.stubGlobal('Request', Pedido); vi.stubGlobal('args', { queryParameters: {}, widgetParameter: null })
+  }
+  return { avisos, guardado: pedidos.map(p => (p as { datos?: { titulo?: string } }).datos?.titulo) }
+}
+test('lo dictado sin día ni hora se confirma, y se puede corregir', async () => {
+  expect(await hablar('yo no veo', { boton: 0, texto: 'comprar pan mañana' })).toEqual({ avisos: ['¿Lo anoto así?', 'yo no veo'], guardado: ['Comprar pan'] })
+})
+test('si contesta que no, no se anota', async () => {
+  expect((await hablar('yo no veo', { boton: -1 })).guardado).toEqual([])
+})
+test('lo que dice cuándo se anota sin preguntar', async () => {
+  expect(await hablar('dentista mañana a las 5', { boton: -1 })).toEqual({ avisos: [], guardado: ['Dentista'] })
+})

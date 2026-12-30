@@ -131,7 +131,7 @@ function deComidas(n: string, t: string, p: Planner, hoy: string, conSigno: bool
   }
 }
 
-const LISTA_COMPRAS = '(?:(?:la|mi) lista(?: de(?:l)? (?:las )?(?:compras|super(?:mercado)?))|(?:las|mis) compras|(?:el |la )?lista del super|(?:la )?lista de compras)'
+const LISTA_COMPRAS = '(?:(?:la|mi) lista(?: de(?:l)? (?:las )?(?:compras|super(?:mercado)?))|(?:las|mis) compras|(?:la )?lista (?:del?|para el) super(?:mercado)?|(?:la )?lista de compras)'
 function deListas(n: string, t: string, p: Planner, hoy: string): Respuesta | undefined {
   const propias = menuDe(p).filter(a => esPropio(a.id)).flatMap(a => (a.fichas ?? []).filter(f => f.tipo === 'lista'))
   const enTexto = (rs: { texto: string }[], que: string) => rs.length ? `${mayuscula(que)}: ${lista(rs.map(r => r.texto.toLowerCase()), 12)}.` : `No falta nada en ${que}.`
@@ -141,7 +141,7 @@ function deListas(n: string, t: string, p: Planner, hoy: string): Respuesta | un
     return faltan.length ? { texto: `Sumé ${faltan.length} cosas a las compras.`, cambio: q => anotarCompras(q, faltan), aviso: 'Sumado a las compras' } : { texto: 'No falta sumar nada de lo planeado.' }
   }
   const nombres = propias.map(f => simple(f.nombre).replace(/[^a-z0-9 ]/g, '').trim()).filter(Boolean), donde = [LISTA_COMPRAS, ...nombres.map(x => `(?:la lista (?:de )?)?${x}`)].join('|')
-  const suma = new RegExp(`^(?:agrega|suma|anota|pone|pon|apunta|mete)(?:me|le)? (.+?) (?:a|en) (${donde})$`).exec(n)
+  const suma = new RegExp(`^(?:(?:agrega|suma|anota|pone|pon|apunta|mete)(?:me|le)?|(?:agregar|sumar|anotar|poner|apuntar|meter)) (.+?) (?:a|en) (${donde})$`).exec(n)
   const saca = new RegExp(`^(?:saca|tacha|tilda|quita|marca)(?:me)? (.+?) (?:de|en) (${donde})$`).exec(n)
   const dicho = suma ?? saca
   if (!dicho) return

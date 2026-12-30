@@ -52,6 +52,8 @@ export function saludo(p: Planner, ahora: Date, hoy: string, nombre: string, eve
 /** Pasa a cifras los números dichos con palabras y saca los signos que agrega el dictado. */
 export function limpiar(texto: string) {
   let t = texto.replace(/\b([ap])\. ?m\.?/gi, '$1m').replace(/[¿?¡!"“”]/g, '').replace(/(\d)\.(\d{2})\b/g, '$1:$2').replace(/\.(\s|$)/g, '$1').replace(/\s+/g, ' ').trim()
+  // Muletillas del principio. "Este" y "a ver" solo con una pausa: "este viernes", "a ver la peli"
+  for (let antes = ''; antes !== t;) t = (antes = t).replace(/^(?:(?:e+h+|e+m+|m{2,}|a+h+)\b[\s,.…]*|(?:este|esto|a ver|bueno|o sea|ta|dale|che|nada)\s*[,…][\s,.…]*)(?=\S)/i, '')
   const cambiar = (patron: string, f: (m: RegExpExecArray) => string) => {
     let n = simple(t), desde = 0
     for (;;) {
@@ -113,7 +115,7 @@ const infinitivos = (v: string) => new RegExp(`^(?:${v})r${sufijo}\\b`)
 const AGREGAR = 'agrega|anota|agenda|recorda|recuerda|crea|suma|apunta|programa|carga|pone|pon|anadi|anade|registra'
 const MOVER = 'pasa|move|mueve|cambia|reprograma|posterga|corre|adelanta'
 const BORRAR = 'borra|elimina|cancela|saca|quita'
-const MARCAR = 'marca|tilda|completa|termina'
+const MARCAR = 'marca|tilda|tacha|completa|termina'
 /** Pedidos de ver el recorrido, no de una actividad que se llame así. */
 export const pideTutorial = (dicho: string) =>
   /^(?:(?:abri|abre|mostra|muestra|ver|quiero ver|hace|haceme|empeza|inicia|pone)(?:me)?\s+)?(?:el |la |un |una )?(?:tutorial|recorrido|guia|ayuda)(?: guiad[oa]| de la app| de uso)?$/.test(simple(dicho).replace(/[^a-z\s]/g, '').trim())
@@ -141,6 +143,22 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
     return true
   }
   while (comer(/^(?:che|hola|ey|oye|planner|por favor|bueno|dale)\b(?=.*\w.*$)[\s,]+/)) { /* saludos antes del pedido */ }
+  // "marcar como hecha la luz", "borrar dentista", "mover el médico al jueves": dicho en infinitivo es una orden solo si
+  // nombra algo que ya está. Si no, es algo para hacer: "cambiar la lámpara mañana". Por eso faltan "sacar" y "terminar"
+  const orden = /^(marca|tilda|tacha|completa|borra|elimina|move|cambia|pasa|reprograma|posterga)r(?:me|l[aeo]s?)?\s+(?=\S)/.exec(n)
+  if (orden) {
+    const queda = t.slice(orden[0].length), como = /^(?:como\s+)?(hech[oa]s?|list[oa]s?|completad[oa]s?|terminad[oa]s?)\s+(?=\S)/i.exec(queda)
+    const cual = simple(como ? queda.slice(como[0].length) : queda), dicha = interpretar(`x ${cual}`, hoy, []).titulo.replace(/^x\s*/i, '')
+    const o = buscar(p, dicha, hoy), suyas = o && fichas(o.titulo)
+    if (como || /\bcomo\s+(?:hech|list|complet|terminad)\S*$/.test(cual) || (suyas && fichas(dicha).filter(x => !/^hech|^list/.test(x)).every(x => suyas.some(y => parecida(x, y)))))
+      return responder(`${orden[1]} ${como ? `${queda.slice(como[0].length)} como hecha` : queda}`, p, ahora, hoy, nombre, ultima, deGoogle)
+  }
+  // "servidor listo", "dentista hecho"
+  const terminada = /^(.+?)\s+(?:ya\s+)?(?:esta\s+)?(?:list[oa]|hech[oa]|terminad[oa]|completad[oa])$/.exec(n)
+  if (terminada && !conSigno && !/^(?:ya|no|marca|tilda|tacha|que|anota|agrega)\b/.test(n)) {
+    const o = buscar(p, terminada[1], hoy)
+    if (o && fichas(terminada[1]).every(x => fichas(o.titulo).some(y => parecida(x, y)))) return responder(`marca ${t.slice(0, terminada[1].length)} como hecha`, p, ahora, hoy, nombre, ultima, deGoogle)
+  }
   const cortes = comer(/^(?:me |te )?(?:podes|podrias|puedes|quiero|quisiera|necesito)\s+(?=\w+r(?:me|la|lo|las|los)?\b)/)
   const pide = (v: string) => comer(verbos(v)) || (cortes && comer(infinitivos(v)))
   const fechaDe = (s: string) => interpretar(`x ${s}`, hoy, []).fecha

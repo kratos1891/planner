@@ -362,6 +362,8 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[],
       r.fecha = enPuesto(numeroPuesto(g.o!), g.d![0] === 'f' ? 6 : numeroDia(g.d!), g.q ? mesHoy % 12 : g.mes ? numeroMes(g.mes) : undefined)
     })
     || sacar(`${PRE}${SEM}(?<![\\w:/]|\\bal )${ORD}\\s+(?:del? )?(?:mes de )?(?<mes>${MES})(?:\\s+(?:del? )?(?<a>\\d{4}))?\\b`, (_, g) => armar(deOrden(g.d!), numeroMes(g.mes!), g.a))
+    // "marzo 17", "en marzo el 17"
+    || sacar(`\\b(?:(?:en|para|de) )?(?<mes>${MES}),?\\s+(?:el\\s+)?(?:dia\\s+)?${ORD}(?!\\w|\\s*(?:[:/%.]\\d|${HS}))(?=\\s*(?:$|,|(?<=^\\s*${MES} \\S+\\s*)\\S(?!\\S*s\\b)|a las?\\b|al mediodia\\b|(?:de|del) \\d))(?:\\s+(?:del? )(?<a>\\d{4}))?`, (_, g) => armar(deOrden(g.d!), numeroMes(g.mes!), g.a))
     || sacar(`${PRE}${SEM}(?<![\\w:/])(?<d>\\d{1,2})/(?<mes>\\d{1,2})(?:/(?<a>\\d{4}|\\d{2}))?(?![\\w/])`, (_, g) => armar(Number(g.d), Number(g.mes) - 1, g.a))
     || sacar(`${PRE}${SEM}(?<![\\w:/-])(?<d>\\d{1,2})-(?<mes>\\d{1,2})(?:-(?<a>\\d{4}|\\d{2}))?(?![\\w-])`, (m, g) =>
       // "5-2" puede ser un resultado: hace falta algo más que diga que es una fecha
@@ -405,6 +407,9 @@ export function interpretar(texto: string, hoy: string, categorias: Categoria[],
     const f = aFecha(r.fecha), d = nombresDia[f.getDay()]
     sacar(`${PRE}\\b${d}(?:\\s+(?:el\\s+)?${f.getDate()}\\b(?!\\s*[:/]))?(?:\\s+de\\s+${meses[f.getMonth()]}\\b)?`, () => {})
   }
+
+  // El mes dicho de nuevo, suelto al final: "dermatóloga marzo, el 17 de marzo"
+  if (r.fecha && !seRepite(r)) sacar(`(?<=\\S.*)(?:\\b(?:en|de|para) )?\\b${meses[aFecha(r.fecha).getMonth()]}\\s*[,.]?\\s*$`, () => {})
 
   // "a la noche a las 9": la parte del día aclara la hora
   if (suelta) {

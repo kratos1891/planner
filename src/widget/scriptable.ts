@@ -177,11 +177,19 @@ const explicar = (e: unknown) => (e as Error).message === 'anulada'
 /** El dictado es el del iPhone: muestra lo que entiende y termina al tocar Done. */
 async function escuchar() {
   const empezo = Date.now()
-  try { return String(await Dictation.start('es') ?? '').trim() } catch (e) {
-    // Si falla en el acto es que no pudo empezar, no que se canceló: se prueba con el idioma del iPhone
-    if (Date.now() - empezo > 1500) return ''
-    return String(await Dictation.start() ?? '').trim()
-  }
+  // Primero el español de América. Si falla en el acto es que no pudo empezar, no que se canceló: se prueba con otro
+  for (const idioma of ['es-419', 'es']) try { return String(await Dictation.start(idioma) ?? '').trim() } catch { if (Date.now() - empezo > 1500) return '' }
+  return String(await Dictation.start() ?? '').trim()
+}
+/** Muestra lo que se oyó, para corregirlo. Sin respuesta, no se anota nada. */
+async function confirmar(dicho: string): Promise<string | undefined> {
+  const a = new Alert()
+  a.title = '¿Lo anoto así?'
+  a.message = 'Si oí mal, corregilo acá. También podés sumarle cuándo: “mañana a las 6”.'
+  a.addTextField('Qué anoto', dicho)
+  a.addAction('Anotar')
+  a.addCancelAction('No anotar')
+  return await a.presentAlert() < 0 ? undefined : String(a.textFieldValue(0) ?? '').trim() || undefined
 }
 const decir = (texto: string) => { try { Speech.speak(texto) } catch { /* se lee en pantalla */ } }
 
@@ -195,7 +203,12 @@ async function dictar(c: Conexion, ultima?: Ultima): Promise<{ aviso: Aviso; ult
   if (!dicho) return { aviso: { texto: 'No escuché nada.' }, ultima }
   try {
     const { traer, guardar } = nube(c), [plan, eventos] = await Promise.all([traer(), agenda(c)])
-    const r = atender(plan, dicho, new Date(), ultima, eventos)
+    let r = atender(plan, dicho, new Date(), ultima, eventos)
+    if (r.duda) {
+      const bien = await confirmar(dicho)
+      if (!bien) return { aviso: { texto: 'No anoté nada.' }, ultima }
+      r = atender(plan, dicho = bien, new Date(), ultima, eventos)
+    }
     if (r.cambios.length) await guardar(r.cambios)
     decir(r.texto)
     return { aviso: { texto: r.texto, nueva: r.nueva }, ultima: r.ultima }

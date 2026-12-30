@@ -36,10 +36,12 @@ export async function revisarGroq() {
   }
   oyentes.forEach(f => f())
 }
-async function transcribirConGroq(audio: Blob) {
+async function transcribirConGroq(audio: Blob, pista: string): Promise<Oido> {
   const f = new FormData()
+  if (pista) f.append('pista', pista)
   f.append('audio', audio, audio.type.includes('mp4') ? 'voz.mp4' : 'voz.webm')
-  return String((await pedirAsistente(f))?.texto ?? '')
+  const r = await pedirAsistente(f)
+  return { texto: String(r?.texto ?? ''), seguro: r?.seguro !== false }
 }
 
 // ---- Voice Studio ----
@@ -165,7 +167,8 @@ export async function decir(texto: string, esperando: () => void, empezar: () =>
 
 type Reconocedor = {
   lang: string; interimResults: boolean; start(): void; stop(): void; abort(): void
-  onresult: ((e: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null
+  onstart: (() => void) | null
+  onresult: ((e: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string; confidence: number } }> }) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
 }
@@ -175,80 +178,90 @@ const Reconocimiento = () => {
 }
 export const puedeEscuchar = () => !!Reconocimiento() || ((!!ajustes.studio || conGroq()) && !!navigator.mediaDevices)
 
-export type Escucha = { texto: Promise<string>; terminar: () => void; cancelar: () => void }
-type AlOir = { parcial: (t: string) => void; pensando: () => void }
+/** `seguro`: si se entendió bien. Si no, conviene mostrarlo antes de hacer nada. */
+export type Oido = { texto: string; seguro: boolean }
+export type Escucha = { oido: Promise<Oido>; terminar: () => void; cancelar: () => void }
+/** `listo`: el micrófono ya está grabando. Lo que se diga antes se pierde. */
+type AlOir = { pista: string; listo: () => void; parcial: (t: string) => void; pensando: () => void }
 
 export const escuchar = (al: AlOir): Escucha => (ajustes.studio || conGroq()) && navigator.mediaDevices ? grabar(al) : reconocer(al)
 
-function reconocer({ parcial }: AlOir): Escucha {
+function reconocer({ parcial, listo: empezo }: AlOir): Escucha {
   const R = Reconocimiento()
-  if (!R) return { texto: Promise.reject(new Error('sin-soporte')), terminar: () => {}, cancelar: () => {} }
+  if (!R) return { oido: Promise.reject(new Error('sin-soporte')), terminar: () => {}, cancelar: () => {} }
   const r = new R()
   r.lang = 'es-UY'
   r.interimResults = true
-  let oido = '', cancelado = false
-  const texto = new Promise<string>((listo, fallo) => {
+  let texto = '', confianza = 1, cancelado = false
+  const oido = new Promise<Oido>((listo, fallo) => {
+    r.onstart = empezo
     r.onresult = e => {
-      oido = Array.from(e.results, x => x[0].transcript).join('')
-      parcial(oido)
+      const trozos = Array.from(e.results, x => x[0])
+      texto = trozos.map(x => x.transcript).join('')
+      confianza = Math.min(...trozos.map(x => x.confidence || 1)) // cero es que no lo dice
+      parcial(texto)
     }
     r.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') fallo(new Error(e.error)) }
-    r.onend = () => listo(cancelado ? '' : oido)
+    r.onend = () => listo({ texto: cancelado ? '' : texto, seguro: confianza > 0.6 })
     try { r.start() } catch (e) { fallo(e) }
   })
-  return { texto, terminar: () => r.stop(), cancelar: () => { cancelado = true; r.abort() } }
+  return { oido, terminar: () => r.stop(), cancelar: () => { cancelado = true; r.abort() } }
 }
 
 /** Con Voice Studio el audio no sale de la PC; si no responde, o no está, lo pasa a texto Groq. */
-async function aTexto(audio: Blob) {
-  if (!ajustes.studio) return transcribirConGroq(audio)
-  try { return await transcribir(audio) } catch (e) {
+async function aTexto(audio: Blob, pista: string): Promise<Oido> {
+  if (!ajustes.studio) return transcribirConGroq(audio, pista)
+  try { return { texto: await transcribir(audio), seguro: true } } catch (e) {
     if (!conGroq()) throw e
     console.warn('Voice Studio no transcribió; lo hace Groq', e)
-    return transcribirConGroq(audio)
+    return transcribirConGroq(audio, pista)
   }
 }
 
 /** Graba hasta que se hace silencio y lo pasa a texto. */
-function grabar({ pensando }: AlOir): Escucha {
+function grabar({ pista, listo, pensando }: AlOir): Escucha {
   let cortar = () => {}, cancelado = false, pedido = false
   const terminar = () => { pedido = true; cortar() }
+  const nada: Oido = { texto: '', seguro: true }
   const tarea = async () => {
-    const micro = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+    const micro = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
     const contexto = new AudioContext()
     let reloj = 0
     try {
-      if (cancelado) return ''
+      if (cancelado) return nada
       const medidor = contexto.createAnalyser()
       contexto.createMediaStreamSource(micro).connect(medidor)
       const onda = new Float32Array(medidor.fftSize)
       const tipo = ['audio/webm;codecs=opus', 'audio/mp4'].find(x => MediaRecorder.isTypeSupported(x))
-      const g = new MediaRecorder(micro, tipo ? { mimeType: tipo } : undefined)
+      const g = new MediaRecorder(micro, { ...(tipo && { mimeType: tipo }), audioBitsPerSecond: 64_000 })
       const partes: Blob[] = []
       g.ondataavailable = e => { partes.push(e.data) }
       const fin = new Promise<void>(r => { g.onstop = () => r() })
       cortar = () => { if (g.state !== 'inactive') g.stop() }
       g.start()
+      listo()
       const inicio = performance.now()
       let ruido = 0.01, habloA = 0
       reloj = window.setInterval(() => {
         medidor.getFloatTimeDomainData(onda)
         const nivel = Math.sqrt(onda.reduce((s, v) => s + v * v, 0) / onda.length)
         const t = performance.now()
-        if (t - inicio < 250) ruido = Math.min(0.03, Math.max(0.004, nivel)) // el ambiente, antes de que empiece a hablar
-        else if (nivel > ruido * 2.5 + 0.004) habloA = t
-        if ((habloA && t - habloA > 1300) || (!habloA && t - inicio > 7000) || t - inicio > 30_000) cortar()
+        // El ambiente es lo más bajo que se oye: baja enseguida y sube de a poco. Así, hablar de entrada no pasa por ruido
+        ruido = Math.min(0.03, Math.max(0.002, nivel < ruido ? nivel : ruido + (nivel - ruido) * 0.004))
+        if (nivel > ruido * 2.5 + 0.004) habloA = t
+        // Menos que esto corta a quien frena para pensar
+        if ((habloA && t - habloA > 1900) || (!habloA && t - inicio > 7000) || t - inicio > 30_000) cortar()
       }, 60)
       if (pedido) cortar()
       await fin
-      if (cancelado || (!habloA && !pedido)) return ''
+      if (cancelado || (!habloA && !pedido)) return nada
       pensando()
-      return await aTexto(new Blob(partes, { type: g.mimeType }))
+      return await aTexto(new Blob(partes, { type: g.mimeType }), pista)
     } finally {
       clearInterval(reloj)
       micro.getTracks().forEach(x => x.stop())
       void contexto.close()
     }
   }
-  return { texto: tarea(), terminar, cancelar: () => { cancelado = true; cortar() } }
+  return { oido: tarea(), terminar, cancelar: () => { cancelado = true; cortar() } }
 }

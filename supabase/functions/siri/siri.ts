@@ -66,7 +66,7 @@ export async function atender(req: Request): Promise<Response> {
     const plan = armar(Object.fromEntries(filas.map(f => [f.clave, f.datos])))
     const r = await atenderSiri({
       plan, dicho: dicho || 'qué tengo hoy', ahora, nombre: plan.perfil.nombre, eventos, memoria,
-      preguntar: permiso.length === 1 ? async p => (await conversar({ ...p, agenda: p.agenda.slice(0, 7000) })).dijo : undefined,
+      preguntar: permiso.length === 1 ? async p => (await conversar({ ...p, dictado: true, agenda: p.agenda.slice(0, 7000) })).dijo : undefined,
     })
     // Lo que se deshace no puede ser más grande que lo que entra en una fila
     const recuerdo = JSON.stringify(r.memoria.antes ?? []).length > 7000 ? { ...r.memoria, antes: undefined } : r.memoria
