@@ -16,10 +16,6 @@ type Pedido = {
 
 const rato = 10 * 60_000
 
-/** La clave del enlace no se guarda en ningún lado. En la cuenta queda esta fila, con su huella. */
-export const filaSiri = async (clave: string) =>
-  `siri|${Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(clave))), x => x.toString(16).padStart(2, '0')).join('')}`
-
 /**
  * Un pedido dicho a Siri, con las mismas reglas que el asistente de la app. Devuelve qué contestar y qué guardar;
  * con `datos` nulos la fila se borra. El enlace se puede escapar, así que no borra lo que ya estaba,
@@ -43,9 +39,9 @@ export async function atenderSiri({ plan: p, dicho, ahora, nombre, eventos, memo
   })
   const hacer = (texto: string, cambio: (q: Planner) => Planner, ultima?: Ultima) => {
     const q = cambio(p), quedan = aplanar(q), borradas = Object.keys(previas).filter(k => !(k in quedan))
-    if (borradas.some(k => k.startsWith('actividad|') && !reciente.creadas?.includes(k.slice(10)))) return decir('Para borrar, abrí el planner.')
+    if (borradas.some(k => k.startsWith('actividad|') ? !reciente.creadas?.includes(k.slice(10)) : !k.startsWith('registro|'))) return decir('Para borrar, abrí el planner.')
     const nuevas = q.actividades.filter(a => !p.actividades.some(b => b.id === a.id))
-    return decir(texto, [...cambios(p, q), ...borradas.map(k => ({ clave: k, datos: null }))],
+    return decir(texto, [...cambios(p, q, true), ...borradas.map(k => ({ clave: k, datos: null }))],
       ultima ?? (nuevas.length === 1 && !seRepite(nuevas[0]) ? { id: nuevas[0].id, fecha: nuevas[0].desde } : undefined), nuevas.map(a => a.id))
   }
 

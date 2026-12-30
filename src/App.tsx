@@ -7,29 +7,41 @@ import Categorias from './Categorias'
 import Cuenta, { textoEstado } from './Cuenta'
 import Entrada from './Entrada'
 import Asistente, { type Mando } from './Asistente'
+import AjustesAlarma from './AjustesAlarma'
 import AjustesVoz from './AjustesVoz'
+import Apartados from './Apartados'
 import Bandeja from './Bandeja'
 import Buscar from './Buscar'
 import CargaRapida from './CargaRapida'
 import Calendario from './Calendario'
+import Comidas from './Comidas'
+import Consejos from './Consejos'
+import Despertador from './Despertador'
+import Dormir from './Dormir'
 import Editor from './Editor'
+import Entrenar from './Entrenar'
 import VerEvento from './Evento'
+import Gimnasio from './Gimnasio'
 import Hoy from './Hoy'
 import Navegacion from './Navegacion'
 import PantallaPerfil, { type Seccion } from './PantallaPerfil'
 import Progreso from './Progreso'
+import Propio from './Propio'
+import { apartadosDe, inicioDe, menuDe, nombreDe } from './apartados'
+import { empezar, type Rutina } from './gimnasio'
+import { guardarEnCurso, useEnCurso } from './enCurso'
 import Semana, { textoDestino } from './Semana'
 import { sinFiltro, type Modo } from './Vistas'
 import { Icono } from './iconos'
 import Temporizador from './Temporizador'
-import { cambiar as guardar, useAlmacen } from './almacen'
+import { cambiar as guardar, leer, useAlmacen } from './almacen'
 import { conTransicion } from './movimiento'
 import { useAspecto } from './useAspecto'
 import AjustesAvisos from './AjustesAvisos'
 import { apagarAvisos, revisarAvisos } from './avisos'
 import { useGoogle } from './google'
 import { useNube } from './useNube'
-import { aFecha, alternar, bandeja, borrar, clave, crear, delDia, editar, hacerHoy, nombreDia, semanaDe, seRepite, textoPlan, vistas, type Datos, type Ocurrencia, type Planner, type Vista } from './datos'
+import { aFecha, alternar, bandeja, borrar, clave, crear, delDia, editar, hacerHoy, nombreDia, semanaDe, seRepite, textoPlan, type Datos, type Ocurrencia, type Pantalla, type Planner } from './datos'
 
 export default function App() {
   const { guardado, fallo } = useAlmacen()
@@ -39,7 +51,7 @@ export default function App() {
   const [modo, setModo] = useState<'dia' | 'semana'>('semana')
   const [filtro, setFiltro] = useState(sinFiltro)
   const [entrando, setEntrando] = useState(false)
-  const [vista, setVista] = useState<Vista>('hoy')
+  const [vista, setVista] = useState<Pantalla>(() => inicioDe(leer().plan))
   const [seccion, setSeccion] = useState<Seccion>('vos')
   const [ayuda, setAyuda] = useState<'menu' | 'bienvenida' | { tema?: string; inicio?: string }>()
   const [lado, setLado] = useState(1)
@@ -48,6 +60,8 @@ export default function App() {
   const [cargando, setCargando] = useState<{ fecha: string; hora?: string; texto?: string } | null>(null)
   const [buscando, setBuscando] = useState(false)
   const [evento, setEvento] = useState<Ocurrencia | null>(null)
+  const [entrenando, setEntrenando] = useState(false)
+  const enCurso = useEnCurso()
   const [enFoco, setEnFoco] = useState<Ocurrencia | null>(null)
   const [aviso, setAviso] = useState<{ texto: string; previo: Planner } | null>(null)
   const [ahora, setAhora] = useState(new Date())
@@ -80,9 +94,11 @@ export default function App() {
     setAviso(texto ? { texto, previo: plan } : null)
     guardar(g => ({ ...g, plan: f(g.plan) }))
   }
-  const ir = (v: Vista) => {
+  const menu = menuDe(plan), titulo = (v: Pantalla) => nombreDe(plan, v)
+  const ir = (v: Pantalla) => {
     if (v === vista) return
-    setLado(vistas.indexOf(v) > vistas.indexOf(vista) ? 1 : -1)
+    const orden = apartadosDe(plan).map(a => a.id)
+    setLado(orden.indexOf(v) > orden.indexOf(vista) ? 1 : -1)
     setVista(v)
     scrollTo(0, 0)
   }
@@ -90,6 +106,18 @@ export default function App() {
     if (m !== 'mes') setModo(m)
     ir(m === 'mes' ? 'calendario' : 'semana')
   }
+  const personalizar = () => { setSeccion('apartados'); ir('perfil') }
+  // Uno a medio hacer se sigue: no se pisa con otro
+  const entrenar = (r?: Rutina) => { if (!enCurso) guardarEnCurso(empezar(plan, r, new Date())); setEntrenando(true) }
+  const propio = apartadosDe(plan).find(a => a.id === vista && a.id.startsWith('mio-'))
+  // Si se borró desde otro dispositivo, no queda una pantalla en blanco. Uno recién creado tarda un instante en estar
+  const falta = vista.startsWith('mio-') && !propio
+  useEffect(() => {
+    if (!falta) return
+    const id = setTimeout(() => setVista('hoy'), 800)
+    return () => clearTimeout(id)
+  }, [falta])
+  const consejos = (tema: Pantalla, ejemplo: string) => <Consejos plan={plan} ahora={ahora} tema={tema} cambiar={cambiar} preguntar={t => asistente.current?.preguntar(t)} ejemplo={ejemplo} />
   const novedades = perfil.guiaVista && perfil.guiaEdicion < edicion
   const verAyuda = () => setAyuda('menu')
   const cerrarAyuda = () => {
@@ -145,7 +173,7 @@ export default function App() {
 
   return (
     <div className="min-h-dvh md:flex">
-      <Navegacion vista={vista} ir={ir} nueva={() => nueva()} buscar={() => setBuscando(true)} hablar={() => asistente.current?.hablar()} ayuda={verAyuda} novedades={novedades}
+      <Navegacion menu={menu} vista={vista} ir={ir} personalizar={personalizar} nueva={() => nueva()} buscar={() => setBuscando(true)} hablar={() => asistente.current?.hablar()} ayuda={verAyuda} novedades={novedades}
         cuentas={{ hoy: faltan([hoy]), semana: faltan(semanaDe(hoy)), bandeja: bandeja(plan).length }}
         pie={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} />
 
@@ -159,22 +187,28 @@ export default function App() {
         )}
         {nube.volvio && (
           <div role="status" className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-panel p-4">
-            <p className="min-w-0 flex-1 basis-64">Volviste a tiempo: tu cuenta ya no se va a borrar. Los avisos, el widget, Siri y el enlace del calendario quedaron desconectados; se activan de nuevo en Perfil.</p>
+            <p className="min-w-0 flex-1 basis-64">Volviste a tiempo: tu cuenta ya no se va a borrar. Los avisos, el widget, Siri, la alarma y el enlace del calendario quedaron desconectados; se activan de nuevo en Perfil.</p>
             <button onClick={nube.cerrarVolvio} className="boton">Entendido</button>
           </div>
         )}
         <div key={vista} className="pantalla" style={{ '--lado': lado } as React.CSSProperties}>
-        {vista === 'hoy' && <Hoy eventos={google.eventos(hoy)} buscar={() => setBuscando(true)} ayuda={verAyuda} novedades={novedades} verAvisos={() => { setSeccion('avisos'); ir('perfil') }} avatarChico={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-9 text-lg" />} verDia={f => { setDia(aFecha(f)); elegir('dia') }} plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
+        {vista === 'hoy' && <Hoy entrenar={entrenar} eventos={google.eventos(hoy)} buscar={() => setBuscando(true)} ayuda={verAyuda} novedades={novedades} verAvisos={() => { setSeccion('avisos'); ir('perfil') }} avatarChico={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-9 text-lg" />} verDia={f => { setDia(aFecha(f)); elegir('dia') }} plan={plan} ahora={ahora} nombre={nombre} ir={ir} preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()}
           avatar={<Avatar perfil={perfil} nombre={nombre} foto={nube.foto} className="size-16 text-3xl shadow-[0_0_26px_-4px_var(--color-marca)]" />} cambiar={cambiar} nueva={nueva} abrir={abrir} enfocar={setEnFoco} />}
-        {vista === 'semana' && <Semana modo={modo} elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} eventos={google.eventos} google={google.hay} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
+        {vista === 'semana' && <Semana titulo={titulo('semana')} modo={modo} elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} eventos={google.eventos} google={google.hay} ahora={ahora} dia={dia} setDia={setDia} nueva={nueva} abrir={abrir}
           mover={(o, d) => cambiar(p => editar(p, o, { ...o, fecha: d.fecha, hora: d.hora, minutos: d.minutos }, 'dia'),
             `${seRepite(o.actividad) ? 'Solo esta vez: ' : ''}${textoDestino(d)}`)} />}
-        {vista === 'bandeja' && <Bandeja plan={plan} ahora={ahora} cambiar={cambiar} agregar={agregar} abrir={abrir} verSemana={() => elegir('semana')}
+        {vista === 'bandeja' && <Bandeja titulo={titulo('bandeja')} plan={plan} ahora={ahora} cambiar={cambiar} agregar={agregar} abrir={abrir} verSemana={() => elegir('semana')}
           preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()} />}
         {vista === 'calendario' && <Calendario elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} eventos={google.eventos} google={google.hay} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
-        {vista === 'progreso' && <Progreso plan={plan} hoy={hoy} cambiar={cambiar} />}
+        {vista === 'progreso' && <Progreso titulo={titulo('progreso')} plan={plan} hoy={hoy} cambiar={cambiar} />}
+        {vista === 'sueño' && <Dormir plan={plan} ahora={ahora} titulo={titulo('sueño')} cambiar={cambiar} consejos={consejos('sueño', '¿Cómo puedo dormir mejor?')}
+          despertador={<Despertador plan={plan} ahora={ahora} cambiar={cambiar}>{nube.sesion && <AjustesAlarma plan={plan} ahora={ahora} />}</Despertador>} />}
+        {vista === 'gimnasio' && <Gimnasio plan={plan} hoy={hoy} titulo={titulo('gimnasio')} cambiar={cambiar} entrenar={entrenar} enCurso={enCurso} consejos={consejos('gimnasio', '¿Qué ejercicios hago para la espalda?')} />}
+        {vista === 'comidas' && <Comidas plan={plan} ahora={ahora} titulo={titulo('comidas')} cambiar={cambiar} consejos={consejos('comidas', '¿Qué cocino con huevos y zapallitos?')} />}
+        {propio && <Propio key={propio.id} plan={plan} a={propio} hoy={hoy} cambiar={cambiar} ir={ir} />}
         {vista === 'perfil' && <PantallaPerfil ayuda={verAyuda} novedades={novedades} seccion={seccion} setSeccion={setSeccion} correo={nube.sesion?.user.email} estado={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
           editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))}
+          apartados={<Apartados plan={plan} cambiar={cambiar} ir={ir} />}
           voz={<AjustesVoz />}
           avisos={<AjustesAvisos perfil={perfil} editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))} />}
           categorias={<Categorias plan={plan} cambiar={cambiar} />}
@@ -199,13 +233,14 @@ export default function App() {
       )}
 
       {(ayuda === 'menu' || ayuda === 'bienvenida') && (
-        <Ayuda bienvenida={ayuda === 'bienvenida'} visto={perfil.guiaEdicion} vista={vista} cerrar={cerrarAyuda} empezar={tema => { asistente.current?.cerrar(); setAyuda({ tema }) }} />
+        <Ayuda plan={plan} bienvenida={ayuda === 'bienvenida'} visto={perfil.guiaEdicion} vista={vista} cerrar={cerrarAyuda} empezar={tema => { asistente.current?.cerrar(); setAyuda({ tema }) }} />
       )}
-      {typeof ayuda === 'object' && <Recorrido tema={ayuda.tema} inicio={ayuda.inicio} visto={perfil.guiaEdicion} ir={ir} setSeccion={setSeccion} cerrar={cerrarAyuda} temas={verAyuda} />}
+      {typeof ayuda === 'object' && <Recorrido plan={plan} tema={ayuda.tema} inicio={ayuda.inicio} visto={perfil.guiaEdicion} ir={ir} setSeccion={setSeccion} cerrar={cerrarAyuda} temas={verAyuda} />}
+      {entrenando && enCurso && <Entrenar plan={plan} c={enCurso} cambiar={cambiar} cerrar={() => setEntrenando(false)} />}
       {enFoco && <Temporizador key={enFoco.actividad.id} o={enFoco} cerrar={() => setEnFoco(null)} />}
       {/* Va antes que el editor: al cerrarlo sin guardar, se vuelve a lo encontrado */}
       {buscando && (
-        <Buscar plan={plan} eventos={google.todos} hoy={hoy} cerrar={() => setBuscando(false)} abrir={abrir}
+        <Buscar plan={plan} ir={v => { setBuscando(false); ir(v) }} eventos={google.todos} hoy={hoy} cerrar={() => setBuscando(false)} abrir={abrir}
           alternar={o => cambiar(p => o.fecha ? alternar(p, o) : hacerHoy(p, o, hoy))}
           verDia={f => { setBuscando(false); setDia(aFecha(f)); elegir('dia') }}
           anotar={texto => { setBuscando(false); setCargando({ fecha: '', texto }) }}

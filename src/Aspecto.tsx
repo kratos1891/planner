@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Interruptor from './Interruptor'
 import { acentos, esquinas, fondos, letras, tamaños, temas, type Perfil } from './perfil'
 
 type Props = { perfil: Perfil; editar: (p: Partial<Perfil>) => void }
@@ -15,15 +16,7 @@ export default function Aspecto({ perfil: p, editar }: Props) {
     Object.entries(lista).map(([k, nombre]) => (
       <button key={k} aria-pressed={p[campo] === k} onClick={() => editar({ [campo]: k })} className="elegible">{nombre}</button>
     ))
-  const interruptor = (campo: 'animaciones' | 'festejo', nombre: string, detalle: string) => (
-    <button role="switch" aria-checked={p[campo]} onClick={() => editar({ [campo]: !p[campo] })}
-      className="flex w-full items-center gap-4 rounded-2xl border border-linea bg-panel p-4 text-left">
-      <span className="mr-auto"><span className="block font-medium">{nombre}</span><span className="text-sm text-suave">{detalle}</span></span>
-      <span className={`h-7 w-12 shrink-0 rounded-full p-1 transition-colors ${p[campo] ? 'bg-acento' : 'bg-linea'}`}>
-        <span className={`block size-5 rounded-full transition-transform ${p[campo] ? 'translate-x-5 bg-fondo' : 'bg-suave'}`} />
-      </span>
-    </button>
-  )
+  const interruptor = (campo: 'animaciones' | 'festejo', nombre: string, detalle: string) => <Interruptor si={p[campo]} cambiar={() => editar({ [campo]: !p[campo] })} nombre={nombre} detalle={detalle} />
   const propio = !acentos.includes(p.acento)
   return (
     <>

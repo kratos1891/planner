@@ -1,5 +1,5 @@
 import { perfilInicial, type Perfil } from './perfil.ts'
-import { plannerInicial, type Actividad, type Categoria, type Planner, type Registro, type Sesion } from './datos.ts'
+import { plannerInicial, type Planner } from './datos.ts'
 
 // La nube guarda filas sueltas (clave, datos). `datos` nulo = borrado.
 export type Fila = { clave: string; datos: unknown; actualizado: string }
@@ -12,8 +12,12 @@ export type Remoto = {
 /** Lo último que este dispositivo sabe de la nube: la huella de cada fila. */
 export type Nube = { usuario: string; base: Record<string, string>; cursor: string | null; tipos?: string[] }
 
-// Una versión vieja de la app ignora los tipos que no conoce, en vez de darlos por borrados
-const tipos = ['actividad', 'registro', 'categoria', 'meta', 'entreno', 'perfil']
+/** De qué parte del plan es cada tipo de fila: cosas con su id, y valores sueltos con su nombre. El perfil es una sola. */
+const cosas = { actividad: 'actividades', categoria: 'categorias', entreno: 'entrenos', apartado: 'apartados', rutina: 'rutinas', plato: 'platos', renglon: 'renglones' } as const
+const valores = { registro: 'registros', meta: 'metas', ajuste: 'ajustes', noche: 'noches', comida: 'comidas', dato: 'anotado' } as const
+
+// Una versión vieja de la app ignora los tipos que no conoce, en vez de darlos por borrados. Los nuevos van al final.
+const tipos = ['actividad', 'registro', 'categoria', 'meta', 'entreno', 'perfil', 'apartado', 'ajuste', 'noche', 'rutina', 'comida', 'plato', 'renglon', 'dato']
 const deEsteTipo = (lista: string[]) => (clave: string) => lista.includes(clave.split('|')[0])
 const conocida = deEsteTipo(tipos)
 
@@ -25,6 +29,17 @@ const alDia = (n: Nube): Nube => {
   return { ...n, tipos, cursor: null, base: Object.fromEntries(Object.entries(n.base).filter(([k]) => conocidaAntes(k))) }
 }
 export type Guardado = { plan: Planner; nube?: Nube }
+
+/**
+ * Una pestaña que quedó abierta con una versión vieja guarda el plan sin las partes que no conoce. Eso no es
+ * haberlas borrado: se olvida lo que se sabía de ellas, y vuelven de la nube. `g` es lo guardado, sin completar.
+ */
+export function sinPerder(g: Guardado): Guardado {
+  const faltan = Object.entries({ ...cosas, ...valores }).filter(([, parte]) => !(parte in g.plan)).map(([tipo]) => tipo)
+  if (!g.nube || !faltan.length) return g
+  const quedan = (g.nube.tipos ?? tipos.slice(0, 5)).filter(t => !faltan.includes(t)), suya = deEsteTipo(quedan)
+  return { ...g, nube: { ...g.nube, tipos: quedan, cursor: null, base: Object.fromEntries(Object.entries(g.nube.base).filter(([k]) => suya(k))) } }
+}
 
 type Mapa = Record<string, unknown>
 
@@ -52,35 +67,30 @@ const huella = (v: unknown) => {
 
 export function aplanar(p: Planner): Mapa {
   const m: Mapa = {}
-  for (const a of p.actividades) m[`actividad|${a.id}`] = a
-  for (const [k, r] of Object.entries(p.registros)) if (r.estado || r.campos) m[`registro|${k}`] = r
-  for (const c of p.categorias) m[`categoria|${c.id}`] = c
-  for (const [k, n] of Object.entries(p.metas)) m[`meta|${k}`] = n
-  for (const e of p.entrenos) m[`entreno|${e.id}`] = e
+  for (const [tipo, parte] of Object.entries(cosas)) for (const x of p[parte]) m[`${tipo}|${x.id}`] = x
+  for (const [tipo, parte] of Object.entries(valores)) for (const [k, v] of Object.entries(p[parte])) if (v !== undefined) m[`${tipo}|${k}`] = v
+  for (const [k, r] of Object.entries(p.registros)) if (!r.estado && !r.campos) delete m[`registro|${k}`]
   m['perfil|yo'] = p.perfil
   return m
 }
 
+const deACosas = new Map<string, string>(Object.entries(cosas)), deAValores = new Map<string, string>(Object.entries(valores))
 export function armar(m: Mapa): Planner {
-  const p: Planner = { ...plannerInicial, actividades: [], registros: {}, categorias: [], metas: {}, entrenos: [] }
+  const p = { ...plannerInicial } as unknown as Record<string, unknown[] & Record<string, unknown>>
+  for (const parte of Object.values(cosas)) p[parte] = [] as never
+  for (const parte of Object.values(valores)) p[parte] = {} as never
   for (const [clave, datos] of Object.entries(m)) {
-    const corte = clave.indexOf('|')
-    const id = clave.slice(corte + 1)
-    switch (clave.slice(0, corte)) {
-      case 'actividad': p.actividades.push(datos as Actividad); break
-      case 'registro': p.registros[id] = datos as Registro; break
-      case 'categoria': p.categorias.push(datos as Categoria); break
-      case 'meta': p.metas[id] = datos as number; break
-      case 'entreno': p.entrenos.push(datos as Sesion); break
-      case 'perfil': p.perfil = { ...perfilInicial, ...(datos as Partial<Perfil>) }; break
-    }
+    const corte = clave.indexOf('|'), tipo = clave.slice(0, corte), id = clave.slice(corte + 1)
+    if (deACosas.has(tipo)) p[deACosas.get(tipo)!].push(datos)
+    else if (deAValores.has(tipo)) p[deAValores.get(tipo)!][id] = datos
+    else if (tipo === 'perfil') p.perfil = { ...perfilInicial, ...(datos as Partial<Perfil>) } as never
   }
+  const q = p as unknown as Planner
   const orden = (a: { orden?: number; id: string }, b: { orden?: number; id: string }) =>
     (a.orden ?? 0) - (b.orden ?? 0) || (a.id < b.id ? -1 : 1)
-  p.actividades.sort(orden)
-  p.categorias.sort(orden)
-  p.entrenos.sort((a, b) => b.id - a.id)
-  return p
+  for (const l of [q.actividades, q.categorias, q.apartados, q.rutinas, q.platos, q.renglones]) (l as { orden?: number; id: string }[]).sort(orden)
+  q.entrenos.sort((a, b) => b.id - a.id)
+  return q
 }
 
 /** Suma lo que llegó de la nube. Un cambio local todavía sin subir gana. */

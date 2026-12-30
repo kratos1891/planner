@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { faltantes, leerCopia, recuperar, type Faltante } from './copia'
+import { faltantes, leerCopia, perdidas, recuperar, recuperarCosa, type Faltante, type Perdida } from './copia'
 import { clave, nombreDia, seRepite, sumarDias, textoRepeticion, type Planner } from './datos'
 import { armar } from './sincronizar'
 import { claseHoja, useHoja } from './useHoja'
@@ -20,6 +20,8 @@ function deCuando(creada: string) {
 }
 const cual = ({ actividad: a, dia }: Faltante) =>
   dia ? `Solo el ${nombreDia(dia)}` : [seRepite(a) ? textoRepeticion(a, a.desde) : a.desde ? nombreDia(a.desde) : 'sin día', a.hora].filter(Boolean).join(', ')
+
+const deQue: Record<Perdida['tipo'], string> = { apartado: 'Apartado, con lo que tenía anotado', rutina: 'Rutina del gimnasio', plato: 'Comida guardada' }
 
 /** Las copias que guarda la nube cada noche: qué falta desde entonces, y cómo traerlo de vuelta. */
 export default function Copias({ plan, cambiar, reemplazar, cerrar }: Props) {
@@ -54,11 +56,14 @@ export default function Copias({ plan, cambiar, reemplazar, cerrar }: Props) {
     setSeguro(false)
     setFallo(false)
   }
-  const traer = (fs: Faltante[]) => {
-    cambiar(p => fs.reduce((q, f) => recuperar(q, copia!, f), p))
-    setMensaje(fs.length === 1 ? `“${fs[0].actividad.titulo}” volvió a estar.` : `Volvieron ${cantidad(fs.length)}.`)
+  const falta = copia ? [
+    ...faltantes(plan, copia).map(f => ({ clave: `${f.actividad.id}|${f.dia ?? ''}`, nombre: f.actividad.titulo, detalle: cual(f), volver: (p: Planner) => recuperar(p, copia, f) })),
+    ...perdidas(plan, copia).map(x => ({ clave: `${x.tipo}|${x.id}`, nombre: x.nombre, detalle: deQue[x.tipo], volver: (p: Planner) => recuperarCosa(p, copia, x) })),
+  ] : []
+  const traer = (fs: typeof falta) => {
+    cambiar(p => fs.reduce((q, f) => f.volver(q), p))
+    setMensaje(fs.length === 1 ? `“${fs[0].nombre}” volvió a estar.` : `Volvieron ${fs.length} cosas.`)
   }
-  const falta = copia ? faltantes(plan, copia) : []
 
   return (
     <dialog {...hoja} aria-label="Copias guardadas" className={claseHoja}>
@@ -94,13 +99,13 @@ export default function Copias({ plan, cambiar, reemplazar, cerrar }: Props) {
             <p className="mt-2 text-suave">{falta.length ? 'Esto estaba en la copia y se borró después:' : 'No falta nada: todo lo que había en esta copia sigue en tu planner.'}</p>
             <ul className="mt-3 space-y-2 empty:hidden">
               {falta.map(f => (
-                <li key={`${f.actividad.id}|${f.dia ?? ''}`} className="flex items-center gap-3 rounded-xl border border-linea bg-ficha py-2 pr-2 pl-4">
-                  <span className="min-w-0 flex-1"><span className="block break-words">{f.actividad.titulo}</span><span className="block text-sm text-suave first-letter:uppercase">{cual(f)}</span></span>
-                  <button onClick={() => traer([f])} aria-label={`Recuperar ${f.actividad.titulo}`} className="boton shrink-0">Recuperar</button>
+                <li key={f.clave} className="flex items-center gap-3 rounded-xl border border-linea bg-ficha py-2 pr-2 pl-4">
+                  <span className="min-w-0 flex-1"><span className="block break-words">{f.nombre}</span><span className="block text-sm text-suave first-letter:uppercase">{f.detalle}</span></span>
+                  <button onClick={() => traer([f])} aria-label={`Recuperar ${f.nombre}`} className="boton shrink-0">Recuperar</button>
                 </li>
               ))}
             </ul>
-            {falta.length > 1 && <button onClick={() => traer(falta)} className="boton-fuerte mt-3 w-full">Recuperar las {falta.length}</button>}
+            {falta.length > 1 && <button onClick={() => traer(falta)} className="boton-fuerte mt-3 w-full">Recuperar todo ({falta.length})</button>}
             <button onClick={() => setSeguro(true)} className="mt-5 text-sm text-suave underline underline-offset-4 hover:text-texto">Volver todo a como estaba ese día</button>
           </>
         )}

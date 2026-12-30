@@ -1,11 +1,18 @@
+import type { Ajustes, Apartado, Renglon } from './apartados.ts'
+import type { Comida, Plato } from './comidas.ts'
+import type { Noche } from './dormir.ts'
+import type { Hecho, Rutina } from './gimnasio.ts'
 import { perfilInicial, type Perfil } from './perfil.ts'
 
-/** Las pantallas, en el orden del menú. */
-export const vistas = ['hoy', 'semana', 'bandeja', 'calendario', 'progreso', 'perfil'] as const
+/** Los apartados de fábrica, en el orden del menú. Cada uno los acomoda como quiere: ver apartados.ts. */
+export const vistas = ['hoy', 'semana', 'bandeja', 'calendario', 'progreso', 'sueño', 'gimnasio', 'comidas', 'perfil'] as const
 export type Vista = (typeof vistas)[number]
+/** Cualquiera del menú: uno de fábrica, o uno que creó la persona. */
+export type Pantalla = Vista | `mio-${string}`
 
 export type Categoria = { id: string; nombre: string; color: string; orden?: number }
-export type Sesion = { id: number; fecha: string; texto: string }
+/** Un entrenamiento. Los anotados a mano tienen solo el texto. */
+export type Sesion = { id: number; fecha: string; texto: string; rutina?: string; minutos?: number; ejercicios?: Hecho[] }
 
 export type Campos = {
   titulo: string
@@ -17,6 +24,7 @@ export type Campos = {
   avisos?: number[]  // minutos antes; sin esto, los del perfil
   notas?: string
   pasos?: Paso[]
+  rutina?: string    // la del gimnasio que toca ese día
 }
 export type Paso = { texto: string; hecho?: boolean }
 export const largoNotas = 2000, largoPaso = 100, maximoPasos = 20 // una fila de la nube no puede pasar de 20.000 bytes
@@ -52,6 +60,14 @@ export type Planner = {
   metas: Record<string, number> // veces por semana, por categoría
   entrenos: Sesion[]
   perfil: Perfil
+  apartados: Apartado[] // los propios, y lo que se cambió de los de fábrica
+  ajustes: Ajustes
+  noches: Record<string, Noche> // por el día en que te levantás
+  rutinas: Rutina[]
+  comidas: Record<string, Comida> // "fecha|momento"
+  platos: Plato[]
+  renglones: Renglon[] // los de las listas: las compras y las de los apartados propios
+  anotado: Record<string, number | string> // "ficha|fecha", lo de cada día; "ficha", su texto
 }
 
 // `evento`: viene de Google Calendar. Se ve junto a lo tuyo, pero no se completa ni se cambia desde acá.
@@ -80,6 +96,14 @@ export const plannerInicial: Planner = {
   metas: { entreno: 3, estudio: 5, proyectos: 5 },
   entrenos: [],
   perfil: perfilInicial,
+  apartados: [],
+  ajustes: {},
+  noches: {},
+  rutinas: [],
+  comidas: {},
+  platos: [],
+  renglones: [],
+  anotado: {},
 }
 
 /** Rellena lo que le falte a datos guardados por una versión anterior. */
@@ -90,6 +114,14 @@ export const completar = (p: Partial<Planner>): Planner => ({
   metas: p.metas ?? plannerInicial.metas,
   entrenos: p.entrenos ?? [],
   perfil: { ...perfilInicial, ...p.perfil },
+  apartados: p.apartados ?? [],
+  ajustes: p.ajustes ?? {},
+  noches: p.noches ?? {},
+  rutinas: p.rutinas ?? [],
+  comidas: p.comidas ?? {},
+  platos: p.platos ?? [],
+  renglones: p.renglones ?? [],
+  anotado: p.anotado ?? {},
 })
 
 // crypto.randomUUID no existe al abrir la app por http desde el celular
@@ -202,8 +234,8 @@ export function proxima(a: Actividad, desde: string, hasta: number) {
   for (let n = 0, f = desde; n <= hasta; f = sumarDias(desde, ++n)) if (tocaEl(a, f)) return f
 }
 
-export const camposDe = ({ titulo, categoria, hora, minutos, prioridad, enlace, avisos, notas, pasos }: Campos): Campos =>
-  ({ titulo, categoria, hora, minutos, prioridad, enlace, avisos, notas, pasos })
+export const camposDe = ({ titulo, categoria, hora, minutos, prioridad, enlace, avisos, notas, pasos, rutina }: Campos): Campos =>
+  ({ titulo, categoria, hora, minutos, prioridad, enlace, avisos, notas, pasos, ...(rutina && { rutina }) })
 
 /** Cómo quedó una actividad en un día, con lo que se haya cambiado solo para ese. */
 export function ocurrenciaDe(p: Planner, a: Actividad, fecha: string): Ocurrencia {

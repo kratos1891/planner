@@ -1,9 +1,12 @@
 import {
   alternar, bandeja, borrar, camposDe, crear, delDia, editar, enHora, enMinutos, hacerHoy, nombreDia, nuevoId, numeros, plannerInicial, proxima, seRepite, sinResolver, sumarDias, textoPlan,
-  type Datos, type Ocurrencia, type Planner, type Vista,
+  type Datos, type Ocurrencia, type Pantalla, type Planner, type Vista,
 } from './datos.ts'
+import { apartadosDe } from './apartados.ts'
 import { encontrar, encontrarEventos } from './busqueda.ts'
 import { juntar, queSiguen, seguidos, termina, type Eventos } from './eventos.ts'
+import { conHora, cosas, cuando, duracion, horaHablada, lista } from './decir.ts'
+import { deApartado } from './dichos.ts'
 import { aNumero, esPedido, interpretar, NUM, simple } from './frase.ts'
 
 export type Ultima = { id: string; fecha: string }
@@ -11,33 +14,12 @@ export type Respuesta = {
   texto: string
   cambio?: (p: Planner) => Planner
   aviso?: string
-  vista?: Vista
+  vista?: Pantalla
+  apartado?: boolean // es de un apartado: el widget no los conoce
   deshacer?: boolean
   dudosa?: boolean // las reglas no están seguras: si hay un modelo conectado, que responda él
   ultima?: Ultima
 }
-
-// ---- Cómo se dice en voz alta ----
-
-export function horaHablada(hora: string) {
-  const h = Number(hora.slice(0, 2)), m = Number(hora.slice(3))
-  const doce = h % 12 || 12
-  const min = m === 0 ? '' : m === 30 ? ' y media' : m === 15 ? ' y cuarto' : ` y ${m}`
-  const momento = h < 6 ? 'de la madrugada' : h < 12 ? 'de la mañana' : h === 12 ? 'del mediodía' : h < 20 ? 'de la tarde' : 'de la noche'
-  return `${doce === 1 ? 'la' : 'las'} ${doce}${min} ${momento}`
-}
-const cuando = (f: string, hoy: string) =>
-  f === hoy ? 'hoy' : f === sumarDias(hoy, 1) ? 'mañana' : f === sumarDias(hoy, -1) ? 'ayer' : `el ${nombreDia(f)}`
-const duracion = (n: number) => {
-  const h = Math.floor(n / 60), m = n % 60
-  return [h && `${h} ${h === 1 ? 'hora' : 'horas'}`, m && `${m} ${m === 1 ? 'minuto' : 'minutos'}`].filter(Boolean).join(' y ')
-}
-const lista = (xs: string[], max = 8) => {
-  const v = xs.length > max ? [...xs.slice(0, max), `${xs.length - max} más`] : xs
-  return v.length < 2 ? v.join('') : `${v.slice(0, -1).join(', ')} y ${v.at(-1)}`
-}
-const cosas = (n: number) => n === 1 ? '1 cosa' : `${n} cosas`
-const conHora = (o: Ocurrencia) => o.hora ? `a ${horaHablada(o.hora)}, ${o.titulo}` : o.titulo
 
 const sinEventos: Eventos = () => []
 
@@ -125,9 +107,9 @@ const recordar = (p: Planner, u?: Ultima) =>
 
 // ---- Entender el pedido ----
 
-const suyo = '(?:me|te|la|lo|las|los|mela|melo|le)?'
-const verbos = (v: string) => new RegExp(`^(?:${v})${suyo}\\b`)
-const infinitivos = (v: string) => new RegExp(`^(?:${v})r${suyo}\\b`)
+const sufijo = '(?:me|te|la|lo|las|los|mela|melo|le)?'
+const verbos = (v: string) => new RegExp(`^(?:${v})${sufijo}\\b`)
+const infinitivos = (v: string) => new RegExp(`^(?:${v})r${sufijo}\\b`)
 const AGREGAR = 'agrega|anota|agenda|recorda|recuerda|crea|suma|apunta|programa|carga|pone|pon|anadi|anade|registra'
 const MOVER = 'pasa|move|mueve|cambia|reprograma|posterga|corre|adelanta'
 const BORRAR = 'borra|elimina|cancela|saca|quita'
@@ -136,10 +118,11 @@ const MARCAR = 'marca|tilda|completa|termina'
 export const pideTutorial = (dicho: string) =>
   /^(?:(?:abri|abre|mostra|muestra|ver|quiero ver|hace|haceme|empeza|inicia|pone)(?:me)?\s+)?(?:el |la |un |una )?(?:tutorial|recorrido|guia|ayuda)(?: guiad[oa]| de la app| de uso)?$/.test(simple(dicho).replace(/[^a-z\s]/g, '').trim())
 
-export const ayuda = 'Podés decirme: “estudiar mañana a las 3 una hora”, “qué tengo hoy”, “qué sigue”, “cómo viene la semana”, “ya hice gimnasio”, “pasá estudiar al viernes”, “borrá dentista” o “deshacer”.'
+export const ayuda = 'Podés decirme: “estudiar mañana a las 3 una hora”, “qué tengo hoy”, “qué sigue”, “cómo viene la semana”, “ya hice gimnasio”, “pasá estudiar al viernes”, “borrá dentista” o “deshacer”. También “me voy a dormir”, “despertame a las 7”, “qué hay de cena” o “agregá leche a las compras”.'
 
 const vistasDichas: [RegExp, Vista, string][] = [
   [/semana/, 'semana', 'la semana'], [/bandeja/, 'bandeja', 'la bandeja'], [/calendario|mes\b/, 'calendario', 'el calendario'],
+  [/sueno/, 'sueño', 'tu sueño'], [/gimnasio|\bgym\b|rutinas/, 'gimnasio', 'el gimnasio'], [/comidas|compras/, 'comidas', 'tus comidas'],
   [/progreso|metas/, 'progreso', 'tu progreso'], [/perfil|ajustes|configuracion/, 'perfil', 'tu perfil'], [/\bhoy\b|inicio/, 'hoy', 'el día de hoy'],
 ]
 
@@ -176,6 +159,9 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
   if (/^ayuda|(?:que|como).*(?:podes|puedes|sabes) hacer|como funcion/.test(n)) return { texto: ayuda }
   if (/(?<!\ba )que hora es\b/.test(n)) return { texto: `${ahora.getHours() % 12 === 1 ? 'Es' : 'Son'} ${horaHablada(ahora.toTimeString().slice(0, 5))}.` }
   if (/que (?:dia|fecha) es(?: hoy)?$/.test(n)) return { texto: `Hoy es ${nombreDia(hoy)}.` }
+
+  const suyo = deApartado(t, p, ahora, hoy, conSigno)
+  if (suyo) return { ...suyo, apartado: true }
 
   const agregar = (frase: string): Respuesta => {
     const partes: string[] = []
@@ -283,7 +269,10 @@ export function responder(dicho: string, p: Planner, ahora: Date, hoy: string, n
 
   const abre = /^(?:(?:abri|abre|mostra|muestra)(?:me)?\b|(?:anda|lleva(?:me)?|ir|ve) (?:a |al )(?=(?:\S+ ?){1,3}$))(.*)/.exec(n)
   if (abre) {
-    const v = vistasDichas.find(([re]) => re.test(abre[1]))
+    const mostrar = /^(?:abri|abre|mostra|muestra)/.test(n) // "ir al gimnasio" es algo para hacer, no una pantalla
+    const propio = mostrar && apartadosDe(p).find(a => fichas(a.nombre).length && fichas(a.nombre).join(' ') === fichas(abre[1]).join(' '))
+    if (propio) return { texto: `Acá tenés ${propio.nombre}.`, vista: propio.id }
+    const v = vistasDichas.find(([re, id]) => re.test(abre[1]) && (mostrar || !['sueño', 'gimnasio', 'comidas'].includes(id)))
     if (v) return { texto: `Acá tenés ${v[2]}.`, vista: v[1] }
   }
 

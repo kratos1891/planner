@@ -1,27 +1,59 @@
-import { alternar, bandeja, borrar, camposDe, crear, delDia, editar, hacerHoy, largoNotas, largoPaso, maximoPasos, nombreDia, puestoDe, seRepite, sumarDias, vistas, type Ocurrencia, type Planner, type Repeticion, type Vista } from './datos.ts'
+import { apartadosDe, esPropio, menuDe } from './apartados.ts'
+import { anotarCompras, comidasDel, momentosDe, ponerComida } from './comidas.ts'
+import { alternar, bandeja, borrar, camposDe, crear, delDia, editar, hacerHoy, largoNotas, largoPaso, maximoPasos, nombreDia, puestoDe, seRepite, sumarDias, type Ocurrencia, type Pantalla, type Planner, type Repeticion } from './datos.ts'
+import { despertarSolo, dormido, metaDe, ponerDespertar, proximaAlarma } from './dormir.ts'
+import { simple } from './frase.ts'
+import { textoProgramada, programada, textoSerie, mejorSerie, unidadDe } from './gimnasio.ts'
+import { compras, renglonesDe } from './listas.ts'
+import { textoAvance } from './propios.ts'
 import { seguidos, type Eventos } from './eventos.ts'
 
 /** Lo que devuelve el modelo. Nada de esto se da por bueno sin revisarlo. */
-export type Accion = Partial<Record<'tipo' | 'id' | 'titulo' | 'fecha' | 'hora' | 'categoria' | 'vista' | 'unidad' | 'hasta' | 'notas', string | null> & { minutos: number | null; cada: number | null; puesto: number | null; dias: number[] | null; pasos: string[] | null }>
+export type Accion = Partial<Record<'tipo' | 'id' | 'titulo' | 'fecha' | 'hora' | 'categoria' | 'vista' | 'unidad' | 'hasta' | 'notas' | 'momento', string | null> & { minutos: number | null; cada: number | null; puesto: number | null; dias: number[] | null; pasos: string[] | null }>
+
+const corto = (s: string, n: number) => s.replace(/[|\n]/g, ' ').slice(0, n)
+
+/** Lo de los apartados a la vista, en un renglón cada uno. */
+function apartados(p: Planner, ahora: Date, hoy: string): string[] {
+  const menu = menuDe(p), ve = new Set(menu.map(a => a.id)), van: (string | false | undefined)[] = [`Pantallas: ${menu.map(a => a.nombre).join(', ')}.`]
+  if (ve.has('sueño')) {
+    const noches = Array.from({ length: 7 }, (_, i) => sumarDias(hoy, -i)).flatMap(f => { const n = p.noches[f], d = dormido(n); return d ? [`${f} de ${n.acosto} a ${n.desperto}`] : [] }), a = proximaAlarma(p, ahora)
+    van.push(`Sueño (meta ${metaDe(p) / 60} h): ${noches.join(', ') || 'sin anotar'}. Alarma: ${a ? `${a.fecha} ${a.hora}` : 'ninguna'}.`)
+  }
+  if (ve.has('gimnasio') && (p.rutinas.length || p.entrenos.length)) van.push(
+    ...p.rutinas.slice(0, 6).map(r => { const a = programada(p, r.id, hoy); return `Rutina ${corto(r.nombre, 40)}${a ? ` (${textoProgramada(a)})` : ''}: ${corto(r.ejercicios.map(e => `${e.nombre} ${e.series}x${e.reps}`).join(', '), 300)}.` }),
+    p.entrenos.length > 0 && `Últimos entrenamientos: ${[...p.entrenos].sort((a, b) => b.id - a.id).slice(0, 4).map(s => `${s.fecha} ${corto(s.ejercicios?.map(e => `${e.nombre} ${textoSerie(mejorSerie(e.series), e.en, unidadDe(p))}`).join(', ') ?? s.texto, 160)}`).join('; ')}.`)
+  if (ve.has('comidas')) {
+    const dias = Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i)).flatMap(f => { const c = comidasDel(p, f).filter(m => m.comida); return c.length ? [`${f} ${c.map(m => `${m.nombre} ${corto(m.comida!.texto, 50)}`).join(', ')}`] : [] })
+    const falta = renglonesDe(p, compras).filter(r => !r.hecho)
+    van.push(`Momentos de comida: ${momentosDe(p).map(m => m.nombre).join(', ')}. Planeadas: ${dias.join('; ') || 'ninguna'}.`, falta.length > 0 && `Lista de compras: ${corto(falta.map(r => r.texto).join(', '), 300)}.`)
+  }
+  for (const a of menu) if (esPropio(a.id) && a.fichas?.length) van.push(`${a.nombre}: ${corto(a.fichas.filter(f => f.tipo !== 'nota').map(f => `${f.nombre} ${corto(textoAvance(p, f, hoy), 60)}`).join('; '), 300)}.`)
+  return van.filter((x): x is string => !!x)
+}
+
+/** Lo que recibe la función `asistente`. Lo que no entra se corta por renglones enteros, desde lo más lejano. */
+const maximoAgenda = 7000
+const queEntren = <T>(xs: T[], renglon: (x: T) => string, lugar: number) => { const n = xs.findIndex(x => (lugar -= renglon(x).length + 1) < 0); return n < 0 ? xs : xs.slice(0, n) }
 
 /** La agenda en pocas palabras, con ids cortos para que el modelo pueda nombrar cada cosa. */
 export function agenda(p: Planner, ahora: Date, hoy: string, nombre: string, eventos: Eventos = () => []) {
-  const ajenos = seguidos(eventos, hoy, 15).slice(0, 40)
-  const filas = [...Array.from({ length: 18 }, (_, i) => sumarDias(hoy, i - 3)).flatMap(f => delDia(p, f)), ...bandeja(p)].slice(0, 90 - ajenos.length)
-  const refs = new Map(filas.map((o, i) => [`a${i + 1}`, o]))
-  const corto = (s: string, n: number) => s.replace(/[|\n]/g, ' ').slice(0, n)
-  const texto = [
+  const cabeza = [
     `Ahora: ${nombreDia(hoy, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} (${hoy}), ${ahora.toTimeString().slice(0, 5)}.${nombre && ` La persona se llama ${nombre}.`}`,
     `Próximos días: ${Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i)).map(f => `${nombreDia(f, { weekday: 'long' })} ${f}`).join(', ')}.`,
     `Categorías: ${p.categorias.map(c => `${c.id} = ${c.nombre}`).join(', ')}.`,
-    'Agenda:',
-    ...[...refs].map(([id, o]) => [id, o.fecha, o.hora ?? '', o.minutos ?? '', corto(o.titulo, 80), o.estado ?? (seRepite(o.actividad) ? 'pendiente, se repite' : 'pendiente'),
-      ...(o.notas || o.pasos ? [corto(o.notas ?? '', 120)] : []), ...(o.pasos ? [corto(o.pasos.filter(p => !p.hecho).map(p => p.texto).join(', '), 160)] : [])].join(' | ')),
-    ...(refs.size ? [] : ['(vacía)']),
-    ...(ajenos.length ? ['Eventos de Google Calendar (fecha | hora | minutos | título | lugar). Solo para leer, no se pueden cambiar:',
-      ...ajenos.map(o => [o.fecha, o.hora ?? 'todo el día', o.minutos ?? '', corto(o.titulo, 80), corto(o.evento?.lugar ?? '', 60)].join(' | '))] : []),
-  ].join('\n')
-  return { texto, refs }
+    ...apartados(p, ahora, hoy),
+  ].join('\n').slice(0, 3500)
+  const ajeno = (o: Ocurrencia) => [o.fecha, o.hora ?? 'todo el día', o.minutos ?? '', corto(o.titulo, 80), corto(o.evento?.lugar ?? '', 60)].join(' | ')
+  const ajenos = queEntren(seguidos(eventos, hoy, 15).slice(0, 40), ajeno, 1200)
+  const deGoogle = ajenos.length ? ['Eventos de Google Calendar (fecha | hora | minutos | título | lugar). Solo para leer, no se pueden cambiar:', ...ajenos.map(ajeno)].join('\n') : ''
+  const fila = (o: Ocurrencia) => [o.fecha, o.hora ?? '', o.minutos ?? '', corto(o.titulo, 80), o.estado ?? (seRepite(o.actividad) ? 'pendiente, se repite' : 'pendiente'),
+    ...(o.notas || o.pasos ? [corto(o.notas ?? '', 120)] : []), ...(o.pasos ? [corto(o.pasos.filter(p => !p.hecho).map(p => p.texto).join(', '), 160)] : [])].join(' | ')
+  // Primero lo de hoy en adelante y la bandeja: si algo no entra, que sea lo que ya pasó
+  const orden = [...Array.from({ length: 15 }, (_, i) => i), -1, -2, -3], delDias = (n: number) => delDia(p, sumarDias(hoy, n))
+  const filas = queEntren([...orden.slice(0, 3).flatMap(delDias), ...bandeja(p).slice(0, 30), ...orden.slice(3).flatMap(delDias)].slice(0, 90), o => `a00 | ${fila(o)}`, maximoAgenda - cabeza.length - deGoogle.length - 20)
+  const refs = new Map(filas.map((o, i) => [`a${i + 1}`, o]))
+  return { texto: [cabeza, 'Agenda:', ...[...refs].map(([id, o]) => `${id} | ${fila(o)}`), ...(refs.size ? [] : ['(vacía)']), deGoogle].filter(Boolean).join('\n'), refs }
 }
 
 const dia = (s: unknown) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && sumarDias(s, 0) === s ? s : undefined
@@ -51,10 +83,25 @@ function repeticion(a: Accion, fecha: string): Repeticion {
 export function preparar(acciones: unknown, refs: Map<string, Ocurrencia>, p: Planner, hoy: string) {
   const cambios: ((q: Planner) => Planner)[] = []
   const usadas = new Set<string>()
-  let vista: Vista | undefined
-  for (const a of (Array.isArray(acciones) ? acciones : []).slice(0, 15) as Accion[]) {
+  let vista: Pantalla | undefined
+  for (const a of (Array.isArray(acciones) ? acciones : []).slice(0, 40) as Accion[]) {
     if (!a || typeof a !== 'object') continue
-    if (a.tipo === 'abrir') { vista = vistas.find(v => v === a.vista) ?? vista; continue }
+    if (a.tipo === 'abrir') { const v = simple(String(a.vista ?? '')); vista = apartadosDe(p).find(x => simple(x.id) === v || simple(x.nombre) === v)?.id ?? vista; continue }
+    if (a.tipo === 'comprar') {
+      const cosas = pasos(a.pasos).map(x => x.texto)
+      if (cosas.length) cambios.push(q => anotarCompras(q, cosas))
+      continue
+    }
+    if (a.tipo === 'comida') {
+      const m = momentosDe(p).find(x => simple(x.nombre) === simple(String(a.momento ?? ''))), t = titulo(a.titulo), f = dia(a.fecha)
+      if (m && t && f) cambios.push(q => ponerComida(q, f, m.id, t))
+      continue
+    }
+    if (a.tipo === 'despertar') {
+      const h = hora(a.hora), f = dia(a.fecha)
+      if (h && f && f >= hoy) cambios.push(q => { const con = despertarSolo(q, f, h, hoy); return q.ajustes.sueño?.alarma ? con : ponerDespertar(con, { alarma: true, despertar: q.ajustes.sueño?.despertar ?? Array<null>(7).fill(null) }, hoy) })
+      continue
+    }
     const categoria = p.categorias.find(c => c.id === a.categoria)?.id
     if (a.tipo === 'anotar') {
       const t = titulo(a.titulo)

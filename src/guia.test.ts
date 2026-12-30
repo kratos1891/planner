@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { edicion, pasosDe, temas } from './guia'
-import { vistas } from './datos'
+import { cambiarApartado } from './apartados'
+import { plannerInicial, vistas } from './datos'
 
 // Estos controles corren antes de publicar: si algo de la app quedó sin explicar en el tutorial, no se publica.
 const app = import.meta.glob<string>(['./**/*.{ts,tsx}', '!./**/*.test.ts'], { query: '?raw', import: 'default', eager: true })
@@ -15,17 +16,21 @@ const piezas: Record<string, string | null> = {
   App: null, main: null, iconos: null, Rescate: null, Ilustracion: null, Entrada: null, Avatar: null, Actualizacion: 'GitHub: la página',
   Navegacion: 'El menú', BarraMovil: 'El menú', Ayuda: 'Volver a esta ayuda', Recorrido: 'Este es tu planner',
   Buscar: 'Buscar', CargaRapida: 'Agregar algo', Editor: 'Escribir con atajos', Repetir: 'Que se repita', Pasos: 'Notas y pasos',
-  Hoy: 'Tu día', Fila: 'Tu día', Tarjeta: 'Tu día', Temporizador: 'Enfocarte', BloquesDeHoy: 'Tus horarios', Evento: 'Tus eventos de Google', AjustesGoogle: 'Google Calendar: ver tus eventos', Costado: 'Hábitos', Pregunta: 'Cerrar el día',
+  Hoy: 'Tu día', Fila: 'Tu día', Tarjeta: 'Tu día', Temporizador: 'Enfocarte', BloquesDeHoy: 'Tus horarios', Evento: 'Tus eventos de Google', AjustesGoogle: 'Google Calendar: ver tus eventos', Costado: 'Hábitos', TambienHoy: 'También hoy', Pregunta: 'Cerrar el día',
   Semana: 'Acomodar arrastrando', Vistas: 'Filtros', Bandeja: 'Anotar sin pensar', Calendario: 'El mes', Progreso: 'Tu semana en números',
   Asistente: 'Hablarle', Preguntar: 'Hablarle', AjustesVoz: 'Voz y respuestas',
   AjustesAvisos: 'Activarlos', ElegirAvisos: 'Cuánto antes',
   PantallaPerfil: 'Vos', EncuadrarFoto: 'Vos', Aspecto: 'Aspecto', Categorias: 'Categorías', Cuenta: 'Tu cuenta', FormClave: 'Tu cuenta', Copias: 'Recuperar algo borrado', SegundoPaso: 'App de códigos: el segundo paso', AjustesWidget: 'Widget del iPhone', AjustesSiri: 'Siri: pedirle sin abrirlo', OrdenWidget: 'Ordenar el widget',
+  Apartados: 'Armar tu menú', Propio: 'Crear un apartado', Interruptor: null, Consejos: 'Recomendaciones',
+  Dormir: 'Tus noches', Noche: 'Anotar una noche', Despertador: 'A qué hora despertarte', AjustesAlarma: 'Atajos: la alarma del iPhone',
+  Gimnasio: 'Tus rutinas', EditorRutina: 'Tus rutinas', Entrenar: 'Entrenar', Comidas: 'Planear la semana', ElegirComida: 'Planear la semana', Lista: 'Las compras',
 }
 
 /** Cada servicio externo que usa la app, y cómo empieza el título del paso que dice qué es y por qué está. */
 const servicios: Record<string, string> = {
   'afgxyxxnobldqaxcesei.supabase.co': 'Supabase', 'api.groq.com': 'Groq', 'console.groq.com': 'Groq', 'api.open-meteo.com': 'Open-Meteo',
   'api.pwnedpasswords.com': 'Have I Been Pwned', 'calendar.google.com': 'Google Calendar', 'apps.apple.com': 'Scriptable', 'kratos1891.github.io': 'GitHub', '127.0.0.1': 'Voice Studio', localhost: 'Voice Studio',
+  'www.cdc.gov': 'Guías de salud', 'odphp.health.gov': 'Guías de salud', 'pubmed.ncbi.nlm.nih.gov': 'Guías de salud', 'www.gub.uy': 'Guías de salud',
 }
 const noSonServicios = ['meet.google.com', 'www.w3.org'] // ejemplo en un campo y formato de los dibujos
 
@@ -40,7 +45,7 @@ it('cada servicio externo está explicado, con su porqué', () => {
   const usados = new Set(Object.values({ ...app, ...afuera }).flatMap(t => [...t.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)/gi)].map(m => m[1])))
   expect([...usados].filter(h => !(h in servicios) && !noSonServicios.includes(h)), 'Servicio nuevo sin explicar en el tema “externos”').toEqual([])
   const externos = temas.find(t => t.id === 'externos')!.pasos
-  for (const s of new Set([...Object.values(servicios), 'Google', 'Brevo'])) // estos dos los llama Supabase
+  for (const s of new Set([...Object.values(servicios), 'Google', 'Brevo', 'Atajos'])) // estos no los llama la página
     expect(externos.find(p => p.titulo.startsWith(`${s}:`))?.porque, `Falta explicar ${s} y por qué se usa`).toBeTruthy()
   expect(externos.filter(p => !p.porque).map(p => p.titulo)).toEqual([])
 })
@@ -67,4 +72,10 @@ it('“lo nuevo” muestra solo lo que se sumó después de lo que ya vio', () =
   const nuevos = pasosDe(false, 'nuevo', edicion - 1)
   expect(nuevos.length).toBeGreaterThan(0)
   expect(nuevos.every(p => p.desde === edicion)).toBe(true)
+})
+
+it('de un apartado escondido no se cuenta nada', () => {
+  const p = cambiarApartado(plannerInicial, 'sueño', { oculto: true })
+  expect(pasosDe(false, undefined, 0, p).filter(x => x.vista === 'sueño')).toEqual([])
+  expect(pasosDe(false, 'gimnasio', 0, p).length).toBeGreaterThan(0)
 })

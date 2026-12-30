@@ -2,15 +2,17 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { atender, loDicho } from '../supabase/functions/siri/siri'
 import { crear, delDia, bandeja, plannerInicial, type Planner } from './datos'
 import { repartir } from './eventos'
-import { atenderSiri, filaSiri, type Memoria } from './siri'
+import { filaDeEnlace } from './enlaces'
+import { atenderSiri, type Memoria } from './siri'
 import { aplanar, armar } from './sincronizar'
 
 const hoy = '2026-12-29', ahora = new Date(2026, 11, 29, 14, 0) // martes
-const base = [
+const creada = [
   { titulo: 'Estudiar química', hora: '15:00', minutos: 60, fecha: hoy },
   { titulo: 'Dentista', hora: '10:30', fecha: '2026-12-31' },
   { titulo: 'Comprar auriculares', fecha: '' },
 ].reduce((q, d) => crear(q, d), plannerInicial)
+const base = { ...creada, actividades: creada.actividades.map((a, orden) => ({ ...a, orden })) } // el reloj de las pruebas es otro: sin esto, el orden dependería del día en que se corren
 
 /** Una charla con Siri: cada pedido guarda y recuerda, como en la nube. */
 function charla(preguntar?: Parameters<typeof atenderSiri>[0]['preguntar']) {
@@ -103,7 +105,7 @@ const otras = Array.from({ length: 1500 }, (_, i) => ({ clave: `registro|viejo${
 let pedidos: string[], subido: { usuario: string; clave: string; datos: Record<string, unknown> }[], googleAnda: boolean
 beforeEach(async () => {
   pedidos = []; subido = []; googleAnda = true
-  const enlace = { usuario: 'u1', datos: { creada: '2026-12-29T08:00:00Z', zona: 'America/Montevideo' } }, mia = await filaSiri(clave)
+  const enlace = { usuario: 'u1', datos: { creada: '2026-12-29T08:00:00Z', zona: 'America/Montevideo' } }, mia = await filaDeEnlace('siri', clave)
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T01:30:00Z') }) // en Montevideo todavía es martes 29, 22:30
   vi.stubGlobal('Deno', { env: { get: (n: string) => ({ SUPABASE_URL: nube, SUPABASE_SERVICE_ROLE_KEY: 'eyLlave' })[n] } })
   vi.stubGlobal('fetch', (dir: string, init: RequestInit = {}) => {
@@ -128,7 +130,7 @@ it('la función contesta con la hora del lugar y lo de Google, y guarda en la cu
   expect(await pedir('&t=podar%20ma%C3%B1ana%20a%20las%203')).toEqual([200, 'Anoté Podar para mañana a las 3 de la tarde.'])
   expect(subido.map(f => [f.usuario, f.clave.split('|')[0]])).toEqual([['u1', 'actividad'], ['u1', 'siri']])
   expect(subido[0].datos).toMatchObject({ titulo: 'Podar', desde: '2026-12-30', hora: '15:00' })
-  expect(subido[1]).toMatchObject({ clave: await filaSiri(clave), datos: { creada: '2026-12-29T08:00:00Z', zona: 'America/Montevideo', dicho: 'podar mañana a las 3' } })
+  expect(subido[1]).toMatchObject({ clave: await filaDeEnlace('siri', clave), datos: { creada: '2026-12-29T08:00:00Z', zona: 'America/Montevideo', dicho: 'podar mañana a las 3' } })
   expect((await pedir(''))[1]).toBe('Hoy tenés 1 cosa. A las 3 de la tarde, Estudiar química.')
 })
 

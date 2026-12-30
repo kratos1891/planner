@@ -3,6 +3,7 @@ import { createClient, type AuthError, type Session, type User } from '@supabase
 import { cambiar, leer, vaciar } from './almacen'
 import { supabaseClave, supabaseUrl } from './config'
 import type { Planner } from './datos'
+import type { Enlace } from './enlaces'
 import { pendientes, sincronizar, type Fila, type Remoto } from './sincronizar'
 
 /** Lo que trae la dirección al volver de Google o de un enlace del correo. Se lee una vez y se limpia. */
@@ -104,8 +105,8 @@ async function filtrada(clave: string) {
   } catch { return false }
 }
 
-/** El enlace de Siri es una fila más de la cuenta, y las filas no se borran: queda sin datos y deja de valer. */
-export const anularSiri = () => nube!.from('elementos').update({ datos: null }).like('clave', 'siri|%').not('datos', 'is', null)
+/** Un enlace es una fila más de la cuenta, y las filas no se borran: queda sin datos y deja de valer. */
+export const anularEnlace = (tipo: Enlace) => nube!.from('elementos').update({ datos: null }).like('clave', `${tipo}|%`).not('datos', 'is', null)
 
 export type EstadoNube = 'al-dia' | 'sincronizando' | 'sin-conexion' | 'error'
 
@@ -325,7 +326,7 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
       return p
     },
     /**
-     * Deja la cuenta abierta solo acá: cierra las demás sesiones, apaga sus avisos y desconecta el widget, Siri y el enlace del calendario.
+     * Deja la cuenta abierta solo acá: cierra las demás sesiones, apaga sus avisos y desconecta el widget, Siri, la alarma y el enlace del calendario.
      * `avisosDeAca` es la dirección de avisos de este dispositivo, que se conserva. Devuelve si salió bien.
      */
     cerrarOtras: async (avisosDeAca = '') => {
@@ -334,14 +335,14 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
         nube!.from('dispositivos').delete().neq('destino', avisosDeAca),
         nube!.from('widget_claves').delete().not('creada', 'is', null),
         nube!.from('calendario_claves').delete().not('creada', 'is', null),
-        anularSiri(),
+        anularEnlace('siri'), anularEnlace('alarma'),
       ])
       return r.every(x => !x.error)
     },
     /** Pide borrar la cuenta, que se cumple a los siete días, y sale en todos lados. */
     pedirBaja: async (): Promise<'listo' | 'sin-salir' | 'fallo'> => {
       if ((await nube!.rpc('pedir_baja')).error) return 'fallo'
-      await Promise.all([nube!.from('calendario_claves').delete().not('creada', 'is', null), anularSiri()])
+      await Promise.all([nube!.from('calendario_claves').delete().not('creada', 'is', null), anularEnlace('siri'), anularEnlace('alarma')])
       await alSalir()
       alVolver.aviso = 'Tu cuenta se va a borrar en siete días. Si te arrepientes, inicia sesión antes y se cancela.'
       if ((await nube!.auth.signOut({ scope: 'global' })).error) {

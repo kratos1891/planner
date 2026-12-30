@@ -84,9 +84,10 @@ export function cuandoEs(o: Ocurrencia, ahora = new Date(), conHora = true) {
 }
 
 /** Solo lo que cambió, que es lo único que viaja. */
-export const cambios = (antes: Planner, despues: Planner): Fila[] => {
+/** Lo que cambió. El widget solo puede guardar actividades y registros; `todo`, también lo de los apartados. */
+export const cambios = (antes: Planner, despues: Planner, todo = false): Fila[] => {
   const a = aplanar(antes), d = aplanar(despues)
-  return Object.keys(d).filter(k => /^(actividad|registro)\|/.test(k) && JSON.stringify(a[k]) !== JSON.stringify(d[k])).map(k => ({ clave: k, datos: d[k] }))
+  return Object.keys(d).filter(k => (todo || /^(actividad|registro)\|/.test(k)) && JSON.stringify(a[k]) !== JSON.stringify(d[k])).map(k => ({ clave: k, datos: d[k] }))
 }
 
 /** Sin día queda en la bandeja; con hora o repetición y sin día, es de hoy. Igual que en la app. */
@@ -112,6 +113,8 @@ export function atender(p: Planner, dicho: string, ahora = new Date(), ultima?: 
   const nada = (texto: string) => ({ texto, cambios: [] as Fila[], ultima, nueva: undefined as string | undefined })
   if (pideTutorial(dicho)) return nada('El tutorial está en el planner, en Ayuda.')
   const r = responder(dicho, p, ahora, clave(ahora), '', ultima, eventos)
+  // Al widget le llegan solo las actividades: del sueño, las comidas y lo demás no sabe nada
+  if (r.apartado) return nada('Eso está en los apartados. Pedíselo al asistente del planner o a Siri.')
   if (r.vista) return nada('Las pantallas se ven abriendo el planner.')
   if (r.deshacer) return nada('Para deshacer, abrí el planner.')
   if (r.dudosa && /^Eso todavía/.test(r.texto)) return nada('Eso no lo sé responder desde acá. Preguntáselo al asistente del planner.')

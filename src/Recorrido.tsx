@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMovil } from './useMovil'
 import { pasosDe } from './guia'
-import type { Vista } from './datos'
+import type { Pantalla, Planner } from './datos'
 import type { Seccion } from './PantallaPerfil'
 
 type Caja = { x: number; y: number; ancho: number; alto: number }
-type Props = { tema?: string; inicio?: string; visto: number; ir: (v: Vista) => void; setSeccion: (s: Seccion) => void; cerrar: () => void; temas: () => void }
+type Props = { plan: Planner; tema?: string; inicio?: string; visto: number; ir: (v: Pantalla) => void; setSeccion: (s: Seccion) => void; cerrar: () => void; temas: () => void }
 
 const aire = 8, borde = 12
 
@@ -14,9 +14,9 @@ const buscar = (en: string[] = []) => {
 }
 
 /** Oscurece todo menos lo que se explica. Es un <dialog>, así que lo de atrás no se puede tocar por error. */
-export default function Recorrido({ tema, inicio, visto, ir, setSeccion, cerrar, temas }: Props) {
+export default function Recorrido({ plan, tema, inicio, visto, ir, setSeccion, cerrar, temas }: Props) {
   const movil = useMovil()
-  const pasos = pasosDe(movil, tema, visto)
+  const pasos = pasosDe(movil, tema, visto, plan)
   const [i, setI] = useState(() => Math.max(0, pasos.findIndex(p => p.titulo === inicio)))
   const [caja, setCaja] = useState<Caja>()
   const [lugar, setLugar] = useState<{ left: number; top: number }>()
@@ -27,16 +27,25 @@ export default function Recorrido({ tema, inicio, visto, ir, setSeccion, cerrar,
 
   useLayoutEffect(() => { if (!hoja.current?.open) hoja.current?.showModal(); siguiente.current?.focus() }, [])
 
+  // Con lugar de sobra abajo, lo último de una pantalla también puede subir y quedar por encima del cartel
+  useLayoutEffect(() => {
+    if (!movil) return
+    const e = document.body.style, previo = e.paddingBottom
+    e.paddingBottom = '70vh'
+    return () => { e.paddingBottom = previo }
+  }, [movil])
+
   // La pantalla puede estar cambiando o animándose: se sigue al elemento cuadro a cuadro
   useEffect(() => {
     if (paso.seccion) setSeccion(paso.seccion)
     if (paso.vista) ir(paso.vista)
-    let cuadro = 0, previo = '', centrado: HTMLElement | undefined
+    let cuadro = 0, previo = '', centrado: HTMLElement | undefined, hasta = 0
     const seguir = () => {
       cuadro = requestAnimationFrame(seguir)
       const e = buscar(paso.en)
-      if (e && e !== centrado) {
-        centrado = e
+      if (e && e !== centrado) { centrado = e; hasta = Date.now() + 900 }
+      // Un rato más, por si lo de arriba todavía está cargando y lo corre
+      if (e && Date.now() < hasta) {
         // Lo que está fijo en la pantalla no necesita desplazarse
         // Al medio, salvo que ahí no quede lugar para el cartel: entonces arriba, con el cartel debajo
         const arriba = (innerHeight - e.offsetHeight) / 2 < cartel.current!.offsetHeight + aire + 2 * borde

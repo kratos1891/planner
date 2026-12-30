@@ -1,30 +1,19 @@
 // Lo que Siri le pide al planner, desde un atajo de la app Atajos del iPhone.
 //   GET ?k=CLAVE&t=lo que se dijo → qué contestar, en texto. Sin nada dicho, cuenta el día.
 // También sirve mandar lo dicho en el cuerpo (POST), como texto o dentro de un JSON.
-// La clave se crea en el planner (AjustesSiri.tsx). Acá solo se guarda su huella, en una fila de la cuenta: ver filaSiri.
+// La clave se crea en el planner (AjustesSiri.tsx). Acá solo se guarda su huella, en una fila de la cuenta: ver src/enlaces.ts.
 // Usa las mismas reglas que la app. Cuando cambian hay que volver a subirla: ver CLAUDE.md.
 import { clave as diaDe, sumarDias } from '../../../src/datos.ts'
 import { repartir, type Leido } from '../../../src/eventos.ts'
-import { atenderSiri, filaSiri, type Memoria } from '../../../src/siri.ts'
+import { filaDeEnlace } from '../../../src/enlaces.ts'
+import { atenderSiri, type Memoria } from '../../../src/siri.ts'
 import { armar } from '../../../src/sincronizar.ts'
 import type { Fila } from '../../../src/widget/lista.ts'
+import { base, enZona, texto, zonaDe } from '../base.ts'
 import { conversar } from '../asistente/groq.ts'
 import { traer, type Conectado } from '../calendario/bajar.ts'
 
 declare const Deno: { env: { get: (nombre: string) => string | undefined } }
-
-const texto = (cuerpo: string, status = 200) => new Response(cuerpo, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } })
-
-/** Con la llave del servidor, que ve las filas de todas las cuentas: cada pedido va siempre con su `usuario`. */
-async function base<T>(ruta: string, cuerpo?: unknown): Promise<T> {
-  const llave = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default || ''
-  const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/${ruta}`, {
-    method: cuerpo ? 'POST' : 'GET', body: cuerpo ? JSON.stringify(cuerpo) : undefined, signal: AbortSignal.timeout(10_000),
-    headers: { apikey: llave, ...(llave.startsWith('ey') && { Authorization: `Bearer ${llave}` }), 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
-  })
-  if (!r.ok) throw new Error(`base ${r.status}`)
-  return (cuerpo ? undefined : await r.json()) as T
-}
 
 /** De a mil, que es lo más que devuelve la base por vez. */
 async function filasDe(usuario: string) {
@@ -48,10 +37,6 @@ export async function loDicho(req: Request) {
   return t.replace(/\s+/g, ' ').trim().slice(0, 400)
 }
 
-/** Esa hora vista desde esa zona, como si fuera la de acá: las reglas del planner trabajan con la hora local. */
-const enZona = (d: Date, zona: string) => new Date(d.toLocaleString('sv', { timeZone: zona }).replace(' ', 'T'))
-const buenaZona = (z: unknown) => { try { return typeof z === 'string' && !!new Date().toLocaleString('sv', { timeZone: z }) } catch { return false } }
-
 /** Los de Google, si llegan a tiempo: Siri no espera mucho. */
 async function eventosDe(usuario: string, ahora: Date, zona: string) {
   const hoy = diaDe(ahora), conectados = await base<Conectado[]>(`calendarios_google?usuario=eq.${usuario}&select=id,nombre,direccion&order=agregado`)
@@ -66,17 +51,17 @@ export async function atender(req: Request): Promise<Response> {
   if (req.method !== 'GET' && req.method !== 'POST') return texto('', 405)
   try {
     const k = new URL(req.url).searchParams.get('k') ?? ''
-    const clave = await filaSiri(k)
+    const clave = await filaDeEnlace('siri', k)
     const enlaces = /^[0-9a-f]{48}$/.test(k) ? await base<{ usuario: string; datos: { creada: string; zona: string } & Memoria }[]>(`elementos?clave=eq.${encodeURIComponent(clave)}&datos=not.is.null&select=usuario,datos`) : []
     if (enlaces.length !== 1) return texto('Este enlace ya no funciona. Creá otro en el planner: Perfil, Cuenta.', 404)
     const [{ usuario, datos: { creada, zona: deAlla, ...memoria } }] = enlaces
 
-    const [dicho, filas, moviles, permiso] = await Promise.all([
+    const [dicho, filas, zona, permiso] = await Promise.all([
       loDicho(req), filasDe(usuario),
-      base<{ zona: string }[]>(`dispositivos?usuario=eq.${usuario}&select=zona&order=actualizado.desc&limit=1`), // si viajó, el teléfono avisa la zona nueva
+      zonaDe(usuario, deAlla),
       Deno.env.get('GROQ_API_KEY') ? base<unknown[]>(`asistente_usuarios?usuario=eq.${usuario}&select=usuario`) : [],
     ])
-    const zona = [moviles[0]?.zona, deAlla].find(buenaZona) ?? 'America/Montevideo', ahora = enZona(new Date(), zona)
+    const ahora = enZona(new Date(), zona)
     const { eventos, falta } = await eventosDe(usuario, ahora, zona).catch(() => ({ eventos: () => [], falta: true }))
     const plan = armar(Object.fromEntries(filas.map(f => [f.clave, f.datos])))
     const r = await atenderSiri({

@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { clave, completar, migrar, plannerInicial, type Planner } from './datos'
 import { perfilInicial } from './perfil'
-import type { Guardado } from './sincronizar'
+import { guardarEnCurso } from './enCurso'
+import { sinPerder, type Guardado } from './sincronizar'
 
 // El plan y lo que se sabe de la nube van juntos en un solo valor, para que nunca se
 // guarde uno sin el otro: si no, un dato recién bajado podría parecer borrado acá.
@@ -44,7 +45,7 @@ export function leer(): Guardado {
       const t = localStorage.getItem(nombre)
       if (t !== null && t !== texto) {
         const g = parsear(t)
-        if (g?.plan) actual = { ...g, plan: conTema(g.plan) }
+        if (g?.plan) actual = { ...sinPerder(g), plan: conTema(g.plan) }
         else localStorage.setItem(`${nombre}-ilegible`, t) // se aparta en vez de pisarlo
         texto = t
       }
@@ -70,6 +71,7 @@ export function cambiar(f: (g: Guardado) => Guardado) {
 /** Al salir no queda en este dispositivo nada de la cuenta: ni el plan, ni copias viejas, ni la zona del clima. */
 export function vaciar() {
   cambiar(() => ({ plan: plannerInicial }))
+  guardarEnCurso(undefined)
   for (const k of [`${nombre}-ilegible`, 'planner-v2', 'planner-tareas', 'planner-metas', 'planner-entrenos', 'planner-clima', 'planner-saludo', 'planner-google']) {
     try { localStorage.removeItem(k) } catch { /* bloqueado */ }
   }

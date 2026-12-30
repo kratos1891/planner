@@ -1,6 +1,9 @@
-import { bandeja, ocurrenciaDe, proxima, seRepite, sumarDias, tocaEl, type Actividad, type Campos, type Ocurrencia, type Planner } from './datos.ts'
+import { esPropio, menuDe } from './apartados.ts'
+import { momentosDe } from './comidas.ts'
+import { bandeja, nombreDia, ocurrenciaDe, proxima, seRepite, sumarDias, tocaEl, type Actividad, type Campos, type Ocurrencia, type Pantalla, type Planner } from './datos.ts'
 import { serieDe } from './eventos.ts'
 import { interpretar, simple } from './frase.ts'
+import { compras } from './listas.ts'
 
 export type Grupo = 'proximas' | 'bandeja' | 'anteriores'
 /** `trozo`: el renglón de las notas o de los pasos donde está lo buscado, si no está en el título. */
@@ -117,4 +120,22 @@ export function resaltar(texto: string, palabras: string[]) {
     else trozos.push({ t: c, si: si[i] })
   })
   return trozos
+}
+
+export type EnApartado = { id: string; ve: Pantalla; titulo: string; detalle: string; de: string }
+/** En los apartados: rutinas, ejercicios, platos, comidas planeadas, listas y textos. */
+export function encontrarEnApartados(p: Planner, texto: string, hoy: string): EnApartado[] {
+  const palabras = palabrasDe(texto)
+  if (!palabras.length) return []
+  const menu = menuDe(p), nombre = new Map(menu.map(a => [a.id, a.nombre])), va = (...ts: (string | undefined)[]) => { const t = simple(ts.filter(Boolean).join(' ')); return palabras.every(x => t.includes(x)) }
+  const suyos = menu.filter(a => esPropio(a.id)), momentos = new Map(momentosDe(p).map(m => [m.id, m.nombre]))
+  const todo: Omit<EnApartado, 'de'>[] = [
+    ...menu.filter(a => va(a.nombre)).map(a => ({ id: `a${a.id}`, ve: a.id, titulo: a.nombre, detalle: 'Apartado' })),
+    ...p.rutinas.filter(r => va(r.nombre, ...r.ejercicios.map(e => `${e.nombre} ${e.nota ?? ''}`))).map(r => ({ id: `r${r.id}`, ve: 'gimnasio' as const, titulo: r.nombre, detalle: r.ejercicios.map(e => e.nombre).join(', ') })),
+    ...p.platos.filter(x => va(x.nombre, x.nota, ...(x.ingredientes ?? []))).map(x => ({ id: `p${x.id}`, ve: 'comidas' as const, titulo: x.nombre, detalle: x.ingredientes?.join(', ') ?? 'Plato' })),
+    ...Object.entries(p.comidas).filter(([k, c]) => k.slice(0, 10) >= sumarDias(hoy, -14) && va(c.texto)).sort(([a], [b]) => a.localeCompare(b)).map(([k, c]) => ({ id: `c${k}`, ve: 'comidas' as const, titulo: c.texto, detalle: `${momentos.get(k.slice(11)) ?? 'Comida'}, ${nombreDia(k.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' })}` })),
+    ...p.renglones.filter(r => va(r.texto)).flatMap(r => { const a = suyos.find(x => x.fichas?.some(f => f.id === r.lista)); return r.lista === compras || a ? [{ id: `l${r.id}`, ve: a?.id ?? 'comidas' as const, titulo: r.texto, detalle: a?.fichas!.find(f => f.id === r.lista)!.nombre ?? 'Compras' }] : [] }),
+    ...suyos.flatMap(a => (a.fichas ?? []).filter(f => va(f.nombre, f.tipo === 'nota' ? String(p.anotado[f.id] ?? '') : '')).map(f => ({ id: `f${f.id}`, ve: a.id, titulo: f.nombre, detalle: f.tipo === 'nota' ? String(p.anotado[f.id] ?? '') : '' }))),
+  ]
+  return todo.filter(x => nombre.has(x.ve)).slice(0, 12).map(x => ({ ...x, de: nombre.get(x.ve)! }))
 }

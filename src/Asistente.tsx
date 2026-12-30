@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { pideTutorial, responder, saludo, type Ultima } from './reglas'
-import type { Planner, Vista } from './datos'
+import type { Pantalla, Planner } from './datos'
 import type { Eventos } from './eventos'
 import { agenda, preparar } from './libre'
 import { Microfono } from './Navegacion'
@@ -16,7 +16,7 @@ type Props = {
   listo: boolean // los datos ya bajaron: antes no se sabe qué hay para hoy
   usuario?: string
   boton?: 'pildora' | 'micro' // cómo aparece en el celular; en PC está en el menú
-  ir: (v: Vista) => void
+  ir: (v: Pantalla) => void
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
   deshacer?: () => void
   tutorial: () => void

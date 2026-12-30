@@ -7,6 +7,7 @@ import Vistas, { pasaFiltro, sinFiltro } from './Vistas'
 import Preguntar from './Preguntar'
 
 type Props = {
+  titulo: string
   plan: Planner
   ahora: Date
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
@@ -23,7 +24,7 @@ function hace(ms: number, ahora: number) {
   return min < 1 ? 'recién' : min < 60 ? f.format(-min, 'minute') : min < 1440 ? f.format(-Math.floor(min / 60), 'hour') : f.format(-Math.floor(min / 1440), 'day')
 }
 
-export default function Bandeja({ plan, ahora, cambiar, agregar, abrir, verSemana, preguntar, hablar }: Props) {
+export default function Bandeja({ titulo, plan, ahora, cambiar, agregar, abrir, verSemana, preguntar, hablar }: Props) {
   const [texto, setTexto] = useState('')
   const [asignadas, setAsignadas] = useState(0)
   const campo = useRef<HTMLInputElement>(null)
@@ -46,7 +47,7 @@ export default function Bandeja({ plan, ahora, cambiar, agregar, abrir, verSeman
       {movil ? (
         <header>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">Bandeja</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{titulo}</h1>
             <span className="mr-auto truncate rounded-full border border-linea bg-ficha px-2.5 py-0.5 text-xs text-suave">{todas.length} {todas.length === 1 ? 'pendiente' : 'pendientes'}</span>
             <button aria-label="Buscar en la bandeja" aria-expanded={busqueda !== undefined} onClick={() => setBusqueda(busqueda === undefined ? '' : undefined)} className={`grid size-10 place-items-center ${busqueda === undefined ? 'text-suave' : 'text-acento'}`}><Icono de="lupa" className="size-5.5" /></button>
             <Vistas soloFiltro modo="semana" elegir={() => {}} filtro={filtro} filtrar={setFiltro} categorias={plan.categorias} />
@@ -57,7 +58,7 @@ export default function Bandeja({ plan, ahora, cambiar, agregar, abrir, verSeman
       ) : (
       <header className="flex flex-wrap items-start gap-4">
         <div className="mr-auto">
-          <h1 className="text-2xl font-bold tracking-tight">Bandeja</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{titulo}</h1>
           <p className="mt-1 text-sm text-suave">Lo que querés hacer pero todavía no tiene fecha ni hora.</p>
         </div>
         <p className="flex flex-wrap items-center gap-x-2 rounded-xl border border-linea bg-panel px-3 py-2 text-sm">

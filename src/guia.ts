@@ -1,4 +1,5 @@
-import type { Vista } from './datos'
+import { menuDe } from './apartados'
+import type { Planner, Vista } from './datos'
 import type { Seccion } from './PantallaPerfil'
 
 type Texto = string | { pc: string; cel: string }
@@ -23,22 +24,26 @@ const marca = (n: string) => `[data-guia="${n}"]`
 export const temas: Tema[] = [
   { id: 'basico', icono: '👋', nombre: 'Lo básico', resumen: 'Cómo moverte y cargar algo', pasos: [
     { titulo: 'Este es tu planner', texto: 'Te muestro cada función sobre la pantalla real. Nada de lo que veas acá cambia tus datos, y podés salir cuando quieras.', vista: 'hoy' },
-    { titulo: 'El menú', vista: 'hoy', en: [marca('menu')], texto: 'Seis pantallas: Hoy, Semana, Bandeja, Calendario, Progreso y Perfil. El número dice cuánto te falta hacer en cada una.' },
+    { desde: 13, titulo: 'El menú', vista: 'hoy', en: [marca('menu')], texto: {
+      pc: 'Cada pantalla es un apartado: tu día, la semana, el sueño, el gimnasio, las comidas y los que vos crees. El número dice cuánto te falta hacer.',
+      cel: 'Cada pantalla es un apartado: tu día, la semana, el sueño, el gimnasio, las comidas y los que vos crees. El número dice cuánto te falta hacer.' } },
+    { desde: 13, titulo: 'Más apartados', solo: 'cel', vista: 'hoy', en: [marca('mas'), marca('menu')], texto: 'Abajo entran cinco. En “Más” están los otros, y desde ahí podés elegir cuáles van primero.' },
     { titulo: 'Agregar algo', vista: 'hoy', en: [marca('nueva'), 'button[aria-label="Nueva actividad"]'], texto: {
       pc: 'Tocá acá o apretá la tecla N. Escribís todo en una línea, por ejemplo “estudiar mañana 15:00 1h”, y el planner acomoda el día, la hora y la duración.',
       cel: 'Tocá el + y escribí todo en una línea, por ejemplo “estudiar mañana 15:00 1h”. El planner acomoda el día, la hora y la duración.' } },
     { desde: 4, titulo: 'Escribir con atajos', vista: 'hoy', texto: 'Decilo como te salga: “mañana casa de Leo a las 14 horas” y “casa de Leo 2 de la tarde mañana” son lo mismo. Antes de guardar ves cómo se entendió. “gimnasio lunes y jueves 19:00” crea una rutina. “#estudio” le pone categoría y “urgente” la marca como prioritaria. Si pegás un enlace, queda como botón. Con “Guardar y sumar otra” anotás varias seguidas, y con “Más opciones” completás todo a mano.' },
     { desde: 8, titulo: 'Que se repita', vista: 'hoy', en: [marca('nueva'), 'button[aria-label="Nueva actividad"]'], texto: 'Decilo al anotar: “los martes y jueves”, “cada 3 días”, “semana por medio”, “el 10 de cada mes”, “el último viernes de cada mes” o “todos los años el 5 de marzo”. Con “hasta julio” le ponés un final. En “Más opciones” lo elegís con botones. Si después editás una, decidís si el cambio vale solo para ese día o también para los que siguen.' },
     { desde: 8, titulo: 'Notas y pasos', vista: 'hoy', en: [marca('dia'), marca('dia-vacio')], texto: 'En “Más opciones”, o al tocar una actividad, le sumás notas y una lista de pasos. Si pegás una lista, cada renglón es un paso. En Hoy los tildás tocando “0 de 3 pasos”. En lo que se repite, empiezan sin tildar cada vez.' },
-    { desde: 10, titulo: 'Buscar', vista: 'hoy', en: [marca('buscar')], texto: {
-      pc: 'Encuentra lo que anotaste por el título, una nota, un paso o la categoría, aunque sea de hace meses. Ahí mismo lo completás, o lo tocás para editarlo. Si escribís un día, como “5 de marzo”, te lleva a ese día. También busca en esta ayuda y en tus eventos de Google. Se abre con Ctrl K o con la tecla /.',
-      cel: 'Encuentra lo que anotaste por el título, una nota, un paso o la categoría, aunque sea de hace meses. Ahí mismo lo completás, o lo tocás para editarlo. Si escribís un día, como “5 de marzo”, te lleva a ese día. También busca en esta ayuda y en tus eventos de Google.' } },
+    { desde: 13, titulo: 'Buscar', vista: 'hoy', en: [marca('buscar')], texto: {
+      pc: 'Encuentra lo que anotaste por el título, una nota, un paso o la categoría, aunque sea de hace meses. Ahí mismo lo completás, o lo tocás para editarlo. Si escribís un día, como “5 de marzo”, te lleva a ese día. También busca en tus apartados, en esta ayuda y en tus eventos de Google. Se abre con Ctrl K o con la tecla /.',
+      cel: 'Encuentra lo que anotaste por el título, una nota, un paso o la categoría, aunque sea de hace meses. Ahí mismo lo completás, o lo tocás para editarlo. Si escribís un día, como “5 de marzo”, te lleva a ese día. También busca en tus apartados, en esta ayuda y en tus eventos de Google.' } },
     { titulo: 'Si te equivocás', vista: 'hoy', texto: 'Después de agregar, mover o borrar aparece un cartel abajo con “Deshacer” durante unos segundos.' },
   ] },
   { id: 'hoy', icono: '☀️', nombre: 'Tu día', resumen: 'Completar, enfocarte y cerrar el día', pasos: [
     { titulo: 'Tu día', vista: 'hoy', en: [marca('dia'), marca('dia-vacio')], texto: 'Todo lo de hoy, primero lo que tiene hora. Tocá el círculo o el ícono de la izquierda para completar, y el nombre para editar o borrar.' },
     { titulo: 'Enfocarte', vista: 'hoy', en: ['main button[aria-label^="Iniciar temporizador"]', marca('dia-vacio')], texto: 'El botón ▶ de cada actividad arranca una cuenta regresiva con su duración, o 25 minutos si no tiene.' },
     { titulo: 'Resumen de hoy', vista: 'hoy', en: ['[aria-label="Resumen de hoy"]'], texto: 'Cuántas cosas tenés, cuántas son prioritarias, cuánto llevás hecho y tu racha de días seguidos completando algo.' },
+    { desde: 13, titulo: 'También hoy', vista: 'hoy', en: [marca('tambien-hoy'), marca('dia'), marca('dia-vacio')], texto: 'Lo de hoy de cada apartado, para resolverlo sin salir de acá: cómo dormiste, qué toca entrenar, qué comés y lo que lleves en los tuyos. También la recomendación más importante. En Perfil, Apartados elegís qué aparece.' },
     { titulo: 'Los próximos días', solo: 'cel', vista: 'hoy', en: [marca('dias')], texto: 'Tocá un día para ver cómo viene.' },
     { titulo: 'Tus horarios', solo: 'pc', vista: 'hoy', en: [marca('bloques')], texto: 'El día en bloques. Tocá un hueco para agregar algo a esa hora, o un bloque para editarlo.' },
     { desde: 8, titulo: 'Hábitos', vista: 'hoy', en: [marca('habitos')], texto: 'Lo que hacés seguido, por semana o cada pocos días, aparece acá. Marcá cada día que lo cumpliste, también los que ya pasaron. Lo que se repite por mes o por año no cuenta como hábito.' },
@@ -67,13 +72,36 @@ export const temas: Tema[] = [
     { titulo: 'Tu semana en números', vista: 'progreso', en: [marca('resumen')], texto: 'Horas, tareas y hábitos cumplidos, comparados con la semana pasada. Las horas se suman cuando la actividad tiene duración.' },
     { titulo: 'Tus metas', vista: 'progreso', en: [marca('metas')], texto: 'Cuántas veces por semana querés hacer algo de cada categoría. Tocá el número para cambiarlo.' },
     { titulo: 'Compartir', solo: 'cel', vista: 'progreso', en: ['button[aria-label="Compartir resumen"]'], texto: 'Manda un resumen de tu semana por WhatsApp o donde quieras.' },
-    { titulo: 'Registro de entreno', vista: 'progreso', en: [marca('entreno')], texto: 'Anotá qué entrenaste cada vez, para acordarte de series y pesos.' },
+  ] },
+  { id: 'apartados', icono: '🧩', nombre: 'Tus apartados', resumen: 'Elegir, ordenar y crear', pasos: [
+    { desde: 13, titulo: 'Armar tu menú', vista: 'perfil', seccion: 'apartados', en: [marca('apartados')], texto: 'Apagá lo que no uses, arrastrá de ⠿ para ordenar, tocá el nombre para cambiarlo y el dibujo para elegir otro. Lo que escondés no se borra: al prenderlo, vuelve con todo. También elegís con qué pantalla se abre el planner.' },
+    { desde: 13, titulo: 'Crear un apartado', vista: 'perfil', seccion: 'apartados', en: [marca('fichas'), marca('crear-apartado')], texto: 'Para lo que quieras llevar: agua, gastos, estudio, mascotas. Cada uno se arma con listas para tildar, cosas de sí o no por día, cantidades con una meta y textos. Hay algunos armados para empezar, y después lo cambiás con el botón “Cambiar”.' },
+    { desde: 13, titulo: 'Las tarjetas de Hoy', vista: 'perfil', seccion: 'apartados', en: [marca('tarjetas-hoy')], texto: 'Qué se ve al lado de tu lista del día y en qué orden.' },
+  ] },
+  { id: 'sueño', icono: '🌙', nombre: 'Tu sueño', resumen: 'Tus noches y la alarma', pasos: [
+    { desde: 13, titulo: 'Anotar una noche', vista: 'sueño', en: [marca('noche')], texto: 'A la noche tocás “Me voy a dormir” y a la mañana “Me levanté”. Si te olvidaste, te propone tus horas de siempre y las confirmás con un toque. También podés decírselo al asistente: “dormí de 12 a 7”.' },
+    { desde: 13, titulo: 'Tus noches', vista: 'sueño', en: [marca('sueño-semana')], texto: 'Cada barra va de cuando te dormiste a cuando te despertaste: más abajo es más tarde. Las que llegan a tu meta llevan ✓. Tocá un día para corregirlo, contar cómo descansaste o sumar la siesta.' },
+    { desde: 13, titulo: 'A qué hora despertarte', vista: 'sueño', en: [marca('despertador')], texto: 'Una hora para cada día. Con eso te dice a qué hora acostarte, y te avisa si mañana tenés algo antes de levantarte. Podés cambiarla para un solo día.' },
+    { desde: 13, titulo: 'Recomendaciones', vista: 'sueño', en: [marca('consejos')], texto: 'Salen de lo que anotás y de guías oficiales de salud. Hay en Sueño, Gimnasio y Comidas. Algunas se resuelven con un toque, y las que no te sirvan las sacás. No reemplazan a un médico.' },
+  ] },
+  { id: 'gimnasio', icono: '💪', nombre: 'El gimnasio', resumen: 'Rutinas, entrenar y tus marcas', pasos: [
+    { desde: 13, titulo: 'Tus rutinas', vista: 'gimnasio', en: [marca('rutinas')], texto: 'Elegí un modelo o armá la tuya: ejercicios, series, repeticiones, peso y descanso. Si le ponés días, aparece sola en Hoy, en tu semana y en el widget, y te avisa como cualquier actividad.' },
+    { desde: 13, titulo: 'Entrenar', vista: 'gimnasio', en: [marca('entrenar')], texto: 'Tocá “Empezar” y tildá cada serie: ya está escrito lo que hiciste la vez pasada, y arranca la cuenta del descanso. Al terminar queda guardado y la rutina, marcada como hecha. Si cerrás en el medio, seguís donde estabas, en ese mismo dispositivo.' },
+    { desde: 13, titulo: 'Tus mejores marcas', vista: 'gimnasio', en: [marca('marcas')], texto: 'Lo mejor que hiciste en cada ejercicio. Tocá uno para ver cómo fue subiendo.' },
+    { desde: 13, titulo: 'Tu semana de entreno', vista: 'gimnasio', en: [marca('semana-gimnasio')], texto: 'Los días que entrenaste y los que tocan. Abajo cambiás tu meta, el descanso de siempre y si pesás en kilos o en libras.' },
+    { desde: 13, titulo: 'Lo que entrenaste', vista: 'gimnasio', en: [marca('entreno')], texto: 'Cada entrenamiento, con sus series si lo tocás. Lo que hacés sin rutina, como un partido, lo anotás acá. Lo que tenías en Progreso está en esta lista.' },
+  ] },
+  { id: 'comidas', icono: '🍽️', nombre: 'Las comidas', resumen: 'La semana, las compras y tus platos', pasos: [
+    { desde: 13, titulo: 'Planear la semana', vista: 'comidas', en: [marca('comidas-semana')], texto: 'Tocá un lugar y escribí qué vas a comer, o elegí de la lista. “Proponeme lo que falta” llena lo que está libre, y si algo no te gusta lo cambiás. En “Comidas y horarios” elegís cuántas hacés por día.' },
+    { desde: 13, titulo: 'Las compras', vista: 'comidas', en: [marca('compras')], texto: 'Una lista para tildar en el súper. Con un toque se le suma lo que llevan las comidas de la semana. También se lo decís al asistente: “agregá leche a las compras”.' },
+    { desde: 13, titulo: 'Tus platos', vista: 'comidas', en: [marca('platos')], texto: 'Guardá los que hacés siempre, con lo que llevan. Son los primeros que te propone.' },
   ] },
   { id: 'voz', icono: '🎙️', nombre: 'El asistente', resumen: 'Hablarle, preguntarle y que te responda', pasos: [
     { titulo: 'Hablarle', vista: 'hoy', en: ['nav button[aria-label="Hablarle al planner"]', marca('voz')], texto: {
       pc: 'Tocá el micrófono o apretá la tecla V, y hablá. También podés escribirle en “Preguntar a Planner AI”.',
       cel: 'Tocá el micrófono y hablá, o tocá el texto para escribirle.' } },
-    { desde: 11, titulo: 'Qué podés pedirle', vista: 'hoy', texto: 'Hablale con tus palabras y en el orden que quieras: “anotá dentista mañana a las 3”, “pagar el alquiler el 10 de cada mes”, “¿qué tengo hoy?”, “¿cuándo estoy libre el viernes?”, “sacar la ropa en dos horas”, “ya hice gimnasio”, “pasá estudiar al jueves”, “buscá la cédula” o “deshacer”. Si entendió mal, seguí hablando: “no, a las 5”, “mejor el jueves” o “borrala” corrigen lo último que anotaste.' },
+    { desde: 13, titulo: 'Qué podés pedirle', vista: 'hoy', texto: 'Hablale con tus palabras y en el orden que quieras: “anotá dentista mañana a las 3”, “pagar el alquiler el 10 de cada mes”, “¿qué tengo hoy?”, “¿cuándo estoy libre el viernes?”, “sacar la ropa en dos horas”, “ya hice gimnasio”, “pasá estudiar al jueves”, “buscá la cédula” o “deshacer”. Si entendió mal, seguí hablando: “no, a las 5”, “mejor el jueves” o “borrala” corrigen lo último que anotaste.' },
+    { desde: 13, titulo: 'Pedirle por tus apartados', vista: 'hoy', texto: '“Me voy a dormir”, “dormí de 12 a 7”, “despertame mañana a las 7”, “¿qué me toca entrenar?”, “¿qué hay de cena?”, “de cena mañana pizza”, “agregá leche a las compras” o “tomé dos vasos de agua”, si llevás el agua. Con Groq también le podés pedir “armame las cenas de la semana”. Siri entiende lo mismo.' },
     { titulo: 'Voz y respuestas', vista: 'perfil', seccion: 'voz', en: ['[role="tabpanel"]'], texto: 'Acá elegís si responde en voz alta y si te cuenta el día al entrar. Con Voice Studio usa la voz que elijas en tu PC, y con Groq responde preguntas de cualquier tema.' },
   ] },
   { id: 'avisos', icono: '🔔', nombre: 'Los avisos', resumen: 'Que te avise antes de cada cosa', pasos: [
@@ -87,7 +115,7 @@ export const temas: Tema[] = [
   { id: 'externos', icono: '🧩', nombre: 'Con qué funciona', resumen: 'Google, Siri, Scriptable, Groq, Voice Studio y por qué', pasos: [
     { desde: 2, titulo: 'Los programas de afuera', vista: 'hoy', texto: 'Algunas funciones usan programas o servicios que no son del planner. Acá te muestro cuáles son, qué hace cada uno y qué pasa si no responde.',
       porque: 'el planner es una página web. Por eso anda igual en la PC y en el celular, pero hay cosas que una página no puede hacer sola.' },
-    { desde: 12, titulo: 'Supabase: tus datos', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Es donde se guardan tu cuenta, tus actividades y una copia de cada noche. A cada cuenta le muestra solo lo suyo, y todo viaja cifrado. El registro está cerrado: entran solo las cuentas que ya existen, y para sumar a alguien se abre un rato desde Supabase. Si no hay internet seguís usando el planner, y lo que cambies se sube al volver.',
+    { desde: 13, titulo: 'Supabase: tus datos', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Es donde se guardan tu cuenta, tus actividades, lo de cada apartado y una copia de cada noche. A cada cuenta le muestra solo lo suyo, y todo viaja cifrado. El registro está cerrado: entran solo las cuentas que ya existen, y para sumar a alguien se abre un rato desde Supabase. Si no hay internet seguís usando el planner, y lo que cambies se sube al volver.',
       porque: 'si los datos quedaran solo en el navegador, la PC y el celular no verían lo mismo.' },
     { desde: 2, titulo: 'Google: entrar', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Google le dice al planner quién sos: tu nombre, tu correo y tu foto. No le da acceso a tus correos ni a tu calendario de Google.',
       porque: 'así no tenés que crear otra contraseña. También podés entrar con correo y contraseña.' },
@@ -110,16 +138,20 @@ export const temas: Tema[] = [
       porque: 'el iPhone decide cada cuánto se redibuja un widget para cuidar la batería, y una página no puede apurarlo.' },
     { desde: 3, titulo: 'Ordenar el widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-orden')], texto: 'Por tiempo pone arriba la tarea que falta menos y al final las que no tienen día. Si preferís tu orden, arrastrá las tareas desde ⠿.',
       porque: 'el iPhone no deja arrastrar dentro de un widget, por eso se ordena acá. En el chico entran cuatro tareas: las de arriba son las que se ven.' },
-    { desde: 11, titulo: 'Hablarle al widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'Tocá el micrófono: está en la lista y también en el widget mediano y grande. Decí lo que quieras anotar, mover o marcar como hecho y tocá Done. Después te muestra la lista, y si entendió mal tocás Corregir, o el micrófono otra vez y decís “no, a las 5”. Si ponés “voz” en el Parameter del chico, al tocarlo escucha directo.',
-      porque: 'el iPhone no deja usar el micrófono desde la pantalla de inicio, por eso se abre Scriptable un momento. El dictado es el del iPhone. Para borrar o hacer preguntas de otros temas, usá el planner.' },
-    { desde: 11, titulo: 'Siri: pedirle sin abrirlo', vista: 'perfil', seccion: 'cuenta', en: [marca('siri')], texto: 'Decís “Oye Siri, mi agenda” y le pedís al planner lo mismo que a su asistente. Se arma una sola vez en Atajos, una app que ya viene en el iPhone: un atajo escucha lo que decís y se lo pasa al planner por un enlace privado. Necesita internet. Si no contesta, tocá el atajo en la app Atajos para ver qué pasó. También podés ponerlo en el botón de acción, o en dos toques atrás del teléfono, desde Configuración.',
+    { desde: 13, titulo: 'Hablarle al widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'Tocá el micrófono: está en la lista y también en el widget mediano y grande. Decí lo que quieras anotar, mover o marcar como hecho y tocá Done. Después te muestra la lista, y si entendió mal tocás Corregir, o el micrófono otra vez y decís “no, a las 5”. Si ponés “voz” en el Parameter del chico, al tocarlo escucha directo.',
+      porque: 'el iPhone no deja usar el micrófono desde la pantalla de inicio, por eso se abre Scriptable un momento. El dictado es el del iPhone. El widget solo conoce tus actividades: para borrar, para los apartados o para preguntas de otros temas, usá el planner.' },
+    { desde: 13, titulo: 'Atajos: la alarma del iPhone', vista: 'sueño', en: [marca('alarma-iphone'), marca('despertador')], texto: 'Atajos ya viene en el iPhone. Armás uno una sola vez, con los pasos que están acá, y cada noche le pregunta al planner a qué hora te levantás y pone la alarma “Planner” en Reloj. Necesita internet a esa hora: si no hay, queda la alarma que estaba. Hasta que la veas sonar, dejá también la de siempre.',
+      porque: 'Apple no deja que una página web ponga alarmas ni haga sonar el teléfono en silencio. Reloj sí, y Atajos puede hablar con los dos. El enlace que usa solo dice tu hora de despertar y puede anotar cuándo dormiste: no muestra nada más.' },
+    { desde: 13, titulo: 'Guías de salud: las recomendaciones', vista: 'sueño', en: [marca('consejos')], texto: 'Salen de los CDC, el Departamento de Salud de Estados Unidos, el Colegio Americano de Medicina del Deporte y la guía alimentaria de Uruguay. Los enlaces abren su página; si alguna no abre, las recomendaciones siguen.',
+      porque: 'así sabés de dónde sale cada una.' },
+    { desde: 13, titulo: 'Siri: pedirle sin abrirlo', vista: 'perfil', seccion: 'cuenta', en: [marca('siri')], texto: 'Decís “Oye Siri, mi agenda” y le pedís al planner lo mismo que a su asistente. Se arma una sola vez en Atajos, una app que ya viene en el iPhone: un atajo escucha lo que decís y se lo pasa al planner por un enlace privado. Necesita internet. Si no contesta, tocá el atajo en la app Atajos para ver qué pasó.',
       porque: 'Apple no deja que una página web hable con Siri, pero un atajo sí puede. Como ese enlace se puede escapar, desde ahí no se borra lo que ya tenías: solo se deshace lo último que pediste.' },
     { desde: 2, titulo: 'Quién entrega los avisos', vista: 'perfil', seccion: 'avisos', en: [marca('avisos')], texto: {
       pc: 'Supabase revisa cada minuto qué viene y manda el aviso. Lo entrega Google si usás Chrome, y Apple en el iPhone. Viaja cifrado, así que ellos no pueden leerlo.',
       cel: 'Supabase revisa cada minuto qué viene y manda el aviso. En el iPhone lo entrega Apple, y viaja cifrado, así que no puede leerlo.' },
       porque: 'el planner cerrado no puede avisarte solo. En el iPhone, Apple lo permite únicamente si lo abrís desde un ícono en la pantalla de inicio.' },
-    { desde: 11, titulo: 'Groq: preguntas libres', vista: 'perfil', seccion: 'voz', en: [marca('groq')], texto: 'Es una inteligencia artificial por internet, y responde también cuando preguntás por Siri. Le llegan tu pregunta, las actividades cercanas y, si conectaste Google Calendar, esos eventos. Si no hay Voice Studio, también tu voz, para pasarla a texto.',
-      porque: 'el planner entiende solo los pedidos sobre tus tareas. Para hablar de cualquier otro tema hace falta un modelo grande, y Groq es rápido y tiene un plan gratis.' },
+    { desde: 13, titulo: 'Groq: preguntas libres', vista: 'perfil', seccion: 'voz', en: [marca('groq')], texto: 'Es una inteligencia artificial por internet, y responde también cuando preguntás por Siri. Le llegan tu pregunta, las actividades cercanas, un resumen de los apartados que tengas a la vista (sueño, rutinas, comidas y los tuyos, sin los textos) y, si conectaste Google Calendar, esos eventos. Lo que escondas no se le manda. Si no hay Voice Studio, también tu voz, para pasarla a texto.',
+      porque: 'el planner entiende solo los pedidos sobre lo que anotás. Para hablar de cualquier otro tema hace falta un modelo grande, y Groq es rápido y tiene un plan gratis.' },
     { desde: 2, titulo: 'Si Groq no responde', vista: 'perfil', seccion: 'voz', en: [marca('groq')], texto: 'Acá ves cómo está. El plan gratis tiene un límite de preguntas por día; si se termina, el asistente sigue anotando y moviendo tus tareas. Si dice que falta la clave, se crea en Groq y se guarda en Supabase con el nombre GROQ_API_KEY.',
       porque: 'la clave no se escribe en el planner porque la página es pública y cualquiera podría copiarla.',
       enlace: { texto: 'Abrir las claves de Groq', url: 'https://console.groq.com/keys' } },
@@ -140,7 +172,7 @@ export const temas: Tema[] = [
     { titulo: 'Categorías', solo: 'pc', vista: 'perfil', seccion: 'categorías', en: ['[role="tabpanel"]'], texto: 'Creá las tuyas, cambiales el nombre o el color, o borrá las que no uses.' },
     { titulo: 'Categorías', solo: 'cel', vista: 'perfil', seccion: 'aspecto', en: [marca('categorias')], texto: 'Creá las tuyas, cambiales el nombre o el color, o borrá las que no uses.' },
     { desde: 12, titulo: 'Tu cuenta', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Tus datos se guardan solos en tu cuenta. Acá cambiás la contraseña o salís. Cada vez que cambia te llega un correo: si no fuiste vos, recuperala desde la pantalla de entrada y después tocá “Cerrar las demás sesiones”. Eso sirve también si perdiste un dispositivo: deja tu cuenta abierta solo acá, y desconecta el widget, Siri y el enlace del calendario. Al salir, tus datos se borran de este dispositivo y siguen en tu cuenta.' },
-    { desde: 7, titulo: 'Recuperar algo borrado', vista: 'perfil', seccion: 'cuenta', en: [marca('copias')], texto: 'Cada noche se guarda una copia sola. Elegí la de un día en que todavía estaba lo que buscás: te muestra qué falta y lo traés de vuelta con un toque, sin perder lo demás. También podés volver todo a como estaba. Quedan las últimas 14 y una por mes durante medio año. Con “Descargar copia” te llevás un archivo tuyo.' },
+    { desde: 13, titulo: 'Recuperar algo borrado', vista: 'perfil', seccion: 'cuenta', en: [marca('copias')], texto: 'Cada noche se guarda una copia sola. Elegí la de un día en que todavía estaba lo que buscás: te muestra qué falta, también apartados, rutinas y platos, y lo traés de vuelta con un toque, sin perder lo demás. También podés volver todo a como estaba. Quedan las últimas 14 y una por mes durante medio año. Con “Descargar copia” te llevás un archivo tuyo.' },
     { desde: 7, titulo: 'Borrar la cuenta', vista: 'perfil', seccion: 'cuenta', en: [marca('borrar-cuenta')], texto: 'Está al final y te pide confirmarlo por escrito. Se cierra enseguida en todos los dispositivos y se borra a los siete días. Si volvés a entrar antes, se cancela y no perdés nada.' },
     { titulo: 'Widget del iPhone', vista: 'perfil', seccion: 'cuenta', en: [marca('widget')], texto: 'Pone tus tareas en la pantalla de inicio. Al tocarlo se abre la lista completa. Seguí estos pasos una sola vez.' },
     { titulo: 'Volver a esta ayuda', vista: 'hoy', en: [marca('ayuda')], texto: {
@@ -152,11 +184,13 @@ export const temas: Tema[] = [
 export const edicion = Math.max(...temas.flatMap(t => t.pasos.map(p => p.desde ?? 1)))
 
 /** Sin tema, todos. Con `nuevo`, lo que se sumó después de la edición que ya vio. */
-export const pasosDe = (movil: boolean, id?: string, visto = 0) => {
+export const pasosDe = (movil: boolean, id?: string, visto = 0, plan?: Pick<Planner, 'apartados'>) => {
+  // De un apartado escondido no se cuenta nada: el recorrido lo tendría que abrir
+  const ve = plan && new Set<string>(menuDe(plan).map(a => a.id))
   const texto = (t?: Texto) => typeof t === 'object' ? movil ? t.cel : t.pc : t
   return temas
     .filter(t => !id || id === 'nuevo' || t.id === id)
     .flatMap(t => t.pasos
-      .filter(p => (!p.solo || p.solo === (movil ? 'cel' : 'pc')) && (id !== 'nuevo' || (p.desde ?? 1) > visto))
+      .filter(p => (!ve || !p.vista || ve.has(p.vista)) && (!p.solo || p.solo === (movil ? 'cel' : 'pc')) && (id !== 'nuevo' || (p.desde ?? 1) > visto))
       .map(p => ({ ...p, idTema: t.id, tema: t.nombre, texto: texto(p.texto)!, porque: texto(p.porque) })))
 }

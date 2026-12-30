@@ -19,7 +19,16 @@ Un cambio que se nota al usar la app no está terminado hasta que `src/guia.ts` 
 
 - El widget (`src/widget/scriptable.ts`) se publica con la página, y el iPhone lo baja solo.
 - Las funciones de `supabase/functions` no se publican solas. Después de subir el cambio a GitHub, se suben a Supabase con su `deno.json`, si tiene, y un `index.ts` de una línea que las baja de ese commit: `import 'https://raw.githubusercontent.com/kratos1891/planner/COMMIT/supabase/functions/NOMBRE/index.ts'`.
-- `siri` usa las reglas de la app (`src/siri.ts` y lo que importa). Si cambian y no se vuelve a subir, Siri sigue con las viejas.
+- `siri` usa las reglas de la app (`src/siri.ts` y lo que importa, también `src/dichos.ts`). Si cambian y no se vuelve a subir, Siri sigue con las viejas.
+- `alarma` le dice al atajo del iPhone a qué hora poner la alarma (`src/dormir.ts`). Contesta solo una hora, como `07:00`; cualquier otra cosa no lleva dos puntos, porque el atajo borra la alarma anterior si los ve. Ante la duda, la alarma vieja queda.
+- `asistente` lleva las instrucciones para Groq (`groq.ts`). Si suma una acción, `preparar` en `src/libre.ts` tiene que saber hacerla.
+- `siri` y `alarma` comparten `supabase/functions/base.ts`.
+
+## Apartados
+
+- Todo lo que se ve en el menú es un apartado: `src/apartados.ts` dice cuáles hay, y cada persona los ordena, esconde, renombra o crea (`src/propios.ts`). Lo escondido no se borra, y tampoco lo nombran el tutorial ni el asistente.
+- Lo de cada apartado se guarda en `elementos`, una fila por cosa (`src/sincronizar.ts`). Un tipo nuevo va ahí y en `src/copia.ts`.
+- Las recomendaciones (`src/consejos.ts`) son generales y llevan su fuente. Nada de dietas, calorías ni consejos médicos.
 
 ## Seguridad
 

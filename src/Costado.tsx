@@ -1,7 +1,10 @@
+import { tarjetas, type TarjetaDeHoy } from './apartados'
+import { Fragment, type ReactNode } from 'react'
 import { alternar, bandeja, delDia, habitos, hacerHoy, nombreDia, semanaDe, textoMinutos, type Ocurrencia, type Planner } from './datos'
 
 type Props = {
   soloHabitos?: boolean // en el celular lo demás tiene su propia pantalla
+  tambien: ReactNode // lo de los apartados
   plan: Planner
   hoy: string
   racha: number
@@ -15,7 +18,7 @@ const suma = (os: Ocurrencia[]) => os.reduce((n, o) => n + (o.minutos ?? 0), 0)
 export const textoRacha = (n: number) => !n ? 'Sin racha todavía' : `Racha de ${n} ${n === 1 ? 'día' : 'días'}`
 
 /** Progreso, bandeja y hábitos, al costado del día. */
-export default function Costado({ soloHabitos, plan, hoy, racha, cambiar, abrir, verBandeja, anotar }: Props) {
+export default function Costado({ soloHabitos, tambien, plan, hoy, racha, cambiar, abrir, verBandeja, anotar }: Props) {
   const dia = delDia(plan, hoy), hechas = dia.filter(o => o.estado === 'hecha')
   const porciento = dia.length ? Math.round((hechas.length / dia.length) * 100) : 0
   const semana = semanaDe(hoy).flatMap(f => delDia(plan, f)), hechasSemana = semana.filter(o => o.estado === 'hecha').length
@@ -23,9 +26,11 @@ export default function Costado({ soloHabitos, plan, hoy, racha, cambiar, abrir,
   const enEspera = bandeja(plan)
   const rutinas = habitos(plan, hoy)
 
-  return (
-    <>
-      {!soloHabitos && <><section className="tarjeta xl:py-3">
+  const van: Record<TarjetaDeHoy, ReactNode> = {
+    horarios: null,
+    apartados: tambien,
+    progreso: !soloHabitos && (
+      <section className="tarjeta xl:py-3">
         <h2 className={titulo}>Progreso diario</h2>
         <p className={bajada}>{dia.length ? 'Lo que completaste hoy' : 'Todavía no hay nada para hoy'}</p>
         <div className="mt-2 flex items-center gap-4">
@@ -51,7 +56,8 @@ export default function Costado({ soloHabitos, plan, hoy, racha, cambiar, abrir,
           </div>
         </div>
       </section>
-
+    ),
+    bandeja: !soloHabitos && (
       <section className="tarjeta xl:py-3">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className={titulo}>Bandeja de entrada</h2>
@@ -68,8 +74,9 @@ export default function Costado({ soloHabitos, plan, hoy, racha, cambiar, abrir,
           ))}
         </ul>
         {!enEspera.length && <button onClick={anotar} className="w-full rounded-lg border border-dashed border-linea py-2 text-sm text-suave hover:border-suave">+ Anotar una idea</button>}
-      </section></>}
-
+      </section>
+    ),
+    habitos: (
       <section data-guia="habitos" className="tarjeta xl:py-3">
         <h2 className={titulo}>Hábitos diarios</h2>
         <p className={bajada}>{rutinas.length ? 'Tus rutinas de esta semana' : 'Lo que cargues con “se repite” aparece acá'}</p>
@@ -95,8 +102,9 @@ export default function Costado({ soloHabitos, plan, hoy, racha, cambiar, abrir,
           </table>
         )}
       </section>
-    </>
-  )
+    ),
+  }
+  return <>{tarjetas(plan).filter(t => !t.oculta).map(t => <Fragment key={t.id}>{van[t.id]}</Fragment>)}</>
 }
 
 const Barra = ({ partes }: { partes: [number, string][] }) => (

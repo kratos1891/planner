@@ -5,13 +5,16 @@ import Pregunta from './Pregunta'
 import BarraMovil from './BarraMovil'
 import { useMovil } from './useMovil'
 import Preguntar from './Preguntar'
+import TambienHoy from './TambienHoy'
 import Tarjeta from './Tarjeta'
+import { verTarjeta } from './apartados'
+import type { Rutina } from './gimnasio'
 import { TarjetaEvento } from './Evento'
 import { juntar } from './eventos'
 import { Icono } from './iconos'
 import { useClima } from './clima'
 import { festejar } from './movimiento'
-import { alternar, clave, delDia, marcar, nombreDia, numeroDeSemana, enHora, numeros, pasar, sinResolver, sumarDias, tildar, type Ocurrencia, type Planner, type Vista } from './datos'
+import { alternar, clave, delDia, marcar, nombreDia, numeroDeSemana, enHora, numeros, pasar, sinResolver, sumarDias, tildar, type Ocurrencia, type Pantalla, type Planner } from './datos'
 
 type Props = {
   plan: Planner
@@ -25,7 +28,8 @@ type Props = {
   ayuda: () => void
   novedades: boolean
   verDia: (fecha: string) => void
-  ir: (v: Vista) => void
+  ir: (v: Pantalla) => void
+  entrenar: (r?: Rutina) => void
   cambiar: (f: (p: Planner) => Planner, aviso?: string) => void
   nueva: (fecha?: string, hora?: string) => void
   abrir: (o: Ocurrencia) => void
@@ -34,7 +38,7 @@ type Props = {
   hablar: () => void
 }
 
-export default function Hoy({ plan, eventos, ahora, nombre, avatar, avatarChico, verAvisos, buscar, ayuda, novedades, verDia, ir, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
+export default function Hoy({ plan, eventos, ahora, nombre, avatar, avatarChico, verAvisos, buscar, ayuda, novedades, verDia, ir, entrenar, cambiar, nueva, abrir, enfocar, preguntar, hablar }: Props) {
   const [cerrando, setCerrando] = useState(false)
   const { clima, activar } = useClima()
   const movil = useMovil()
@@ -127,6 +131,9 @@ export default function Hoy({ plan, eventos, ahora, nombre, avatar, avatarChico,
     </p>
   )
 
+  const tambien = <TambienHoy plan={plan} ahora={ahora} cambiar={cambiar} ir={ir} entrenar={entrenar} />
+  const conHorarios = verTarjeta(plan, 'horarios')
+
   if (movil) return (
     <>
       <BarraMovil buscar={buscar} ayuda={ayuda} novedades={novedades} verAvisos={verAvisos} avatar={avatarChico} verPerfil={() => ir('perfil')} atrasadas={atrasadas.length} proxima={proxima && `Lo próximo: ${proxima.titulo}, a las ${proxima.hora}.`} />
@@ -157,7 +164,7 @@ export default function Hoy({ plan, eventos, ahora, nombre, avatar, avatarChico,
       </div>
       {tuDia}
       {rapida}
-      <div className="mt-5"><Costado soloHabitos plan={plan} hoy={hoy} racha={racha} cambiar={cambiar} abrir={abrir} verBandeja={() => ir('bandeja')} anotar={() => nueva('')} /></div>
+      <div className="mt-5 space-y-4"><Costado soloHabitos tambien={tambien} plan={plan} hoy={hoy} racha={racha} cambiar={cambiar} abrir={abrir} verBandeja={() => ir('bandeja')} anotar={() => nueva('')} /></div>
     </>
   )
 
@@ -184,7 +191,7 @@ export default function Hoy({ plan, eventos, ahora, nombre, avatar, avatarChico,
       </header>
       {mensaje}
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-2 xl:h-[max(35rem,calc(100dvh-8.2rem))] xl:grid-cols-[1.55fr_1.57fr_1fr]">
+      <div className={`mt-5 grid gap-4 xl:h-[max(35rem,calc(100dvh-8.2rem))] ${conHorarios ? 'lg:grid-cols-2 xl:grid-cols-[1.55fr_1.57fr_1fr]' : 'xl:grid-cols-[1.9fr_1fr]'}`}>
         <section className="tarjeta flex min-h-0 flex-col">
           <h2 className="font-bold">Tu Día (Hoy)</h2>
           <p className="text-xs text-suave">Primero lo que tiene hora, después lo que puedas</p>
@@ -200,15 +207,15 @@ export default function Hoy({ plan, eventos, ahora, nombre, avatar, avatarChico,
           {rapida}
         </section>
 
-        <section data-guia="bloques" className="tarjeta flex min-h-0 flex-col">
+        {conHorarios && <section data-guia="bloques" className="tarjeta flex min-h-0 flex-col">
           <h2 className="font-bold">Bloques de Tiempo & Horario</h2>
           <p className="text-xs text-suave">Tocá un hueco para ocuparlo</p>
           <BloquesDeHoy plan={plan} eventos={eventos} hoy={hoy} ahora={ahora} nueva={nueva} abrir={abrir} />
-        </section>
+        </section>}
 
-        <div className="flex min-h-0 flex-col gap-4 lg:col-span-2 lg:grid lg:grid-cols-2 xl:col-span-1 xl:flex">
+        <div className={`flex min-h-0 flex-col gap-4 lg:grid lg:grid-cols-2 xl:flex ${conHorarios ? 'lg:col-span-2 xl:col-span-1' : ''}`}>
           <div className="contents xl:-mr-2 xl:flex xl:min-h-0 xl:flex-1 xl:flex-col xl:gap-3 xl:overflow-y-auto xl:pr-2">
-            <Costado plan={plan} hoy={hoy} racha={racha} cambiar={cambiar} abrir={abrir} verBandeja={() => ir('bandeja')} anotar={() => nueva('')} />
+            <Costado tambien={tambien} plan={plan} hoy={hoy} racha={racha} cambiar={cambiar} abrir={abrir} verBandeja={() => ir('bandeja')} anotar={() => nueva('')} />
           </div>
           <Preguntar preguntar={preguntar} hablar={hablar} className="self-end md:w-full xl:self-auto" />
         </div>

@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { supabaseUrl } from './config'
-import { filaSiri } from './siri'
+import { filaDeEnlace } from './enlaces'
 import { useMovil } from './useMovil'
-import { anularSiri, nube } from './useNube'
+import { anularEnlace, nube } from './useNube'
 
 /** Crea el enlace privado con el que un atajo del iPhone le habla al planner, y muestra cómo armar ese atajo. */
 export default function AjustesSiri() {
@@ -22,7 +22,7 @@ export default function AjustesSiri() {
     setOcupado(true)
     const clave = Array.from(crypto.getRandomValues(new Uint8Array(24)), x => x.toString(16).padStart(2, '0')).join('')
     const datos = { creada: new Date().toISOString(), zona: Intl.DateTimeFormat().resolvedOptions().timeZone }
-    const fallo = (await anularSiri()).error ?? (await nube!.from('elementos').insert({ clave: await filaSiri(clave), datos })).error
+    const fallo = (await anularEnlace('siri')).error ?? (await nube!.from('elementos').insert({ clave: await filaDeEnlace('siri', clave), datos })).error
     setOcupado(false)
     if (fallo) return setMensaje('No se pudo crear. Revisá tu conexión y probá de nuevo.')
     setEnlace(`${supabaseUrl}/functions/v1/siri?k=${clave}&t=`)
@@ -31,7 +31,7 @@ export default function AjustesSiri() {
   }
   const copiar = () => navigator.clipboard.writeText(enlace).then(() => setMensaje('Copiado. Ahora armá el atajo.'), () => setMensaje('No se pudo copiar solo. Mantené apretado el enlace y elegí Copiar.'))
   const anular = async () => {
-    if ((await anularSiri()).error) return setMensaje('No se pudo anular. Probá de nuevo.')
+    if ((await anularEnlace('siri')).error) return setMensaje('No se pudo anular. Probá de nuevo.')
     setCreado(false)
     setEnlace('')
     setMensaje('Anulado. Ese atajo ya no puede ver ni anotar nada.')

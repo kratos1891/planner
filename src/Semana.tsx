@@ -9,6 +9,7 @@ import { acomodar, lunesDe, SIN_DURACION } from './semana'
 import { useArrastre, type Destino } from './useArrastre'
 
 type Props = {
+  titulo: string
   plan: Planner
   eventos: Eventos
   google: boolean
@@ -27,7 +28,7 @@ type Props = {
 const parte = (min: number) => `${(min / 1440) * 100}%`
 
 /** La columna tiene las 24 horas. En PC se estira para que de 8 a 24 entre en la pantalla. */
-export default function Semana({ plan, eventos, google, ahora, dia, setDia, nueva, abrir, mover, modo: pedido, elegir, filtro, filtrar }: Props) {
+export default function Semana({ titulo, plan, eventos, google, ahora, dia, setDia, nueva, abrir, mover, modo: pedido, elegir, filtro, filtrar }: Props) {
   const movil = useMovil()
   const modo = movil ? 'dia' : pedido // en el celular, un día por vez y los siete arriba
   const caja = useRef<HTMLDivElement>(null)
@@ -81,7 +82,7 @@ export default function Semana({ plan, eventos, google, ahora, dia, setDia, nuev
         <>
           <div className="flex items-center gap-1">
             <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" className="w-9" />
-            <h1 className="mr-auto ml-1 text-xl font-bold">Semana</h1>
+            <h1 className="mr-auto ml-1 text-xl font-bold">{titulo}</h1>
             <button aria-label="Semana anterior" onClick={() => irA(sumarDias(primero, -7))} className="grid h-10 w-8 place-items-center text-2xl text-suave">‹</button>
             <button onClick={() => setDia(new Date())} aria-label="Volver a hoy" className="text-[0.95rem] font-medium whitespace-nowrap">{nombreDia(siete[0], { day: 'numeric', month: 'short' })} - {nombreDia(siete[6], { day: 'numeric', month: 'short' })}</button>
             <button aria-label="Semana siguiente" onClick={() => irA(sumarDias(primero, 7))} className="grid h-10 w-8 place-items-center text-2xl text-suave">›</button>

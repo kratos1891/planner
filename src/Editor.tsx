@@ -48,6 +48,7 @@ export default function Editor({ o, inicial, fecha, hoy, categorias, avisosDeSie
       fecha: dia,
       hora: String(d.get('hora')) || undefined,
       minutos: Number(d.get('minutos')) || undefined,
+      ...(o?.rutina && { rutina: o.rutina }), // sigue siendo la del gimnasio
       ...(!soloDia && { hasta: undefined, ...juntar(repite, dia || hoy, numero) }),
     }, alcance)
   }

@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
-import { diaBuscado, encontrar, encontrarEventos, palabrasDe, resaltar, type Grupo } from './busqueda'
-import { nombreDia, seRepite, sumarDias, textoRepeticion, type Ocurrencia, type Planner } from './datos'
+import { diaBuscado, encontrar, encontrarEnApartados, encontrarEventos, palabrasDe, resaltar, type Grupo } from './busqueda'
+import { nombreDia, seRepite, sumarDias, textoRepeticion, type Ocurrencia, type Pantalla, type Planner } from './datos'
 import { pasosDe } from './guia'
 import { simple } from './frase'
-import { Icono } from './iconos'
+import { Icono, IconoApartado } from './iconos'
 import { useHoja } from './useHoja'
 import { useMovil } from './useMovil'
 
@@ -12,6 +12,7 @@ type Props = {
   eventos: () => Ocurrencia[] // los de Google
   hoy: string
   abrir: (o: Ocurrencia) => void
+  ir: (v: Pantalla) => void
   alternar: (o: Ocurrencia) => void
   verDia: (fecha: string) => void
   anotar: (texto: string) => void
@@ -30,18 +31,18 @@ function cuando({ fecha, hora }: Ocurrencia, hoy: string) {
 }
 
 /** Todo lo cargado, los días y la ayuda, desde un solo lugar. */
-export default function Buscar({ plan, eventos, hoy, abrir, alternar, verDia, anotar, ayuda, verCopias, cerrar }: Props) {
+export default function Buscar({ plan, eventos, hoy, abrir, ir, alternar, verDia, anotar, ayuda, verCopias, cerrar }: Props) {
   const { hoja, salir } = useHoja(cerrar)
   const movil = useMovil()
   const [texto, setTexto] = useState('')
   const campo = useRef<HTMLInputElement>(null)
   const palabras = palabrasDe(texto), buscado = texto.trim()
   const ajenos = useMemo(eventos, [eventos])
-  const halladas = encontrar(plan, texto, hoy), deGoogle = encontrarEventos(ajenos, texto, hoy).slice(0, 8), dia = diaBuscado(texto, hoy)
-  const enAyuda = buscado.length < 3 ? [] : pasosDe(movil)
+  const halladas = encontrar(plan, texto, hoy), deGoogle = encontrarEventos(ajenos, texto, hoy).slice(0, 8), enApartados = encontrarEnApartados(plan, texto, hoy), dia = diaBuscado(texto, hoy)
+  const enAyuda = buscado.length < 3 ? [] : pasosDe(movil, undefined, 0, plan)
     .map(p => ({ p, en: [p.titulo, `${p.titulo} ${p.texto} ${p.porque ?? ''}`].findIndex(t => palabras.every(x => simple(t).includes(x))) }))
     .filter(x => x.en >= 0).sort((a, b) => a.en - b.en).slice(0, halladas.length || deGoogle.length ? 3 : 6)
-  const cuantos = halladas.length + deGoogle.length
+  const cuantos = halladas.length + deGoogle.length + enApartados.length
   const marcado = (de: string) => resaltar(de, palabras).map((x, i) => x.si ? <mark key={i} className="rounded-sm bg-acento/30 text-inherit">{x.t}</mark> : x.t)
 
   const moverse = (e: React.KeyboardEvent<HTMLDialogElement>) => {
@@ -67,7 +68,7 @@ export default function Buscar({ plan, eventos, hoy, abrir, alternar, verDia, an
       </div>
       <div className="px-2.5 pt-1 pb-3">
         <p role="status" className="sr-only">{buscado && `${cuantos} ${cuantos === 1 ? 'resultado' : 'resultados'}`}</p>
-        {!buscado && <p className="px-2 py-4 text-sm text-suave">Escribí una palabra del título, de una nota, de un paso o de una categoría. También un día, como “5 de marzo”, o algo de la ayuda, como “widget”.</p>}
+        {!buscado && <p className="px-2 py-4 text-sm text-suave">Escribí una palabra del título, de una nota, de un paso, de una categoría o de un apartado. También un día, como “5 de marzo”, o algo de la ayuda, como “widget”.</p>}
 
         {dia && (
           <button data-fila onClick={() => verDia(dia)} className={`${fila} mt-2`}>
@@ -111,6 +112,19 @@ export default function Buscar({ plan, eventos, hoy, abrir, alternar, verDia, an
           )
         })}
         {halladas.length > tope && <p className="px-2 pt-3 text-sm text-suave">Hay {halladas.length - tope} más. Sumá otra palabra para acercarte.</p>}
+
+        {enApartados.length > 0 && (
+          <section>
+            <h2 className={titulo}>En tus apartados</h2>
+            {enApartados.map(x => (
+              <button key={x.id} data-fila onClick={() => ir(x.ve)} className={`${fila} items-start`}>
+                <span className="grid size-7 shrink-0 place-items-center text-suave"><IconoApartado a={{ id: x.ve, icono: plan.apartados.find(a => a.id === x.ve)?.icono }} className="size-5" /></span>
+                <span className="min-w-0 flex-1"><span className="block leading-snug font-medium break-words">{marcado(x.titulo)}</span>{x.detalle && <span className="line-clamp-2 text-[0.8rem] leading-4.5 break-words text-suave">{marcado(x.detalle)}</span>}</span>
+                <span className="shrink-0 text-xs text-suave">{x.de}</span>
+              </button>
+            ))}
+          </section>
+        )}
 
         {deGoogle.length > 0 && (
           <section>

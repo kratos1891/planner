@@ -1,13 +1,13 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useMovil } from './useMovil'
-import { clave, nombreDia, numeros, semanaDe, sumarDias, textoMinutos, type Planner } from './datos'
+import { nombreDia, numeros, semanaDe, sumarDias, textoMinutos, type Planner } from './datos'
 import { estadisticas, semanasSeguidas } from './estadisticas'
 import { emojiDe, Icono } from './iconos'
 import { textoRacha } from './Costado'
 
 const enHoras = (min: number) => (min / 60).toFixed(1)
 
-export default function Progreso({ plan, hoy, cambiar }: { plan: Planner; hoy: string; cambiar: (f: (p: Planner) => Planner, aviso?: string) => void }) {
+export default function Progreso({ titulo, plan, hoy, cambiar }: { titulo: string; plan: Planner; hoy: string; cambiar: (f: (p: Planner) => Planner, aviso?: string) => void }) {
   const semana = semanaDe(hoy)
   const e = estadisticas(plan, hoy)
   const { racha } = numeros(plan, hoy)
@@ -26,13 +26,6 @@ export default function Progreso({ plan, hoy, cambiar }: { plan: Planner; hoy: s
       : cambio === 0 ? ['Venís parejo', 'Completaste lo mismo que la semana pasada a esta altura.']
         : ['Todavía hay tiempo', `Completaste un ${-cambio}% menos que la semana pasada a esta altura.`]
 
-  const anotar = (ev: FormEvent<HTMLFormElement>) => {
-    ev.preventDefault()
-    const texto = String(new FormData(ev.currentTarget).get('texto')).trim()
-    if (!texto) return
-    cambiar(p => ({ ...p, entrenos: [{ id: Date.now(), fecha: clave(new Date()), texto }, ...p.entrenos] }))
-    ev.currentTarget.reset()
-  }
   const movil = useMovil()
   const [aviso, setAviso] = useState('')
   const compartir = async () => {
@@ -61,30 +54,10 @@ export default function Progreso({ plan, hoy, cambiar }: { plan: Planner; hoy: s
     ['Mejor día', e.mejor ? nombreDia(e.mejor.fecha, { weekday: 'long' }) : '–', e.mejor ? e.mejor.minutos ? `(${textoMinutos(e.mejor.minutos)})` : `(${e.mejor.cantidad} hechas)` : 'Todavía sin datos'],
   ]
 
-  const registro = (
-    <>
-      <h2 className="mt-8 mb-3 text-lg font-bold">Registro de entreno</h2>
-      <form data-guia="entreno" onSubmit={anotar} className="flex gap-2">
-        <input name="texto" required placeholder="Ej.: piernas, 4 series de sentadillas" aria-label="Qué entrenaste" className="campo" />
-        <button className="boton-fuerte">Anotar</button>
-      </form>
-      <ul className="mt-3 space-y-2">
-        {plan.entrenos.map(s => (
-          <li key={s.id} className="flex gap-3 rounded-2xl border border-linea bg-panel px-4 py-3">
-            <span className="text-sm tabular-nums text-suave">{s.fecha.slice(5).split('-').reverse().join('/')}</span>
-            <span className="mr-auto min-w-0 break-words">{s.texto}</span>
-            <button aria-label="Borrar registro" className="text-suave"
-              onClick={() => cambiar(p => ({ ...p, entrenos: p.entrenos.filter(x => x.id !== s.id) }), 'Registro borrado')}>✕</button>
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-
   return (
     <>
       <div className="flex items-start">
-        <div className="mr-auto"><h1 className="text-[1.35rem] font-bold tracking-tight md:text-2xl">Progreso & Estadísticas</h1>
+        <div className="mr-auto"><h1 className="text-[1.35rem] font-bold tracking-tight md:text-2xl">{titulo}</h1>
           <p className="mt-0.5 text-sm text-suave">Esta semana · {corta(semana[0])} - {corta(semana[6])}</p></div>
         <button onClick={() => void compartir()} aria-label="Compartir resumen" className="grid size-11 place-items-center text-suave md:hidden"><Icono de="compartir" className="size-6" /></button>
       </div>
@@ -142,7 +115,6 @@ export default function Progreso({ plan, hoy, cambiar }: { plan: Planner; hoy: s
             })}
           </ul>
 
-          {!movil && registro}
         </div>
 
         <div className="space-y-3 md:max-xl:-order-1 max-xl:grid max-xl:gap-3 max-xl:space-y-0 md:max-xl:grid-cols-3">
@@ -169,7 +141,6 @@ export default function Progreso({ plan, hoy, cambiar }: { plan: Planner; hoy: s
           </section>
         </div>
       </div>
-      {movil && registro}
     </>
   )
 }

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest'
-import { alternar, borrar, borrarCategoria, crear, delDia, plannerInicial, type Planner } from './datos'
-import { aplanar, armar, sincronizar, type Cambio, type Fila, type Guardado, type Remoto } from './sincronizar'
+import { alternar, borrar, borrarCategoria, completar, crear, delDia, plannerInicial, type Planner } from './datos'
+import { aplanar, armar, sincronizar, sinPerder, type Cambio, type Fila, type Guardado, type Remoto } from './sincronizar'
 
 const hoy = '2026-12-29'
 let filas: Map<string, Fila>, reloj: number, subidas: Cambio[][]
@@ -142,4 +142,42 @@ it('no toca filas de un tipo que no conoce', async () => {
   subidas = []
   await pc.sync(); await pc.sync()
   expect(subidas).toEqual([])
+})
+
+const conApartados = (p: Planner): Planner => ({
+  ...p,
+  apartados: [{ id: 'gimnasio', nombre: 'Pesas', orden: 0 }, { id: 'mio-1', nombre: 'Lecturas', orden: 3, fichas: [{ id: 'f1', tipo: 'lista', nombre: 'Libros' }] }],
+  ajustes: { inicio: 'sueño', sueño: { alarma: true, solo: { [hoy]: '' } } }, noches: { [hoy]: { acosto: '23:30', desperto: '07:00' } },
+  rutinas: [{ id: 'g1', nombre: 'Piernas', ejercicios: [], orden: 1 }], comidas: { [`${hoy}|cena`]: { texto: 'Pizza' } }, platos: [{ id: 'x1', nombre: 'Tuco', orden: 1 }],
+  renglones: [{ id: 'r1', lista: 'compras', texto: 'Leche', orden: 1 }], anotado: { [`f2|${hoy}`]: 0, f3: 'algo' },
+})
+
+it('los apartados y lo que se anota en ellos viajan, y se borran en todos lados', async () => {
+  const p = conApartados(plannerInicial)
+  expect(armar(aplanar(p))).toEqual(p)
+  const pc = aparato(), cel = aparato()
+  pc.editar(conApartados)
+  await pc.sync(); await cel.sync()
+  expect(cel.plan).toEqual(pc.plan)
+  cel.editar(x => ({ ...x, noches: {}, comidas: {}, ajustes: { ...x.ajustes, inicio: undefined }, apartados: x.apartados.slice(0, 1) }))
+  await cel.sync(); await pc.sync()
+  expect(pc.plan).toMatchObject({ noches: {}, comidas: {}, ajustes: { sueño: { alarma: true } }, rutinas: [{ nombre: 'Piernas' }] })
+  expect(pc.plan.apartados).toHaveLength(1)
+})
+
+it('una pestaña vieja que guarda el plan sin los apartados no los borra', async () => {
+  const pc = aparato()
+  pc.editar(conApartados)
+  await pc.sync()
+  // Así lo deja la versión anterior: con las partes que conoce, y lo que sabía de la nube intacto
+  const { actividades, registros, categorias, metas, entrenos, perfil } = pc.plan
+  const crudo = { ...pc.guardado, plan: crear({ actividades, registros, categorias, metas, entrenos, perfil } as Planner, { titulo: 'De la vieja', fecha: hoy }) }
+  subidas = []
+  const g = sinPerder(crudo)
+  pc.guardado = { ...g, plan: completar(g.plan) }
+  await pc.sync()
+  expect(subidas.flat().filter(c => c.datos === null)).toEqual([])
+  expect(pc.plan).toMatchObject({ noches: { [hoy]: { acosto: '23:30' } }, rutinas: [{ nombre: 'Piernas' }], anotado: { f3: 'algo' } })
+  expect(pc.hoy()).toEqual([['De la vieja', undefined]])
+  expect(sinPerder(pc.guardado)).toBe(pc.guardado)
 })
