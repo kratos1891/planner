@@ -122,7 +122,7 @@ export async function leer(dicho: string, resolver?: Resolver, ir: typeof fetch 
   const titulo = (meta(html, 'og:title') || sinSignos(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '')).replace(/\s+/g, ' ').trim().slice(0, 200)
   if (idYt) {
     const que = /"attributedDescription"\s*:\s*\{\s*"content"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(html), dice = que ? String(JSON.parse(que[1])) : trasClave(html, 'shortDescription') || meta(html, 'og:description')
-    return { url: `https://www.youtube.com/watch?v=${idYt}`, titulo: titulo.replace(/ - YouTube$/, ''), texto: dice.slice(0, maximoTexto), video: true }
+    return { url: `https://www.youtube.com/watch?v=${idYt}`, titulo: titulo.replace(/(?:^| )- YouTube$/, ''), texto: dice.slice(0, maximoTexto), video: true }
   }
   if (de('tiktok.com')) {
     const subs = /"subtitleInfos"\s*:\s*(\[[^\]]*\])/.exec(html)

@@ -17,7 +17,7 @@ export type Que = keyof typeof esquemas
 const consignas: Record<Que, string> = {
   rutina: `Sacá las rutinas de ejercicio que haya en lo que te paso, tal como están. Una rutina por cada día o sesión; si es una sola, una sola.
 - nombre de la rutina: corto, por ejemplo "Pierna" o "Día 1: empuje". dias: solo si dice qué días de la semana, de 0 domingo a 6 sábado; si no, null.
-- cada ejercicio: nombre en español como se dice en el gimnasio ("Press de banca", "Sentadillas"), series, reps ("10" o "8-12"), en ("seg" o "min" si se cuenta por tiempo; si no, null), peso en kilos, descanso en segundos, y nota si aclara algo de cómo hacerlo (máximo 15 palabras).
+- cada ejercicio: nombre en español como se dice en el gimnasio ("Press de banca", "Sentadillas"), series, reps ("10" o "8-12"; si dura un tiempo va ese número, por ejemplo "40" segundos o "20" minutos), en ("seg" o "min" si se cuenta por tiempo; si no, null), peso en kilos, descanso en segundos, y nota si aclara algo de cómo hacerlo (máximo 15 palabras). Si es al fallo, reps va en null y la nota dice "Hasta el fallo".
 - Lo que no diga va en null. No inventes ejercicios, series ni repeticiones. Si no hay ninguna rutina, devolvé la lista vacía.`,
   platos: `Sacá las comidas o recetas que haya en lo que te paso, tal como están.
 - nombre del plato: corto. ingredientes: lo que hay que comprar, uno por uno y sin cantidades ("Harina", "Huevos"). preparacion: los pasos en pocas palabras y con las cantidades si las dice, o null.

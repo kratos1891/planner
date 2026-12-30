@@ -156,7 +156,8 @@ export function revisarRutinas(x: unknown): RutinaLeida[] {
     const ejercicios = (Array.isArray(r.ejercicios) ? r.ejercicios : []).flatMap((e: Record<string, unknown>): EjercicioLeido[] => {
       const nombre = typeof e?.nombre === 'string' ? recortar(e.nombre.trim(), 60) : ''
       if (!nombre) return []
-      const dichas = typeof e.reps === 'string' || typeof e.reps === 'number' ? repsDe(String(e.reps)) : '', en = e.en === 'seg' || e.en === 'min' ? e.en : dichas ? undefined : enDe(nombre), series = n(e.series, 1, maximoSeries), peso = n(e.peso, 0.1, 1000), descanso = n(e.descanso, 0, 900)
+      const enNota = typeof e.nota === 'string' && !e.reps ? /(\d{1,3}) (min|seg)/i.exec(e.nota) : null // a veces deja el tiempo en la nota
+      const dichas = typeof e.reps === 'string' || typeof e.reps === 'number' ? repsDe(String(e.reps)) : enNota?.[1] ?? '', en: EnQue | undefined = enNota ? enNota[2].toLowerCase() as EnQue : e.en === 'seg' || e.en === 'min' ? e.en : dichas ? undefined : enDe(nombre), series = n(e.series, 1, maximoSeries), peso = n(e.peso, 0.1, 1000), descanso = n(e.descanso, 0, 900)
       return [{ nombre, series: Math.round(series ?? (en === 'min' ? 1 : 3)), reps: dichas || (en === 'min' ? '20' : en ? '30' : '10'), ...(en && { en }), ...(peso && { peso: Math.round(peso * 100) / 100 }), ...(descanso !== undefined && { descanso: Math.round(descanso) }), ...(typeof e.nota === 'string' && e.nota.trim() && { nota: recortar(e.nota.trim(), 120) }), ...((!dichas || e.supuesto === true) && { supuesto: true }) }]
     }).slice(0, maximoEjercicios)
     const dias = [...new Set<number>((Array.isArray(r.dias) ? r.dias : []).filter((d: unknown): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6))].sort()

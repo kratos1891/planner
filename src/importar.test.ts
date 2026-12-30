@@ -80,6 +80,7 @@ describe('comidas', () => {
 
 test('lo que manda Groq se revisa igual', () => {
   expect(revisarRutinas([{ nombre: 'A', dias: [1, 9, 'x'], ejercicios: [{ nombre: 'Prensa', series: 900, reps: '10', en: null, peso: -4, descanso: null, nota: null }, { nombre: '' }, null] }, { ejercicios: [] }, 4])).toEqual([{ nombre: 'A', dias: [1], ejercicios: [{ nombre: 'Prensa', series: 3, reps: '10' }] }])
+  expect(revisarRutinas([{ nombre: 'B', ejercicios: [{ nombre: 'Circuito de abdominales', reps: null, en: 'min', nota: '10 minutos' }] }])[0].ejercicios[0]).toEqual({ nombre: 'Circuito de abdominales', series: 1, reps: '10', en: 'min', nota: '10 minutos' })
   expect(revisarRutinas('nada')).toEqual([])
   expect(revisarPlatos([{ nombre: 'Sopa', ingredientes: ['Agua', 3, ''], preparacion: null, momento: 'brunch', dia: 12 }, {}, null])).toEqual([{ nombre: 'Sopa', ingredientes: ['Agua'] }])
 })
