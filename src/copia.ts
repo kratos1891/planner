@@ -4,6 +4,7 @@ import { completar, largoNotas, largoPaso, maximoPasos, repeticionDe, seRepite, 
 import type { Noche } from './dormir'
 import { maximoEjercicios, maximoSeries, type EnQue, type Hecho, type Rutina } from './gimnasio'
 import { largoRenglon } from './listas'
+import { actividades, estilos, evitables, medibles, objetivos, todoMedible, type AjusteSalud, type Medida } from './salud'
 import { acentos, emojis, esquinas, fondos, letras, perfilInicial, tamaños, temas, type Perfil } from './perfil'
 
 // Una copia puede venir rota, editada a mano o armada por otro. De lo que trae pasa solo lo que tiene la
@@ -108,7 +109,7 @@ function apartado(a: unknown): Apartado[] {
 
 function ajustes(a: unknown): Ajustes {
   if (!esObjeto(a)) return {}
-  const { hoy: h, sueño: s, gimnasio: g, comidas: c } = a, cartas = Object.keys(tarjetasDeHoy)
+  const { hoy: h, sueño: s, gimnasio: g, comidas: c, salud: sa } = a, cartas = Object.keys(tarjetasDeHoy)
   const deHoy = (v: unknown) => Array.isArray(v) ? cartas.filter(x => v.includes(x)).sort((x, y) => v.indexOf(x) - v.indexOf(y)) : undefined
   const despertar = esObjeto(s) && Array.isArray(s.despertar) && s.despertar.length === 7 ? s.despertar.map(x => hora(x) ?? null) : undefined
   const momentos = esObjeto(c) && Array.isArray(c.momentos) ? c.momentos.flatMap(m => {
@@ -121,7 +122,23 @@ function ajustes(a: unknown): Ajustes {
     sueño: esObjeto(s) ? limpio({ meta: entero(s.meta, 180, 900), alarma: typeof s.alarma === 'boolean' ? s.alarma : undefined, despertar, solo: esObjeto(s.solo) ? pares(s.solo, dia, v => v === '' ? '' : hora(v)) : undefined }) : undefined,
     gimnasio: esObjeto(g) ? limpio({ unidad: uno(g.unidad, ['lb']), descanso: entero(g.descanso, 0, 900), meta: entero(g.meta, 1, 14) }) : undefined,
     comidas: momentos?.length ? { momentos } : undefined,
+    salud: esObjeto(sa) ? salud(sa) : undefined,
     consejos: esObjeto(a.consejos) ? pares(a.consejos, k => /^[\wñ-]{1,60}$/.test(k), v => v === 'nunca' ? v : dia(v)) : undefined,
+  })
+}
+
+const medida = (v: unknown): Medida | undefined => {
+  const bien = esObjeto(v) ? limpio(Object.fromEntries(todoMedible.map(m => { const n = numero(v[m]); return [m, n !== undefined && n >= medibles[m].desde && n <= medibles[m].hasta ? n : undefined] }))) : {}
+  return Object.keys(bien).length ? bien : undefined
+}
+const claves = <K extends string>(de: Record<K, unknown>) => Object.keys(de) as K[]
+const varios = <K extends string>(v: unknown, de: readonly K[]) => { const van = de.filter(k => lista(v).includes(k)); return van.length ? van : undefined }
+function salud(s: Suelto): AjusteSalud {
+  const metas = pares(s.metas, k => todoMedible.includes(k as never), v => positivo(v, 1e6)), noGusta = lista(s.noGusta).flatMap(t => texto(t, 40) ?? []).slice(0, 40)
+  return limpio({
+    edad: entero(s.edad, 5, 120), edadEl: dia(s.edadEl), altura: entero(s.altura, 80, 250), sexo: uno(s.sexo, ['m', 'f']), mueve: uno(s.mueve, claves(actividades)), objetivo: uno(s.objetivo, claves(objetivos)),
+    pesoMeta: numero(s.pesoMeta) !== undefined && (s.pesoMeta as number) >= 20 && (s.pesoMeta as number) <= 400 ? s.pesoMeta as number : undefined, estilo: uno(s.estilo, claves(estilos)), evita: varios(s.evita, claves(evitables)),
+    noGusta: noGusta.length ? noGusta : undefined, cuidado: cierto(s.cuidado), sigue: varios(s.sigue, todoMedible), metas: Object.keys(metas).length ? metas : undefined,
   })
 }
 
@@ -138,7 +155,7 @@ function rutina(r: unknown): Rutina[] {
     const n = esObjeto(e) && texto(e.nombre, 60), reps = esObjeto(e) && segun(/^\d{1,4}(-\d{1,4})?$/)(e.reps), series = esObjeto(e) && entero(e.series, 1, maximoSeries)
     return esObjeto(e) && n && reps && series ? [limpio({ nombre: n, series, reps, en: enQue(e.en), peso: positivo(e.peso, 10_000), descanso: entero(e.descanso, 0, 900), nota: texto(e.nota, 120) })] : []
   }).slice(0, maximoEjercicios)
-  return [limpio({ id: r.id as string, nombre, ejercicios, orden: numero(r.orden) })]
+  return [limpio({ id: r.id as string, nombre, ejercicios, orden: numero(r.orden), enlace: enlace(r.enlace) })]
 }
 function entreno(e: unknown): Sesion[] {
   const t = esObjeto(e) && texto(e.texto, 2000)
@@ -155,7 +172,7 @@ const comida = (c: unknown) => { const t = esObjeto(c) && texto(c.texto, largoCo
 const plato = (x: unknown) => {
   const nombre = esObjeto(x) && texto(x.nombre, largoComida)
   const textos = (v: unknown, bien: (t: unknown) => string | undefined, hasta: number) => { const l = lista(v).flatMap(t => bien(t) ?? []).slice(0, hasta); return l.length ? l : undefined }
-  return esObjeto(x) && nombre && id(x.id) ? [limpio({ id: x.id as string, nombre, ingredientes: textos(x.ingredientes, t => texto(t, 60), maximoIngredientes), nota: texto(x.nota, 1000), momentos: textos(x.momentos, id, maximoMomentos), orden: numero(x.orden) })] : []
+  return esObjeto(x) && nombre && id(x.id) ? [limpio({ id: x.id as string, nombre, ingredientes: textos(x.ingredientes, t => texto(t, 60), maximoIngredientes), nota: texto(x.nota, 1000), momentos: textos(x.momentos, id, maximoMomentos), orden: numero(x.orden), enlace: enlace(x.enlace) })] : []
 }
 const renglon = (r: unknown) => {
   const t = esObjeto(r) && texto(r.texto, largoRenglon)
@@ -193,6 +210,7 @@ export function leerCopia(contenido: string): Planner | undefined {
     rutinas: lista(p.rutinas).flatMap(rutina),
     comidas: pares(p.comidas, k => { const [f, m, sobra] = k.split('|'); return dia(f) && id(m) && sobra === undefined }, comida),
     platos: lista(p.platos).flatMap(plato),
+    medidas: pares(p.medidas, dia, medida),
     renglones: lista(p.renglones).flatMap(renglon),
     anotado: anotado(p.anotado),
   })

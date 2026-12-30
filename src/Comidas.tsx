@@ -1,9 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { anotarCompras, comidaDe, comidaQueViene, comidasDel, copiarSemana, cuantasComidas, faltaComprar, momentosDe, proponer, vaciarSemana, type Momento, type Plato } from './comidas'
 import { clave, nombreDia, semanaDe, sumarDias, type Planner } from './datos'
+import { ComoComo, HojaSalud, MiObjetivo } from './DatosSalud'
 import ElegirComida, { EditarMomentos, EditarPlato } from './ElegirComida'
+import Importar from './Importar'
 import Lista from './Lista'
 import { compras } from './listas'
+import { estilos, objetivoDe, objetivos, saludDe } from './salud'
+import { useGroq, useAjustesDeVoz } from './voz'
 import { useMovil } from './useMovil'
 
 type Props = { plan: Planner; ahora: Date; titulo: string; cambiar: (f: (p: Planner) => Planner, aviso?: string) => void; consejos: ReactNode }
@@ -16,6 +20,9 @@ export default function Comidas({ plan, ahora, titulo, cambiar, consejos }: Prop
   const [elige, setElige] = useState<{ fecha: string; momento: Momento }>()
   const [plato, setPlato] = useState<Plato | 'nuevo'>()
   const [horarios, setHorarios] = useState(false)
+  const [comoComo, setComoComo] = useState(false)
+  const [cargando, setCargando] = useState<'archivo' | 'ideas'>()
+  const salud = saludDe(plan), objetivo = objetivoDe(plan, hoy), { groq } = useAjustesDeVoz(), conIdeas = useGroq() === 'listo' && groq
   const semana = semanaDe(ancla), momentos = momentosDe(plan), estaSemana = semana.includes(hoy)
   const quedan = semana.filter(f => f >= hoy), faltan = faltaComprar(plan, quedan), antes = semanaDe(sumarDias(ancla, -7))
   const libres = quedan.length * momentos.length - cuantasComidas(plan, quedan), puestas = cuantasComidas(plan, semana)
@@ -33,6 +40,12 @@ export default function Comidas({ plan, ahora, titulo, cambiar, consejos }: Prop
         {!estaSemana && <button onClick={() => { setAncla(hoy); setDia(hoy) }} className={chico}>Hoy</button>}
         <button aria-label="Semana siguiente" onClick={() => mover(7)} className={flecha}>›</button>
       </div>
+
+      <button data-guia="estilo-comidas" onClick={() => setComoComo(true)} className="tarjeta mt-4 flex w-full items-center gap-3 py-3 text-left hover:border-acento">
+        <span aria-hidden="true" className="text-xl">🍽️</span>
+        <span className="min-w-0 flex-1">{salud.estilo || salud.evita?.length || objetivo ? <><b>{salud.estilo ? estilos[salud.estilo].nombre : 'De todo'}</b>{objetivo && <span className="text-suave"> · {objetivos[objetivo].nombre}</span>}<span className="block text-sm text-suave">Las ideas y las propuestas salen de acá</span></> : <><b>¿Cómo te gusta comer?</b><span className="block text-sm text-suave">Elegí un estilo y lo que no comés, y las ideas se adaptan</span></>}</span>
+        <span className="shrink-0 text-sm font-bold text-acento">Cambiar</span>
+      </button>
 
       <div className="mt-4 space-y-4">
         <section data-guia="comidas-semana" className="tarjeta">
@@ -88,8 +101,9 @@ export default function Comidas({ plan, ahora, titulo, cambiar, consejos }: Prop
             <Lista plan={plan} lista={compras} nombre="las compras" ejemplo="Leche, pan, huevos" cambiar={cambiar} />
           </section>
           <section data-guia="platos" className="tarjeta">
-            <div className="flex items-center gap-2"><h2 className="mr-auto font-bold">Tus platos</h2><button onClick={() => setPlato('nuevo')} className={chico}>+ Plato</button></div>
+            <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-bold">Tus platos</h2><button data-guia="importar-comidas" onClick={() => setCargando('archivo')} className={chico}>📎 Cargar</button><button onClick={() => setPlato('nuevo')} className={chico}>+ Plato</button></div>
             <p className="mt-1 text-sm text-suave">{plan.platos.length ? 'Son los primeros que te propone.' : 'Guardá lo que hacés siempre, con lo que lleva: aparece primero al elegir y se suma solo a las compras.'}</p>
+            {conIdeas && <button onClick={() => setCargando('ideas')} className="boton mt-2 w-full px-3 py-2 text-left text-sm">✨ Pedir ideas a mi medida</button>}
             <ul className="mt-1 divide-y divide-linea">
               {[...plan.platos].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(x => <li key={x.id}><button onClick={() => setPlato(x)} className="w-full py-2 text-left"><span className="block break-words">{x.nombre}</span>{x.ingredientes && <span className="block truncate text-sm text-suave">{x.ingredientes.join(', ')}</span>}</button></li>)}
             </ul>
@@ -99,6 +113,8 @@ export default function Comidas({ plan, ahora, titulo, cambiar, consejos }: Prop
       </div>
       {elige && <ElegirComida key={`${elige.fecha}${elige.momento.id}`} plan={plan} {...elige} cambiar={cambiar} cerrar={() => setElige(undefined)} />}
       {plato && <EditarPlato plan={plan} plato={plato === 'nuevo' ? undefined : plato} cambiar={cambiar} cerrar={() => setPlato(undefined)} />}
+      {cargando && <Importar plan={plan} que="platos" hoy={hoy} semana={semana} ideas={cargando === 'ideas'} cambiar={cambiar} cerrar={() => setCargando(undefined)} />}
+      {comoComo && <HojaSalud titulo="Cómo como" cerrar={() => setComoComo(false)}><MiObjetivo plan={plan} hoy={hoy} cambiar={cambiar} /><ComoComo plan={plan} cambiar={cambiar} /></HojaSalud>}
       {horarios && <EditarMomentos plan={plan} cambiar={cambiar} cerrar={() => setHorarios(false)} />}
     </>
   )

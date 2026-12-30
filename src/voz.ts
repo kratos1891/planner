@@ -36,10 +36,10 @@ export async function revisarGroq() {
   }
   oyentes.forEach(f => f())
 }
-async function transcribirConGroq(audio: Blob, pista: string): Promise<Oido> {
+export async function transcribirConGroq(audio: Blob, pista: string): Promise<Oido> {
   const f = new FormData()
   if (pista) f.append('pista', pista)
-  f.append('audio', audio, audio.type.includes('mp4') ? 'voz.mp4' : 'voz.webm')
+  f.append('audio', audio, audio.type.includes('mp4') ? 'voz.mp4' : audio.type.includes('wav') ? 'voz.wav' : 'voz.webm')
   const r = await pedirAsistente(f)
   return { texto: String(r?.texto ?? ''), seguro: r?.seguro !== false }
 }
@@ -83,7 +83,7 @@ async function audioDeStudio(texto: string) {
 
 async function transcribir(audio: Blob) {
   const f = new FormData()
-  f.append('file', audio, audio.type.includes('mp4') ? 'voz.mp4' : 'voz.webm')
+  f.append('file', audio, audio.type.includes('mp4') ? 'voz.mp4' : audio.type.includes('wav') ? 'voz.wav' : 'voz.webm')
   f.append('model', 'whisper-1')
   f.append('language', 'es')
   const r = await pedir(ajustes.studio, '/v1/audio/transcriptions', { method: 'POST', body: f }, 90_000)

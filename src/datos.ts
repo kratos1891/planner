@@ -1,11 +1,12 @@
 import type { Ajustes, Apartado, Renglon } from './apartados.ts'
 import type { Comida, Plato } from './comidas.ts'
+import type { Medida } from './salud.ts'
 import type { Noche } from './dormir.ts'
 import type { Hecho, Rutina } from './gimnasio.ts'
 import { perfilInicial, type Perfil } from './perfil.ts'
 
 /** Los apartados de fábrica, en el orden del menú. Cada uno los acomoda como quiere: ver apartados.ts. */
-export const vistas = ['hoy', 'semana', 'bandeja', 'calendario', 'progreso', 'sueño', 'gimnasio', 'comidas', 'perfil'] as const
+export const vistas = ['hoy', 'semana', 'bandeja', 'calendario', 'progreso', 'sueño', 'gimnasio', 'comidas', 'salud', 'perfil'] as const
 export type Vista = (typeof vistas)[number]
 /** Cualquiera del menú: uno de fábrica, o uno que creó la persona. */
 export type Pantalla = Vista | `mio-${string}`
@@ -65,6 +66,7 @@ export type Planner = {
   noches: Record<string, Noche> // por el día en que te levantás
   rutinas: Rutina[]
   comidas: Record<string, Comida> // "fecha|momento"
+  medidas: Record<string, Medida> // lo de salud de cada día
   platos: Plato[]
   renglones: Renglon[] // los de las listas: las compras y las de los apartados propios
   anotado: Record<string, number | string> // "ficha|fecha", lo de cada día; "ficha", su texto
@@ -101,6 +103,7 @@ export const plannerInicial: Planner = {
   noches: {},
   rutinas: [],
   comidas: {},
+  medidas: {},
   platos: [],
   renglones: [],
   anotado: {},
@@ -119,6 +122,7 @@ export const completar = (p: Partial<Planner>): Planner => ({
   noches: p.noches ?? {},
   rutinas: p.rutinas ?? [],
   comidas: p.comidas ?? {},
+  medidas: p.medidas ?? {},
   platos: p.platos ?? [],
   renglones: p.renglones ?? [],
   anotado: p.anotado ?? {},

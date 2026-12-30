@@ -1,5 +1,6 @@
 import { borrar, clave, crear, delDia, editar, marcar, nuevoId, ocurrenciaDe, proxima, seRepite, sumarDias, textoRepeticion, type Actividad, type Ocurrencia, type Planner, type Sesion } from './datos.ts'
 import { simple } from './frase.ts'
+import type { Objetivo } from './salud.ts'
 
 export type EnQue = 'seg' | 'min' // sin esto, repeticiones
 export type Ejercicio = {
@@ -11,7 +12,8 @@ export type Ejercicio = {
   descanso?: number // segundos entre series
   nota?: string
 }
-export type Rutina = { id: string; nombre: string; ejercicios: Ejercicio[]; orden?: number }
+/** `enlace`: el video o la página de donde salió. */
+export type Rutina = { id: string; nombre: string; ejercicios: Ejercicio[]; orden?: number; enlace?: string }
 /** Lo que se hizo en una serie: cuántas repeticiones, o cuánto tiempo, y con qué peso. */
 export type Serie = { n: number; peso?: number }
 export type Hecho = { nombre: string; en?: EnQue; series: Serie[] }
@@ -232,16 +234,17 @@ export function sinTrabajar(p: Planner, hoy: string) {
 // ---- Para no empezar de cero ----
 
 const ej = (nombre: string, series: number, reps: string, descanso = 90): Ejercicio => ({ nombre, series, reps, descanso, ...(enDe(nombre) && { en: enDe(nombre) }) })
-export type Plantilla = { nombre: string; detalle: string; rutinas: { nombre: string; dias: number[]; ejercicios: Ejercicio[] }[] }
+/** `para`: los objetivos a los que mejor les va. */
+export type Plantilla = { nombre: string; detalle: string; para?: Objetivo[]; rutinas: { nombre: string; dias: number[]; ejercicios: Ejercicio[] }[] }
 export const plantillas: Plantilla[] = [
-  { nombre: 'Cuerpo entero', detalle: '3 días por semana. Buena para empezar o retomar.', rutinas: [
+  { nombre: 'Cuerpo entero', para: ['bajar', 'mantener', 'bienestar'], detalle: '3 días por semana. Buena para empezar o retomar.', rutinas: [
     { nombre: 'Cuerpo entero', dias: [1, 3, 5], ejercicios: [ej('Sentadillas', 3, '8-10', 120), ej('Press de banca', 3, '8-10', 120), ej('Remo con barra', 3, '8-10', 120), ej('Press militar', 2, '10-12'), ej('Peso muerto rumano', 2, '10-12', 120), ej('Plancha', 3, '30', 60)] },
   ] },
-  { nombre: 'Torso y piernas', detalle: '4 días por semana, cada mitad dos veces.', rutinas: [
+  { nombre: 'Torso y piernas', para: ['musculo', 'subir'], detalle: '4 días por semana, cada mitad dos veces.', rutinas: [
     { nombre: 'Torso', dias: [1, 4], ejercicios: [ej('Press de banca', 4, '6-10', 120), ej('Remo con barra', 4, '6-10', 120), ej('Press militar', 3, '8-12'), ej('Jalón al pecho', 3, '8-12'), ej('Curl de bíceps', 2, '10-15', 60), ej('Tríceps en polea', 2, '10-15', 60)] },
     { nombre: 'Piernas', dias: [2, 5], ejercicios: [ej('Sentadillas', 4, '6-10', 150), ej('Peso muerto rumano', 3, '8-12', 120), ej('Prensa', 3, '10-12'), ej('Curl femoral', 3, '10-15', 60), ej('Elevación de gemelos', 4, '10-15', 60), ej('Plancha', 3, '40', 60)] },
   ] },
-  { nombre: 'Empuje, tirón y piernas', detalle: '3 días por semana, un grupo distinto cada vez.', rutinas: [
+  { nombre: 'Empuje, tirón y piernas', para: ['musculo', 'subir'], detalle: '3 días por semana, un grupo distinto cada vez.', rutinas: [
     { nombre: 'Empuje', dias: [1], ejercicios: [ej('Press de banca', 4, '6-10', 120), ej('Press inclinado', 3, '8-12'), ej('Press militar', 3, '8-12'), ej('Vuelos laterales', 3, '12-15', 60), ej('Tríceps en polea', 3, '10-15', 60)] },
     { nombre: 'Tirón', dias: [3], ejercicios: [ej('Dominadas', 4, '5-10', 120), ej('Remo con barra', 3, '8-10', 120), ej('Remo en polea', 3, '10-12'), ej('Face pull', 3, '12-15', 60), ej('Curl de bíceps', 3, '10-12', 60)] },
     { nombre: 'Piernas', dias: [5], ejercicios: [ej('Sentadillas', 4, '6-10', 150), ej('Peso muerto rumano', 3, '8-12', 120), ej('Estocadas', 3, '10-12'), ej('Curl femoral', 3, '10-15', 60), ej('Elevación de gemelos', 4, '10-15', 60)] },
@@ -249,7 +252,7 @@ export const plantillas: Plantilla[] = [
   { nombre: 'En casa, sin equipo', detalle: '3 días por semana, con el peso del cuerpo.', rutinas: [
     { nombre: 'En casa', dias: [1, 3, 5], ejercicios: [ej('Sentadillas', 3, '12-15', 60), ej('Flexiones', 3, '8-12', 60), ej('Estocadas', 3, '10-12', 60), ej('Puente de glúteos', 3, '12-15', 60), ej('Superman', 3, '10-12', 60), ej('Plancha', 3, '30', 45), ej('Escaladores', 3, '30', 45)] },
   ] },
-  { nombre: 'Cardio', detalle: '3 días por semana, media hora.', rutinas: [
+  { nombre: 'Cardio', para: ['bajar', 'mantener', 'bienestar'], detalle: '3 días por semana, media hora.', rutinas: [
     { nombre: 'Cardio', dias: [2, 4, 6], ejercicios: [ej('Bicicleta', 1, '30', 0)] },
   ] },
 ]

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { nombreDia, nuevoId, sumarDias, type Planner } from './datos'
 import { aNumero, borrarRutina, conocidos, enDe, enPeso, guardarRutina, maximoEjercicios, maximoSeries, programada, programar, textoDescanso, textoSeries, unidadDe, type Ejercicio, type EnQue, type Rutina } from './gimnasio'
 import { Icono } from './iconos'
+import { buscarVideo } from './recursos'
 import { claseHoja, useHoja } from './useHoja'
 import { useOrden } from './useOrden'
 
@@ -45,6 +46,7 @@ export default function EditorRutina({ plan, r, hoy, cambiar, cerrar }: Props) {
   return (
     <dialog {...hoja} aria-label={r ? `Rutina ${r.nombre}` : 'Rutina nueva'} className={claseHoja.replace('max-w-md', 'max-w-lg')}>
       <h2 className="text-xl font-bold">{r ? 'Editar rutina' : 'Rutina nueva'}</h2>
+      {r?.enlace && <a href={r.enlace} target="_blank" rel="noreferrer" className="mt-1 inline-block py-1 text-sm font-bold text-acento">Ver el original ↗</a>}
       {/* Con Intro se suma el ejercicio, no se guarda todo: por eso no es un formulario */}
       <label className={`mt-4 block ${chico}`}>Nombre
         <input value={nombre} onChange={e => setNombre(e.target.value)} maxLength={60} placeholder="Piernas, Torso, Lunes…" autoFocus={!r} className={campito} />
@@ -82,6 +84,7 @@ export default function EditorRutina({ plan, r, hoy, cambiar, cerrar }: Props) {
                 <label className={`${chico} sm:col-span-2`}>Descanso<select value={e.descanso ?? ''} onChange={x => poner(e.id, { descanso: x.target.value === '' ? undefined : Number(x.target.value) })} className={campito}>
                   <option value="">El de siempre</option>{[...new Set([...descansos, ...(e.descanso === undefined ? [] : [e.descanso])])].sort((x, y) => x - y).map(s => <option key={s} value={s}>{s ? textoDescanso(s) : 'Sin descanso'}</option>)}</select></label>
                 <label className={`${chico} sm:col-span-2`}>Nota<input value={e.nota ?? ''} maxLength={200} placeholder="Banco en 3" onChange={x => poner(e.id, { nota: x.target.value })} className={campito} /></label>
+                {e.nombre.trim() && <a href={buscarVideo(`técnica ${e.nombre}`)} target="_blank" rel="noreferrer" className="col-span-2 py-1 text-sm font-bold text-acento sm:col-span-4">▶ Ver cómo se hace</a>}
               </div>
             )}
           </li>

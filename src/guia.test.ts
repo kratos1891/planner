@@ -24,12 +24,15 @@ const piezas: Record<string, string | null> = {
   Apartados: 'Armar tu menú', Propio: 'Crear un apartado', Interruptor: null, Consejos: 'Recomendaciones',
   Dormir: 'Tus noches', Noche: 'Anotar una noche', Despertador: 'A qué hora despertarte', AjustesAlarma: 'Atajos: la alarma del iPhone',
   Gimnasio: 'Tus rutinas', EditorRutina: 'Tus rutinas', Entrenar: 'Entrenar', Comidas: 'Planear la semana', ElegirComida: 'Planear la semana', Lista: 'Las compras',
+  Salud: 'Cómo estás hoy', DatosSalud: 'Tus datos y tu objetivo', Linea: 'Cómo venís', Importar: 'Cargar una rutina',
 }
 
 /** Cada servicio externo que usa la app, y cómo empieza el título del paso que dice qué es y por qué está. */
 const servicios: Record<string, string> = {
   'afgxyxxnobldqaxcesei.supabase.co': 'Supabase', 'api.groq.com': 'Groq', 'console.groq.com': 'Groq', 'api.open-meteo.com': 'Open-Meteo',
   'api.pwnedpasswords.com': 'Have I Been Pwned', 'calendar.google.com': 'Google Calendar', 'apps.apple.com': 'Scriptable', 'kratos1891.github.io': 'GitHub', '127.0.0.1': 'Voice Studio', localhost: 'Voice Studio',
+  'www.youtube.com': 'YouTube, TikTok y Google Drive', 'www.tiktok.com': 'YouTube, TikTok y Google Drive', 'docs.google.com': 'YouTube, TikTok y Google Drive',
+  ...Object.fromEntries(['pmc.ncbi.nlm.nih.gov', 'medlineplus.gov', 'www.qxmd.com', 'www.ocu.org', 'www.who.int', 'nutritionsource.hsph.harvard.edu', 'www.comunidad.madrid', 'www.paho.org', 'www.fda.gov', 'aprendemosjuntos.bbva.com', 'www.ted.com', 'www.consumer.es', 'www.unav.edu'].map(h => [h, 'Guías de salud'])),
   'www.cdc.gov': 'Guías de salud', 'odphp.health.gov': 'Guías de salud', 'pubmed.ncbi.nlm.nih.gov': 'Guías de salud', 'www.gub.uy': 'Guías de salud',
 }
 const noSonServicios = ['meet.google.com', 'www.w3.org'] // ejemplo en un campo y formato de los dibujos

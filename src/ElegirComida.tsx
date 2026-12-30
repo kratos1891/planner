@@ -17,7 +17,7 @@ export default function ElegirComida({ plan, fecha, momento, cambiar, cerrar }: 
   const todas = opciones(plan, momento), busca = tocado ? simple(texto).trim() : ''
   const van = busca ? todas.filter(o => simple(o.nombre).includes(busca)) : todas
   const elegir = (t: string, plato?: string) => { cambiar(p => ponerComida(p, fecha, momento.id, t, plato)); void salir() }
-  const lleva = era && queLleva(plan, era)
+  const lleva = era && queLleva(plan, era), suyo = era?.plato ? plan.platos.find(x => x.id === era.plato) : undefined
   const grupo = (titulo: string, lista: typeof van) => lista.length > 0 && (
     <><h3 className="mt-4 text-sm text-suave">{titulo}</h3>
       <ul className="mt-1.5 flex flex-wrap gap-2">{lista.map(o => <li key={o.plato ?? o.nombre}><button aria-pressed={o.nombre === era?.texto} onClick={() => elegir(o.nombre, o.plato)} className="elegible px-3 py-2 text-left text-sm">{o.nombre}</button></li>)}</ul></>
@@ -30,6 +30,10 @@ export default function ElegirComida({ plan, fecha, momento, cambiar, cerrar }: 
         <button className="boton-fuerte">Listo</button>
       </form>
       {lleva && lleva.length > 0 && !tocado && <p className="mt-2 text-sm text-suave">Lleva {lleva.join(', ').toLowerCase()}.</p>}
+      {era && !tocado && (suyo?.nota || suyo?.enlace) && <div className="mt-2 text-sm">
+        {suyo.nota && <details><summary className="cursor-pointer font-bold text-acento">Ver la receta</summary><p className="mt-1 whitespace-pre-line break-words">{suyo.nota}</p></details>}
+        {suyo.enlace && <a href={suyo.enlace} target="_blank" rel="noreferrer" className="inline-block py-1 font-bold text-acento">Ver el original ↗</a>}
+      </div>}
       {grupo('Tus platos', van.filter(o => o.suyo))}
       {grupo('Ideas', van.filter(o => !o.suyo))}
       <div className="sticky -bottom-5 -mx-5 mt-5 -mb-5 flex gap-2 border-t border-linea bg-panel px-5 py-3">
@@ -55,6 +59,7 @@ export function EditarPlato({ plan, plato, cambiar, cerrar }: { plan: Planner; p
     <dialog {...hoja} aria-label={plato ? plato.nombre : 'Plato nuevo'} className={claseHoja}>
       <form onSubmit={e => { e.preventDefault(); guardar() }}>
         <h2 className="text-xl font-bold">{plato ? 'Editar plato' : 'Plato nuevo'}</h2>
+        {plato?.enlace && <a href={plato.enlace} target="_blank" rel="noreferrer" className="mt-1 inline-block py-1 text-sm font-bold text-acento">Ver el original ↗</a>}
         <label className="mt-4 block text-sm text-suave">Nombre<input required pattern=".*\S.*" autoFocus={!plato} value={x.nombre} maxLength={largoComida} onChange={e => setX({ ...x, nombre: e.target.value })} placeholder="Ñoquis de la abuela" className="campo mt-1 text-texto" /></label>
         <label className="mt-3 block text-sm text-suave">Qué lleva, separado por comas<textarea rows={3} value={lleva} maxLength={1500} onChange={e => setLleva(e.target.value)} placeholder="Papas, harina, huevos, salsa de tomate" className="campo mt-1 max-h-60 field-sizing-content text-texto" /></label>
         <p className="mt-1 text-sm text-suave">Con esto se arma tu lista de compras.</p>

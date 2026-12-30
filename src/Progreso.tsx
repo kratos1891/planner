@@ -7,7 +7,7 @@ import { textoRacha } from './Costado'
 
 const enHoras = (min: number) => (min / 60).toFixed(1)
 
-export default function Progreso({ titulo, plan, hoy, cambiar }: { titulo: string; plan: Planner; hoy: string; cambiar: (f: (p: Planner) => Planner, aviso?: string) => void }) {
+export default function Progreso({ titulo, plan, hoy, cambiar, consejos }: { consejos: ReactNode; titulo: string; plan: Planner; hoy: string; cambiar: (f: (p: Planner) => Planner, aviso?: string) => void }) {
   const semana = semanaDe(hoy)
   const e = estadisticas(plan, hoy)
   const { racha } = numeros(plan, hoy)
@@ -141,6 +141,7 @@ export default function Progreso({ titulo, plan, hoy, cambiar }: { titulo: strin
           </section>
         </div>
       </div>
+      <div className="mt-4 max-w-2xl">{consejos}</div>
     </>
   )
 }

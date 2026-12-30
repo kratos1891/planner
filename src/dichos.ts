@@ -1,6 +1,6 @@
 import { esPropio, menuDe, type Ficha } from './apartados.ts'
 import { anotarCompras, comidaDe, faltaComprar, momentosDe, ponerComida, type Momento } from './comidas.ts'
-import { enHora, semanaDe, sumarDias, type Planner } from './datos.ts'
+import { enHora, nombreDia, semanaDe, sumarDias, type Planner } from './datos.ts'
 import { cuando, duracion, horaHablada, lista } from './decir.ts'
 import { acostarse, anotarNoche, despertarSolo, despiertaEl, dormido, dormidoEnTotal, levantarse, metaDe, nocheActual, paraAcostarse, ponerDespertar, proximaAlarma, resumenDeSueño, semanaDeFabrica } from './dormir.ts'
 import { aNumero, interpretar, NUM, simple } from './frase.ts'
@@ -8,6 +8,7 @@ import { cuantas, diasEntrenados, enPeso, marcas, proximoEntreno, tocan, unidadD
 import { compras, partirRenglones, renglonesDe, sumarRenglones, tildarRenglon } from './listas.ts'
 import { anotarValor, enNumero, textoAvance, valorDe } from './propios.ts'
 import type { Respuesta } from './reglas.ts'
+import { medibles, medidaDe, medir, ultimaDe } from './salud.ts'
 
 // Lo que se le puede decir sobre los apartados: sueño, alarma, comidas, compras, gimnasio y los propios.
 // Cada patrón mira la frase entera o casi: lo que no es claramente de un apartado sigue siendo una actividad.
@@ -194,9 +195,34 @@ function dePropios(n: string, p: Planner, hoy: string): Respuesta | undefined {
   }
 }
 
+const vasos = (n: number) => `${enNumero(n)} ${n === 1 ? 'vaso' : 'vasos'} de agua`
+function deSalud(n: string, p: Planner, hoy: string): Respuesta | undefined {
+  const valor = (s: string) => /^\d/.test(s) ? Number(s.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) : aNumero(s)
+  const peso = /^(?:hoy )?(?:peso|pese|estoy pesando|estoy en|anota(?:me)? (?:que peso|mi peso(?: en)?|peso)|mi peso es(?: de)?) (?:hoy )?(\d{2,3}(?:[.,]\d{1,2})?)(?: (?:kilos|kg|kilogramos))?(?: hoy)?$/.exec(n)
+  if (peso) {
+    const kg = valor(peso[1]), antes = ultimaDe(p, 'peso')
+    if (kg < medibles.peso.desde || kg > medibles.peso.hasta) return
+    return { texto: `Anotado: ${enNumero(kg)} kilos.${antes && antes.fecha < hoy && antes.valor !== kg ? ` La vez pasada eran ${enNumero(antes.valor)}.` : ''}`, cambio: q => medir(q, hoy, 'peso', kg), aviso: `Peso: ${enNumero(kg)} kg` }
+  }
+  const agua = new RegExp(`^(?:hoy |ya )?(?:(?:me )?(?:tome|bebi)|suma(?:me)?|anota(?:me)?|agrega(?:me)?) (?:otros? )?(?:(\\d+|${NUM}) )?(?:otro )?(vasos?|botellas?|litros?) de agua$`).exec(n)
+  if (agua) {
+    // Un vaso son 250 ml, y una botella chica 500
+    const x = (agua[1] ? valor(agua[1]) : 1) * (agua[2].startsWith('l') ? 4 : agua[2].startsWith('b') ? 2 : 1), van = (medidaDe(p, hoy, 'agua') ?? 0) + x
+    if (!(x > 0) || van > medibles.agua.hasta) return
+    return { texto: `Sumé ${vasos(x)}. Hoy van ${enNumero(van)}.`, cambio: q => medir(q, hoy, 'agua', (medidaDe(q, hoy, 'agua') ?? 0) + x), aviso: `Agua: ${vasos(van)}` }
+  }
+  const pasos = /^(?:hoy )?(?:camine|hice|di|llevo) (\d[\d.]*|\d+ mil) pasos(?: hoy)?$/.exec(n)
+  if (pasos) {
+    const x = pasos[1].endsWith('mil') ? Number(pasos[1].split(' ')[0]) * 1000 : valor(pasos[1])
+    if (x > 0 && x <= medibles.pasos.hasta) return { texto: `Anotado: ${x.toLocaleString('es-UY')} pasos.`, cambio: q => medir(q, hoy, 'pasos', x), aviso: `${x.toLocaleString('es-UY')} pasos` }
+  }
+  if (/^(?:cuanto peso|cual es mi peso|cuanto estoy pesando)$/.test(n)) { const u = ultimaDe(p, 'peso'); return { texto: u ? `Tu último peso es ${enNumero(u.valor)} kilos, ${u.fecha === hoy ? 'de hoy' : `del ${nombreDia(u.fecha, { day: 'numeric', month: 'long' })}`}.` : 'Todavía no anotaste tu peso.' } }
+  if (/^cuant[oa]s? (?:vasos de )?agua (?:tome|llevo|bebi|van)(?: hoy)?$/.test(n)) { const v = medidaDe(p, hoy, 'agua'); return { texto: v ? `Hoy van ${vasos(v)}.` : 'Hoy todavía no anotaste agua.' } }
+}
+
 /** Si lo dicho es de un apartado que está a la vista, qué contestar y qué hacer. */
 export function deApartado(dicho: string, p: Planner, ahora: Date, hoy: string, conSigno: boolean): Respuesta | undefined {
   const t = dicho.replace(/[.,;:]+$/, '').trim(), n = simple(t), ve = new Set(menuDe(p).map(a => a.id))
   if (n.length !== t.length) return
-  return (ve.has('sueño') && deSueño(n, t, p, ahora, hoy)) || (ve.has('comidas') && deComidas(n, t, p, hoy, conSigno)) || deListas(n, t, p, hoy) || (ve.has('gimnasio') && deGimnasio(n, p, hoy)) || dePropios(n, p, hoy) || undefined
+  return (ve.has('sueño') && deSueño(n, t, p, ahora, hoy)) || (ve.has('comidas') && deComidas(n, t, p, hoy, conSigno)) || deListas(n, t, p, hoy) || (ve.has('gimnasio') && deGimnasio(n, p, hoy)) || dePropios(n, p, hoy) || (ve.has('salud') && deSalud(n, p, hoy)) || undefined
 }

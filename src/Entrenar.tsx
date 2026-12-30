@@ -4,6 +4,7 @@ import { conocidos, enDe, filasDe, hechosDe, mejorSerie, superadas, terminar, te
 import { guardarEnCurso } from './enCurso'
 import { Icono } from './iconos'
 import { festejar } from './movimiento'
+import { buscarVideo } from './recursos'
 import { useHoja } from './useHoja'
 
 type Props = { plan: Planner; c: EnCurso; cambiar: (f: (p: Planner) => Planner, aviso?: string) => void; cerrar: () => void }
@@ -92,6 +93,7 @@ export default function Entrenar({ plan, c, cambiar, cerrar }: Props) {
         return (
           <section key={`${i}${e.nombre}`} className="tarjeta mt-4">
             <div className="flex items-start gap-2"><h3 className="mr-auto min-w-0 font-bold break-words">{e.nombre}</h3><span className="shrink-0 text-sm text-suave">{textoSeries(e)}</span></div>
+            <a href={buscarVideo(`técnica ${e.nombre}`)} target="_blank" rel="noreferrer" className="inline-block py-1 text-sm font-bold text-acento">▶ Ver cómo se hace</a>
             <p className="text-sm text-suave">{antes ? <>La última vez: {textoSerie(mejorSerie(antes.series), antes.en, unidad)}</> : 'Primera vez que lo anotás'}{e.nota && ` · ${e.nota}`}</p>
             <div className="mt-2 grid grid-cols-[1.6rem_1fr_1fr_2.75rem] items-center gap-2 text-center text-xs text-suave">
               <span>Serie</span><span>{e.en ? 'Peso extra' : `Peso (${unidad})`}</span><span>{e.en === 'min' ? 'Minutos' : e.en ? 'Segundos' : 'Repeticiones'}</span><span />

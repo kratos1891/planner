@@ -16,6 +16,7 @@ import CargaRapida from './CargaRapida'
 import Calendario from './Calendario'
 import Comidas from './Comidas'
 import Consejos from './Consejos'
+import DatosSalud from './DatosSalud'
 import Despertador from './Despertador'
 import Dormir from './Dormir'
 import Editor from './Editor'
@@ -26,6 +27,7 @@ import Hoy from './Hoy'
 import Navegacion from './Navegacion'
 import PantallaPerfil, { type Seccion } from './PantallaPerfil'
 import Progreso from './Progreso'
+import Salud from './Salud'
 import Propio from './Propio'
 import { apartadosDe, inicioDe, menuDe, nombreDe } from './apartados'
 import { empezar, type Rutina } from './gimnasio'
@@ -200,11 +202,12 @@ export default function App() {
         {vista === 'bandeja' && <Bandeja titulo={titulo('bandeja')} plan={plan} ahora={ahora} cambiar={cambiar} agregar={agregar} abrir={abrir} verSemana={() => elegir('semana')}
           preguntar={t => asistente.current?.preguntar(t)} hablar={() => asistente.current?.hablar()} />}
         {vista === 'calendario' && <Calendario elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} eventos={google.eventos} google={google.hay} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
-        {vista === 'progreso' && <Progreso titulo={titulo('progreso')} plan={plan} hoy={hoy} cambiar={cambiar} />}
+        {vista === 'progreso' && <Progreso titulo={titulo('progreso')} plan={plan} hoy={hoy} cambiar={cambiar} consejos={consejos('progreso', '¿Cómo hago para sostener un hábito?')} />}
         {vista === 'sueño' && <Dormir plan={plan} ahora={ahora} titulo={titulo('sueño')} cambiar={cambiar} consejos={consejos('sueño', '¿Cómo puedo dormir mejor?')}
           despertador={<Despertador plan={plan} ahora={ahora} cambiar={cambiar}>{nube.sesion && <AjustesAlarma plan={plan} ahora={ahora} />}</Despertador>} />}
         {vista === 'gimnasio' && <Gimnasio plan={plan} hoy={hoy} titulo={titulo('gimnasio')} cambiar={cambiar} entrenar={entrenar} enCurso={enCurso} consejos={consejos('gimnasio', '¿Qué ejercicios hago para la espalda?')} />}
         {vista === 'comidas' && <Comidas plan={plan} ahora={ahora} titulo={titulo('comidas')} cambiar={cambiar} consejos={consejos('comidas', '¿Qué cocino con huevos y zapallitos?')} />}
+        {vista === 'salud' && <Salud plan={plan} ahora={ahora} titulo={titulo('salud')} cambiar={cambiar} consejos={consejos('salud', '¿Cómo hago para tener más energía?')} />}
         {propio && <Propio key={propio.id} plan={plan} a={propio} hoy={hoy} cambiar={cambiar} ir={ir} />}
         {vista === 'perfil' && <PantallaPerfil ayuda={verAyuda} novedades={novedades} seccion={seccion} setSeccion={setSeccion} correo={nube.sesion?.user.email} estado={nube.sesion ? { texto: textoEstado[nube.estado], bien: nube.estado === 'al-dia' } : undefined} plan={plan} hoy={hoy} nombre={nombre} foto={nube.foto} conGoogle={!!nube.foto}
           editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))}
@@ -212,6 +215,7 @@ export default function App() {
           voz={<AjustesVoz />}
           avisos={<AjustesAvisos perfil={perfil} editar={x => cambiar(p => ({ ...p, perfil: { ...p.perfil, ...x } }))} />}
           categorias={<Categorias plan={plan} cambiar={cambiar} />}
+          salud={<DatosSalud plan={plan} hoy={hoy} cambiar={cambiar} />}
           cuenta={<Cuenta plan={plan} cambiar={cambiar} nube={nube} google={google} entrar={() => setEntrando(true)} reemplazar={p => cambiar(() => p, 'Copia restaurada')} />} />}
         </div>
       </main>

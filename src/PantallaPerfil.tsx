@@ -10,9 +10,9 @@ import { emojis, temas, type Perfil } from './perfil'
 import { textoAvisos, useAvisos } from './avisos'
 import { conectar, useAjustesDeVoz } from './voz'
 
-const secciones = ['vos', 'apartados', 'aspecto', 'avisos', 'voz', 'categorías', 'cuenta'] as const
+const secciones = ['vos', 'salud', 'apartados', 'aspecto', 'avisos', 'voz', 'categorías', 'cuenta'] as const
 export type Seccion = (typeof secciones)[number]
-const titulos = { vos: 'Vos', apartados: 'Apartados', aspecto: 'Aspecto', avisos: 'Avisos', voz: 'Voz & IA', categorías: 'Categorías', cuenta: 'Cuenta' }
+const titulos = { vos: 'Vos', salud: 'Salud', apartados: 'Apartados', aspecto: 'Aspecto', avisos: 'Avisos', voz: 'Voz & IA', categorías: 'Categorías', cuenta: 'Cuenta' }
 
 type Props = {
   plan: Planner
@@ -25,6 +25,7 @@ type Props = {
   editar: (p: Partial<Perfil>) => void
   apartados: ReactNode
   categorias: ReactNode
+  salud: ReactNode
   cuenta: ReactNode
   voz: ReactNode
   avisos: ReactNode
@@ -34,7 +35,7 @@ type Props = {
   setSeccion: (s: Seccion) => void
 }
 
-export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto, conGoogle, editar, apartados, categorias, cuenta, voz, avisos, ayuda, novedades, seccion, setSeccion }: Props) {
+export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto, conGoogle, editar, apartados, categorias, salud, cuenta, voz, avisos, ayuda, novedades, seccion, setSeccion }: Props) {
   const estadoAvisos = useAvisos()
   const [fallo, setFallo] = useState(false)
   const [renombrando, setRenombrando] = useState(false)
@@ -108,7 +109,7 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="min-w-0">
-      <div role="tablist" aria-label="Secciones del perfil" className="grid grid-cols-3 gap-1 rounded-2xl border md:grid-cols-7 border-linea bg-panel p-1">
+      <div role="tablist" aria-label="Secciones del perfil" className="grid grid-cols-3 gap-1 rounded-2xl border md:grid-cols-8 border-linea bg-panel p-1">
         {secciones.filter(s => !movil || s !== 'categorías').map(s => (
           <button key={s} role="tab" aria-selected={seccion === s} onClick={() => setSeccion(s)}
             className={`min-h-10 rounded-xl border text-xs sm:text-sm ${seccion === s ? 'border-marca bg-marca/25 font-bold' : 'border-transparent text-suave hover:text-texto'}`}>{titulos[s]}</button>
@@ -153,6 +154,7 @@ export default function PantallaPerfil({ plan, hoy, correo, estado, nombre, foto
         )}
         {seccion === 'aspecto' && <><Aspecto perfil={perfil} editar={editar} />{movil && <div data-guia="categorias" className="mt-8"><h2 className="text-lg font-bold">Categorías</h2>{categorias}</div>}</>}
         {seccion === 'apartados' && apartados}
+        {seccion === 'salud' && <div className="mt-6"><h2 className="mb-3 text-lg font-bold">Tu salud y tus objetivos</h2>{salud}</div>}
         {seccion === 'avisos' && avisos}
         {seccion === 'voz' && voz}
         {seccion === 'categorías' && !movil && categorias}

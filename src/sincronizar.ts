@@ -14,10 +14,10 @@ export type Nube = { usuario: string; base: Record<string, string>; cursor: stri
 
 /** De qué parte del plan es cada tipo de fila: cosas con su id, y valores sueltos con su nombre. El perfil es una sola. */
 const cosas = { actividad: 'actividades', categoria: 'categorias', entreno: 'entrenos', apartado: 'apartados', rutina: 'rutinas', plato: 'platos', renglon: 'renglones' } as const
-const valores = { registro: 'registros', meta: 'metas', ajuste: 'ajustes', noche: 'noches', comida: 'comidas', dato: 'anotado' } as const
+const valores = { registro: 'registros', meta: 'metas', ajuste: 'ajustes', noche: 'noches', comida: 'comidas', dato: 'anotado', medida: 'medidas' } as const
 
 // Una versión vieja de la app ignora los tipos que no conoce, en vez de darlos por borrados. Los nuevos van al final.
-const tipos = ['actividad', 'registro', 'categoria', 'meta', 'entreno', 'perfil', 'apartado', 'ajuste', 'noche', 'rutina', 'comida', 'plato', 'renglon', 'dato']
+const tipos = ['actividad', 'registro', 'categoria', 'meta', 'entreno', 'perfil', 'apartado', 'ajuste', 'noche', 'rutina', 'comida', 'plato', 'renglon', 'dato', 'medida']
 const deEsteTipo = (lista: string[]) => (clave: string) => lista.includes(clave.split('|')[0])
 const conocida = deEsteTipo(tipos)
 

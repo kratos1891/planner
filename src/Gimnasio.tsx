@@ -2,7 +2,10 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { ajustar } from './apartados'
 import { clave, nombreDia, semanaDe, sumarDias, textoMinutos, type Planner, type Sesion } from './datos'
 import EditorRutina from './EditorRutina'
-import { cuantas, diasEntrenados, enPeso, gruposDe, marcas, metaSemanal, plantillas, programada, proximoEntreno, textoDescanso, textoProgramada, textoSerie, tocan, unidadDe, usarPlantilla, volumen, type EnCurso, type Marca, type Plantilla, type Rutina } from './gimnasio'
+import Linea, { cuando } from './Linea'
+import { diasEntrenados, gruposDe, marcas, metaSemanal, plantillas, programada, proximoEntreno, textoDescanso, textoProgramada, textoSerie, tocan, unidadDe, usarPlantilla, volumen, type EnCurso, type Marca, type Plantilla, type Rutina } from './gimnasio'
+import Importar from './Importar'
+import { objetivoDe, objetivos } from './salud'
 import { claseHoja, useHoja } from './useHoja'
 
 type Props = {
@@ -15,8 +18,6 @@ type Props = {
   enCurso?: EnCurso
   consejos: ReactNode
 }
-
-export const cuando = (f: string, hoy: string) => f === hoy ? 'hoy' : f === sumarDias(hoy, 1) ? 'mañana' : f === sumarDias(hoy, -1) ? 'ayer' : f > hoy && f <= sumarDias(hoy, 6) ? `el ${nombreDia(f, { weekday: 'long' })}` : `el ${nombreDia(f, { day: 'numeric', month: 'short' })}`
 
 /** Lo que toca hoy, en una línea y con su botón. También va en la pantalla Hoy. */
 export function Toca({ plan, hoy, entrenar, enCurso, libre }: Pick<Props, 'plan' | 'hoy' | 'entrenar' | 'enCurso'> & { libre?: boolean }) {
@@ -39,6 +40,7 @@ export function Toca({ plan, hoy, entrenar, enCurso, libre }: Pick<Props, 'plan'
 export default function Gimnasio({ plan, hoy, titulo, cambiar, entrenar, enCurso, consejos }: Props) {
   const [editando, setEditando] = useState<Rutina | 'nueva'>()
   const [modelos, setModelos] = useState(false)
+  const [cargando, setCargando] = useState(false)
   const [todos, setTodos] = useState(false)
   const semana = semanaDe(hoy), hizo = new Set(diasEntrenados(plan, semana)), meta = metaSemanal(plan, semana), unidad = unidadDe(plan)
   const rutinas = [...plan.rutinas].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)), historial = [...plan.entrenos].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id)
@@ -61,9 +63,10 @@ export default function Gimnasio({ plan, hoy, titulo, cambiar, entrenar, enCurso
 
           <section data-guia="rutinas" className="tarjeta">
             <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto font-bold">Tus rutinas</h2>
+              <button data-guia="importar-rutina" onClick={() => setCargando(true)} className="boton px-3 py-1.5 text-sm">📎 Cargar</button>
               <button onClick={() => setModelos(true)} className="boton px-3 py-1.5 text-sm">Modelos</button>
               <button onClick={() => setEditando('nueva')} className="boton px-3 py-1.5 text-sm">+ Rutina</button></div>
-            {!rutinas.length && <p className="mt-3 text-suave">Todavía no hay ninguna. Elegí un modelo y cambialo como quieras, o armá la tuya desde cero.</p>}
+            {!rutinas.length && <p className="mt-3 text-suave">Todavía no hay ninguna. Cargala desde un Excel, un TikTok o una foto, elegí un modelo, o armá la tuya desde cero.</p>}
             <ul className="mt-1 divide-y divide-linea">
               {rutinas.map(r => {
                 const a = programada(plan, r.id, hoy)
@@ -120,7 +123,8 @@ export default function Gimnasio({ plan, hoy, titulo, cambiar, entrenar, enCurso
         </div>
       </div>
       {editando && <EditorRutina plan={plan} r={editando === 'nueva' ? undefined : editando} hoy={hoy} cambiar={cambiar} cerrar={() => setEditando(undefined)} />}
-      {modelos && <Modelos usar={t => cambiar(p => usarPlantilla(p, t, hoy), `“${t.nombre}” ya está en tus rutinas y en tu semana`)} cerrar={() => setModelos(false)} />}
+      {cargando && <Importar plan={plan} que="rutina" hoy={hoy} cambiar={cambiar} cerrar={() => setCargando(false)} />}
+      {modelos && <Modelos plan={plan} hoy={hoy} usar={t => cambiar(p => usarPlantilla(p, t, hoy), `“${t.nombre}” ya está en tus rutinas y en tu semana`)} cerrar={() => setModelos(false)} />}
     </>
   )
 }
@@ -164,45 +168,21 @@ function Marcas({ lista, unidad, hoy }: { lista: Marca[]; unidad: string; hoy: s
 
 /** La mejor serie de cada día, en una línea. Con peso se mira el peso; sin peso, las repeticiones o el tiempo. */
 function Avance({ m, unidad, hoy }: { m: Marca; unidad: string; hoy: string }) {
-  const [mira, setMira] = useState<number>()
-  const puntos = m.historia.slice(-20), conPeso = puntos.every(h => h.mejor.peso)
-  const valores = puntos.map(h => conPeso ? h.mejor.peso! : h.mejor.n), min = Math.min(...valores), max = Math.max(...valores)
-  const margen = (max - min || max || 1) * 0.15, abajo = Math.max(0, min - margen), arriba = max + margen
-  const t0 = Date.parse(puntos[0].fecha), largo = Date.parse(puntos.at(-1)!.fecha) - t0 || 1
-  const x = (i: number) => ((Date.parse(puntos[i].fecha) - t0) / largo) * 100, y = (v: number) => 100 - ((v - abajo) / (arriba - abajo)) * 100
-  const que = conPeso ? unidad : m.en === 'min' ? 'min' : m.en ? 's' : 'repeticiones', i = mira ?? puntos.length - 1
-  const cerca = (px: number) => puntos.reduce((mejor, _, j) => Math.abs(x(j) - px) < Math.abs(x(mejor) - px) ? j : mejor, 0)
-  const marcasY = min === max ? [max] : [min, max]
-  return (
-    <figure className="mt-3">
-      <figcaption className="text-sm"><b>{m.nombre}</b><span className="text-suave"> · <span aria-live="polite">{cuando(puntos[i].fecha, hoy)}, {textoSerie(puntos[i].mejor, m.en, unidad)}</span></span></figcaption>
-      <div className="mt-2 grid grid-cols-[3rem_minmax(0,1fr)] pr-2">
-        <div aria-hidden="true" className="relative h-36 text-xs text-suave tabular-nums">{marcasY.map(v => <span key={v} className="absolute right-2.5 -translate-y-1/2" style={{ top: `${y(v)}%` }}>{enPeso(v)}</span>)}</div>
-        <div tabIndex={0} role="slider" aria-label={`Avance en ${m.nombre}, en ${que}`} aria-valuemin={1} aria-valuemax={puntos.length} aria-valuenow={i + 1} aria-valuetext={`${nombreDia(puntos[i].fecha)}: ${cuantas(enPeso(valores[i]))} ${que}`}
-          onKeyDown={e => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) { e.preventDefault(); setMira(Math.max(0, Math.min(puntos.length - 1, i + d))) } }}
-          onPointerMove={e => { const r = e.currentTarget.getBoundingClientRect(); setMira(cerca(((e.clientX - r.left) / r.width) * 100)) }} onPointerDown={e => { const r = e.currentTarget.getBoundingClientRect(); setMira(cerca(((e.clientX - r.left) / r.width) * 100)) }} onPointerLeave={() => setMira(undefined)}
-          className="relative h-36 touch-pan-y rounded-lg">
-          {marcasY.map(v => <span key={v} aria-hidden="true" className="absolute inset-x-0 border-t border-linea" style={{ top: `${y(v)}%` }} />)}
-          <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible"><polyline points={puntos.map((_, j) => `${x(j)},${y(valores[j])}`).join(' ')} fill="none" stroke="var(--color-marca)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>
-          {mira !== undefined && <span aria-hidden="true" className="absolute inset-y-0 border-l border-suave/60" style={{ left: `${x(i)}%` }} />}
-          <span aria-hidden="true" className="absolute size-3 -translate-1/2 rounded-full bg-marca ring-2 ring-panel" style={{ left: `${x(i)}%`, top: `${y(valores[i])}%` }} />
-        </div>
-        <span /><div aria-hidden="true" className="mt-1.5 flex justify-between text-xs text-suave"><span>{nombreDia(puntos[0].fecha, { day: 'numeric', month: 'short' })}</span><span>{nombreDia(puntos.at(-1)!.fecha, { day: 'numeric', month: 'short' })}</span></div>
-      </div>
-    </figure>
-  )
+  const puntos = m.historia.slice(-20), conPeso = puntos.every(h => h.mejor.peso), que = conPeso ? unidad : m.en === 'min' ? 'min' : m.en ? 's' : 'repeticiones'
+  return <Linea nombre={m.nombre} que={que} hoy={hoy} puntos={puntos.map(h => ({ fecha: h.fecha, valor: conPeso ? h.mejor.peso! : h.mejor.n, texto: textoSerie(h.mejor, m.en, unidad) }))} />
 }
 
-function Modelos({ usar, cerrar }: { usar: (t: Plantilla) => void; cerrar: () => void }) {
+function Modelos({ plan, hoy, usar, cerrar }: { plan: Planner; hoy: string; usar: (t: Plantilla) => void; cerrar: () => void }) {
   const { hoja, salir } = useHoja(cerrar)
+  const objetivo = objetivoDe(plan, hoy), va = (t: Plantilla) => !!objetivo && !!t.para?.includes(objetivo)
   return (
     <dialog {...hoja} aria-label="Modelos de rutinas" className={claseHoja}>
       <h2 className="text-xl font-bold">Modelos para empezar</h2>
       <p className="mt-1 text-sm text-suave">Después cambiás los ejercicios, los días y los pesos. Si tenés una lesión o hace mucho que no entrenás, consultá antes con un profesional.</p>
       <ul className="mt-3 space-y-2">
-        {plantillas.map(t => (
+        {[...plantillas].sort((a, b) => Number(va(b)) - Number(va(a))).map(t => (
           <li key={t.nombre}><button onClick={() => { usar(t); void salir() }} className="w-full rounded-2xl border border-linea bg-fondo p-3.5 text-left hover:border-acento">
-            <b>{t.nombre}</b><span className="block text-sm text-suave">{t.detalle}</span>
+            <b>{t.nombre}</b>{va(t) && <span className="ml-2 inline-block rounded-full bg-ficha px-2 py-0.5 text-xs text-acento">Va con “{objetivos[objetivo!].nombre}”</span>}<span className="block text-sm text-suave">{t.detalle}</span>
             {t.rutinas.map(r => <span key={r.nombre} className="mt-1 block text-sm">{t.rutinas.length > 1 && <>{r.nombre}: </>}<span className="text-suave">{r.ejercicios.map(e => e.nombre).join(', ')}</span></span>)}
           </button></li>
         ))}

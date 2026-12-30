@@ -5,15 +5,8 @@
 //   POST con JSON      → { respuesta, acciones }
 
 import { conversar, groq, motivo, type Mensaje } from './groq.ts'
+import { frenar, responder } from '../sesion.ts'
 import { leerOido } from './oido.ts'
-
-const cabeceras = {
-  'Access-Control-Allow-Origin': '*', // el acceso lo decide la sesión, no el sitio
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Content-Type': 'application/json',
-}
-const responder = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: cabeceras })
 
 async function transcribir(audio: File, pista: string) {
   let r: Response | undefined
@@ -37,17 +30,9 @@ async function transcribir(audio: File, pista: string) {
 const falla = (r?: Response) => responder({ error: motivo(r) }, r?.status === 429 ? 429 : 502)
 
 Deno.serve(async req => {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cabeceras })
   try {
-    // Supabase valida la sesión y sus reglas devuelven, a lo sumo, la fila de esta cuenta
-    const sesion = req.headers.get('Authorization')
-    if (!sesion) return responder({ error: 'sin-sesion' }, 401)
-    const apikey = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY')!
-    const permiso = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/asistente_usuarios?select=usuario`, { headers: { apikey, Authorization: sesion } })
-    if (!permiso.ok) return responder({ error: 'sin-sesion' }, 401)
-    if ((await permiso.json()).length !== 1) return responder({ error: 'sin-permiso' }, 403)
-    if (!Deno.env.get('GROQ_API_KEY')) return responder({ error: 'sin-clave' }, 503)
-
+    const no = await frenar(req)
+    if (no) return no
     if (req.method === 'GET') return responder({ listo: true })
     if (Number(req.headers.get('Content-Length') ?? 0) > 5_000_000) return responder({ error: 'muy-largo' }, 413)
     if (req.headers.get('Content-Type')?.startsWith('multipart/')) {

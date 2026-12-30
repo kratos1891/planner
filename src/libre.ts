@@ -6,6 +6,7 @@ import { simple } from './frase.ts'
 import { textoProgramada, programada, textoSerie, mejorSerie, unidadDe } from './gimnasio.ts'
 import { compras, renglonesDe } from './listas.ts'
 import { textoAvance } from './propios.ts'
+import { estilos, evitables, objetivoDe, objetivos, saludDe } from './salud.ts'
 import { seguidos, type Eventos } from './eventos.ts'
 
 /** Lo que devuelve el modelo. Nada de esto se da por bueno sin revisarlo. */
@@ -28,6 +29,10 @@ function apartados(p: Planner, ahora: Date, hoy: string): string[] {
     const falta = renglonesDe(p, compras).filter(r => !r.hecho)
     van.push(`Momentos de comida: ${momentosDe(p).map(m => m.nombre).join(', ')}. Planeadas: ${dias.join('; ') || 'ninguna'}.`, falta.length > 0 && `Lista de compras: ${corto(falta.map(r => r.texto).join(', '), 300)}.`)
   }
+  const s = saludDe(p), objetivo = ve.has('salud') && objetivoDe(p, hoy)
+  // Solo el objetivo y qué come: la edad, el peso y lo que anota de su cuerpo no salen de acá
+  if (objetivo) van.push(`Objetivo de salud: ${objetivos[objetivo].nombre.toLowerCase()}.`)
+  if (s.estilo || s.evita || s.noGusta) van.push(`Come: ${[s.estilo && estilos[s.estilo].nombre.toLowerCase(), ...(s.evita ?? []).map(e => `sin ${evitables[e].toLowerCase()}`), ...(s.noGusta?.length ? [`no le gusta ${corto(s.noGusta.join(', '), 120)}`] : [])].filter(Boolean).join(', ')}. Respetalo siempre al proponer comidas.`)
   for (const a of menu) if (esPropio(a.id) && a.fichas?.length) van.push(`${a.nombre}: ${corto(a.fichas.filter(f => f.tipo !== 'nota').map(f => `${f.nombre} ${corto(textoAvance(p, f, hoy), 60)}`).join('; '), 300)}.`)
   return van.filter((x): x is string => !!x)
 }

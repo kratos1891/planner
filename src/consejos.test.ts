@@ -12,7 +12,7 @@ const noches = (...ns: [string, string][]): Planner => ({ ...p0, noches: Object.
 
 describe('consejos', () => {
   it('sin nada anotado invita a empezar, pero no molesta en Hoy', () => {
-    expect(ids(p0)).toEqual(['sueño-pantallas', 'gimnasio-empezar', 'comidas-planear'])
+    expect(ids(p0)).toEqual(['sueño-pantallas', 'gimnasio-empezar', 'comidas-planear', 'salud-datos', 'salud-mover'])
     expect(consejoDeHoy(p0, ahora)).toBeUndefined()
     expect(ids(cambiarApartado(p0, 'gimnasio', { oculto: true }))).not.toContain('gimnasio-empezar')
   })

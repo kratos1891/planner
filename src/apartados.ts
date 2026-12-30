@@ -2,6 +2,7 @@ import type { AjusteComidas } from './comidas.ts'
 import { nuevoId, vistas, type Pantalla, type Planner, type Vista } from './datos.ts'
 import type { AjusteSueño } from './dormir.ts'
 import type { AjusteGimnasio } from './gimnasio.ts'
+import type { AjusteSalud } from './salud.ts'
 
 /** Algo que se lleva en un apartado propio: una lista, un sí o no por día, una cantidad por día o un texto. */
 export type Ficha = {
@@ -32,15 +33,15 @@ export type Renglon = { id: string; lista: string; texto: string; hecho?: boolea
 
 export type AjusteHoy = { orden?: string[]; ocultos?: string[] }
 /** Cada propiedad es una fila de la nube. Lo que falta vale lo de fábrica. */
-export type Ajustes = { inicio?: Pantalla; hoy?: AjusteHoy; sueño?: AjusteSueño; gimnasio?: AjusteGimnasio; comidas?: AjusteComidas; consejos?: Record<string, string> }
+export type Ajustes = { inicio?: Pantalla; hoy?: AjusteHoy; sueño?: AjusteSueño; gimnasio?: AjusteGimnasio; comidas?: AjusteComidas; salud?: AjusteSalud; consejos?: Record<string, string> }
 
 const nombres: Record<Vista, string> = {
-  hoy: 'Hoy', semana: 'Semana', bandeja: 'Bandeja', calendario: 'Calendario', progreso: 'Progreso', sueño: 'Sueño', gimnasio: 'Gimnasio', comidas: 'Comidas', perfil: 'Perfil',
+  hoy: 'Hoy', semana: 'Semana', bandeja: 'Bandeja', calendario: 'Calendario', progreso: 'Progreso', sueño: 'Sueño', gimnasio: 'Gimnasio', comidas: 'Comidas', salud: 'Salud', perfil: 'Perfil',
 }
 /** En la PC entran con el nombre completo. */
 const largos: Partial<Record<Vista, string>> = { progreso: 'Progreso & Estadísticas', perfil: 'Perfil & Ajustes' }
 /** Los que pueden contar algo en Hoy. */
-export const enHoy: Vista[] = ['sueño', 'gimnasio', 'comidas']
+export const enHoy: Vista[] = ['sueño', 'gimnasio', 'comidas', 'salud']
 
 export const esPropio = (id: Pantalla): id is `mio-${string}` => id.startsWith('mio-')
 /** Hoy y Perfil están siempre: sin Perfil no habría cómo volver a mostrar los demás. */

@@ -51,6 +51,7 @@ const deApartado: Record<Vista, ReactNode> = {
   calendario: dibujos.agenda,
   progreso: <path d="M5 20v-7M12 20V4M19 20v-11" />,
   sueño: dibujos.luna, gimnasio: dibujos.pesas, comidas: dibujos.cubiertos,
+  salud: <><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10C19.5 15.4 12 20 12 20z" /><path d="M7.5 12h2.5l1.5-2.5 1.5 4 1-1.5h2.5" /></>,
   perfil: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6" /></>,
 }
 const propio = <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" /></>

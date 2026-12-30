@@ -3,7 +3,7 @@ import { menuDe } from './apartados'
 import { comidaQueViene, comidasDel } from './comidas'
 import { consejoDeHoy } from './consejos'
 import { UnConsejo } from './Consejos'
-import { clave, type Pantalla, type Planner } from './datos'
+import { clave, sumarDias, type Pantalla, type Planner } from './datos'
 import { useEnCurso } from './enCurso'
 import { diasEntrenados, proximoEntreno, type Rutina } from './gimnasio'
 import { Toca } from './Gimnasio'
@@ -11,6 +11,8 @@ import { IconoApartado } from './iconos'
 import { Ahora, AnotarNoche } from './Noche'
 import { Avance } from './Propio'
 import { enElDia } from './propios'
+import { sigueDe, delCuerpo } from './salud'
+import { UnaMedida } from './Salud'
 
 type Props = { plan: Planner; ahora: Date; cambiar: (f: (p: Planner) => Planner, aviso?: string) => void; ir: (v: Pantalla) => void; entrenar: (r?: Rutina) => void }
 
@@ -25,6 +27,11 @@ export default function TambienHoy({ plan, ahora, cambiar, ir, entrenar }: Props
     // Los que todavía no se usan no ocupan lugar
     if (a.id === 'gimnasio' && (enCurso || proximoEntreno(plan, hoy) || diasEntrenados(plan, [hoy]).length)) return [{ a, que: <Toca plan={plan} hoy={hoy} entrenar={entrenar} enCurso={enCurso} /> }]
     if (a.id === 'comidas' && comidas.some(m => m.comida)) return [{ a, que: <ul className="space-y-0.5 text-sm">{comidas.filter(m => m.comida).map(m => <li key={m.id} className={m.id === viene?.id ? 'font-medium' : 'text-suave'}><span className="text-suave">{m.nombre}: </span>{m.comida!.texto}</li>)}</ul> }]
+    // Salud aparece cuando se empezó a usar: lo de todos los días, sin lo del cuerpo
+    if (a.id === 'salud' && Object.keys(plan.medidas).some(f => f >= sumarDias(hoy, -14))) {
+      const van = sigueDe(plan).filter(m => !delCuerpo.includes(m)).slice(0, 3)
+      if (van.length) return [{ a, que: <div className="space-y-2.5">{van.map(m => <UnaMedida key={m} plan={plan} m={m} fecha={hoy} cambiar={cambiar} />)}</div> }]
+    }
     const fichas = propios.get(a.id)
     return fichas ? [{ a, que: <div className="space-y-2.5">{fichas.map(f => <Avance key={f.id} chico plan={plan} f={f} hoy={hoy} cambiar={cambiar} />)}</div> }] : []
   })

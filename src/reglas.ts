@@ -124,7 +124,7 @@ export const ayuda = 'Podés decirme: “estudiar mañana a las 3 una hora”, �
 
 const vistasDichas: [RegExp, Vista, string][] = [
   [/semana/, 'semana', 'la semana'], [/bandeja/, 'bandeja', 'la bandeja'], [/calendario|mes\b/, 'calendario', 'el calendario'],
-  [/sueno/, 'sueño', 'tu sueño'], [/gimnasio|\bgym\b|rutinas/, 'gimnasio', 'el gimnasio'], [/comidas|compras/, 'comidas', 'tus comidas'],
+  [/sueno/, 'sueño', 'tu sueño'], [/gimnasio|\bgym\b|rutinas/, 'gimnasio', 'el gimnasio'], [/comidas|compras/, 'comidas', 'tus comidas'], [/^(?:mi |la )?salud$|mi peso|mis medidas/, 'salud', 'tu salud'],
   [/progreso|metas/, 'progreso', 'tu progreso'], [/perfil|ajustes|configuracion/, 'perfil', 'tu perfil'], [/\bhoy\b|inicio/, 'hoy', 'el día de hoy'],
 ]
 
