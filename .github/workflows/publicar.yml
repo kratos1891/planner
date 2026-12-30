@@ -14,7 +14,7 @@ concurrency:
 jobs:
   # Corre código de otros (las dependencias), así que no tiene permiso para publicar ni para cambiar nada
   armar:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     outputs:
@@ -40,7 +40,7 @@ jobs:
 
   publicar:
     needs: armar
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     permissions:
       pages: write
       id-token: write
