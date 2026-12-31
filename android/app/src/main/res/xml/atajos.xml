@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="anotar" android:icon="@drawable/atajo_anotar" android:shortcutShortLabel="@string/anotar">
+        <intent android:action="android.intent.action.VIEW" android:data="planner-atajo:anotar" android:targetPackage="dev.pages.midailyplanner" android:targetClass="dev.pages.midailyplanner.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="hablar" android:icon="@drawable/atajo_hablar" android:shortcutShortLabel="@string/hablar">
+        <intent android:action="android.intent.action.VIEW" android:data="planner-atajo:hablar" android:targetPackage="dev.pages.midailyplanner" android:targetClass="dev.pages.midailyplanner.MainActivity" />
+    </shortcut>
+</shortcuts>

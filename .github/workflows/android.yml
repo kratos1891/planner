@@ -1,0 +1,54 @@
+name: App de Android
+
+# Compila la app (android/) y la prueba en un Android virtual. La APK sale sin firmar: la clave no está en GitHub.
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci && npm run build
+        env:
+          VITE_SUPABASE_URL: '' # sin cuenta: la prueba no toca los datos de nadie
+      - run: JAVA_HOME=$JAVA_HOME_17_X64 ./gradlew --no-daemon lintRelease assembleRelease assembleDebug
+        working-directory: android
+      - run: |
+          mkdir salida
+          cp android/app/build/outputs/apk/release/*.apk android/app/build/outputs/apk/debug/*.apk salida/
+          cp -r dist salida/dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: apk, path: salida, retention-days: 14 }
+
+  probar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        android: [26, 35] # el Galaxy J4 de fábrica, y uno de ahora
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: apk, path: salida }
+      - run: sudo chmod 666 /dev/kvm
+      - run: bash android/probar.sh ${{ matrix.android }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: capturas-${{ matrix.android }}, path: capturas, retention-days: 14 }

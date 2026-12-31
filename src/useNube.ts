@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createClient, type AuthError, type Session, type User } from '@supabase/supabase-js'
 import { cambiar, leer, vaciar } from './almacen'
+import { avisarApp, conectarApp, desconectarApp, enApp, vueltaApp } from './android'
 import { supabaseClave, supabaseUrl } from './config'
 import type { Planner } from './datos'
 import type { Enlace } from './enlaces'
@@ -108,6 +109,12 @@ async function filtrada(clave: string) {
 /** Un enlace es una fila más de la cuenta, y las filas no se borran: queda sin datos y deja de valer. */
 export const anularEnlace = (tipo: Enlace) => nube!.from('elementos').update({ datos: null }).like('clave', `${tipo}|%`).not('datos', 'is', null)
 
+/** La clave de este teléfono, cuando el planner corre dentro de la app de Android. */
+const claveDeApp = {
+  crear: (clave: string, datos: object) => nube!.from('elementos').insert({ clave, datos }),
+  anular: (clave: string) => nube!.from('elementos').update({ datos: null }).eq('clave', clave),
+}
+
 export type EstadoNube = 'al-dia' | 'sincronizando' | 'sin-conexion' | 'error'
 
 /** Llama a una de las funciones de Supabase. Devuelve null si no hay sesión. */
@@ -195,6 +202,14 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
   // Entrar de nuevo cancela el pedido de borrar la cuenta. La base sabe si esta sesión es de después
   useEffect(() => { if (usuario) void nube!.rpc('cancelar_baja').then(({ data }) => { if (data === true) setVolvio(true) }) }, [usuario])
 
+  useEffect(() => {
+    if (!enApp || !usuario) return
+    const conectar = () => { if (!document.hidden) void conectarApp(claveDeApp).catch(e => console.warn('La app no quedó conectada', e)) }
+    conectar()
+    document.addEventListener('visibilitychange', conectar) // pudo desconectarse desde otro dispositivo
+    return () => document.removeEventListener('visibilitychange', conectar)
+  }, [usuario])
+
   const correr = useCallback((): Promise<boolean> => {
     if (!usuario) return Promise.resolve(false)
     if (enCurso.current) {
@@ -256,10 +271,12 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
     nombre: String(sesion?.user.user_metadata.full_name ?? sesion?.user.user_metadata.name ?? '').split(' ')[0],
     foto: sesion?.user.user_metadata.avatar_url as string | undefined,
     entrar: async () => {
-      const { error } = await nube!.auth.signInWithOAuth({
+      const { data, error } = await nube!.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: aca(), queryParams: { prompt: 'select_account' } },
+        options: { redirectTo: enApp ? vueltaApp : aca(), skipBrowserRedirect: enApp, queryParams: { prompt: 'select_account' } },
       })
+      // Google no deja entrar desde adentro de una app: se abre en el navegador del teléfono, y vuelve
+      if (enApp && data.url) avisarApp('google', { url: data.url })
       return problema(error)
     },
     alVolver,
@@ -335,21 +352,24 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
         nube!.from('dispositivos').delete().neq('destino', avisosDeAca),
         nube!.from('widget_claves').delete().not('creada', 'is', null),
         nube!.from('calendario_claves').delete().not('creada', 'is', null),
-        anularEnlace('siri'), anularEnlace('alarma'), anularEnlace('lista'),
+        anularEnlace('siri'), anularEnlace('alarma'), anularEnlace('lista'), anularEnlace('android'),
       ])
+      if (enApp) { avisarApp('sin-llave'); await conectarApp(claveDeApp).catch(() => {}) } // la de este teléfono se hace de nuevo
       return r.every(x => !x.error)
     },
     /** Pide borrar la cuenta, que se cumple a los siete días, y sale en todos lados. */
     pedirBaja: async (): Promise<'listo' | 'sin-salir' | 'fallo'> => {
       if ((await nube!.rpc('pedir_baja')).error) return 'fallo'
-      await Promise.all([nube!.from('calendario_claves').delete().not('creada', 'is', null), anularEnlace('siri'), anularEnlace('alarma'), anularEnlace('lista')])
+      await Promise.all([nube!.from('calendario_claves').delete().not('creada', 'is', null), anularEnlace('siri'), anularEnlace('alarma'), anularEnlace('lista'), anularEnlace('android')])
       await alSalir()
+      await desconectarApp(claveDeApp)
       alVolver.aviso = 'Tu cuenta se va a borrar en siete días. Si te arrepientes, inicia sesión antes y se cancela.'
       if ((await nube!.auth.signOut({ scope: 'global' })).error) {
         alVolver.aviso = ''
         return 'sin-salir'
       }
       vaciar()
+      avisarApp('salir')
       return 'listo'
     },
     /** Devuelve false, sin salir, si quedan cambios que no se pudieron subir. */
@@ -357,8 +377,10 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
       await correr()
       if (pendientes(leer()).length) return false
       await alSalir()
+      await desconectarApp(claveDeApp)
       await nube!.auth.signOut({ scope: 'local' })
       vaciar()
+      avisarApp('salir')
       return true
     },
   }

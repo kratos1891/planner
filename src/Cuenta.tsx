@@ -1,3 +1,4 @@
+import { avisarApp, enApp } from './android'
 import { useState } from 'react'
 import AjustesGoogle from './AjustesGoogle'
 import Copias from './Copias'
@@ -19,10 +20,12 @@ export const textoEstado: Record<EstadoNube, string> = {
 }
 
 export const exportar = (plan: Planner) => {
+  const nombre = `planner-${new Date().toLocaleDateString('sv')}.json`
+  if (enApp) return avisarApp('guardar', { nombre, texto: JSON.stringify(plan, null, 2) })
   const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
-  a.download = `planner-${new Date().toLocaleDateString('sv')}.json`
+  a.download = nombre
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }

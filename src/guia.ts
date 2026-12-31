@@ -1,4 +1,5 @@
 import { menuDe } from './apartados'
+import { enApp } from './android'
 import type { Planner, Vista } from './datos'
 import type { Seccion } from './PantallaPerfil'
 import { telefono, type Telefono } from './telefono'
@@ -19,6 +20,8 @@ export type Paso = {
   solo?: 'pc' | 'cel'
   /** Lo que existe en un solo teléfono no se cuenta en el otro. En la PC se cuentan los dos. */
   telefono?: Telefono
+  /** Lo que cambia si el planner corre dentro de la app de Android. En la PC se cuentan los dos. */
+  app?: 'dentro' | 'afuera'
 }
 export type Tema = { id: string; icono: string; nombre: string; resumen: string; pasos: Paso[] }
 
@@ -121,9 +124,9 @@ export const temas: Tema[] = [
     { titulo: 'Voz y respuestas', vista: 'perfil', seccion: 'voz', en: ['[role="tabpanel"]'], texto: 'Acá elegís si responde en voz alta y si te cuenta el día al entrar. Con Voice Studio usa la voz que elijas en tu PC, y con Groq responde preguntas de cualquier tema.' },
   ] },
   { id: 'avisos', icono: '🔔', nombre: 'Los avisos', resumen: 'Que te avise antes de cada cosa', pasos: [
-    { desde: 18, titulo: 'Activarlos', vista: 'perfil', seccion: 'avisos', en: [marca('avisos')], texto: {
+    { desde: 19, titulo: 'Activarlos', vista: 'perfil', seccion: 'avisos', en: [marca('avisos')], texto: {
       pc: 'Se activan en cada dispositivo. En la PC llegan con Chrome abierto, aunque el planner esté cerrado.',
-      cel: 'Se activan en cada dispositivo. En el iPhone, primero agregá el planner a la pantalla de inicio y abrilo desde ese ícono. En Android se activan desde Chrome.' } },
+      cel: 'Se activan en cada dispositivo. En el iPhone, primero agregá el planner a la pantalla de inicio y abrilo desde ese ícono. En Android se activan desde la app del planner o desde Chrome; en uno solo, para que no te lleguen dos veces.' } },
     { titulo: 'Cuánto antes', vista: 'perfil', seccion: 'avisos', en: [marca('cuanto-antes')], texto: 'Marcá todos los que quieras, o sumá el tuyo con “Otro”. Valen para lo que tenga hora, y al editar una actividad podés ponerle otros.' },
     { desde: 7, titulo: 'Resumen del día', vista: 'perfil', seccion: 'avisos', en: [marca('resumen-dia')], texto: 'A la hora que elijas llega un solo aviso con todo lo que tenés para hoy. Si el día está vacío, no llega nada. Se apaga sacando el tilde.' },
     { titulo: 'No molestar', vista: 'perfil', seccion: 'avisos', en: [marca('silencio')], texto: 'Los avisos que caen en ese horario esperan a que termine.' },
@@ -133,7 +136,7 @@ export const temas: Tema[] = [
       porque: 'el planner es una página web. Por eso anda igual en la PC y en el celular, pero hay cosas que una página no puede hacer sola.' },
     { desde: 17, titulo: 'Supabase: tus datos', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Es donde se guardan tu cuenta, tus actividades, lo de cada apartado y una copia de cada noche. A cada cuenta le muestra solo lo suyo, y todo viaja cifrado. El registro está abierto: cualquiera puede crear su cuenta, con Google o con su correo, y empieza con un planner vacío. Si no hay internet seguís usando el planner, y lo que cambies se sube al volver.',
       porque: 'si los datos quedaran solo en el navegador, la PC y el celular no verían lo mismo.' },
-    { desde: 2, titulo: 'Google: entrar', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Google le dice al planner quién sos: tu nombre, tu correo y tu foto. No le da acceso a tus correos ni a tu calendario de Google.',
+    { desde: 19, titulo: 'Google: entrar', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Google le dice al planner quién sos: tu nombre, tu correo y tu foto. No le da acceso a tus correos ni a tu calendario de Google. En la app de Android se abre el navegador para entrar, y después volvés solo.',
       porque: 'así no tenés que crear otra contraseña. También podés entrar con correo y contraseña.' },
     { desde: 11, titulo: 'Google Calendar: ver tus eventos', vista: 'perfil', seccion: 'cuenta', en: [marca('google-ver')], texto: 'Google le da a cada calendario una dirección secreta que sirve para leerlo. La copiás una vez desde una computadora, la pegás acá y tus eventos aparecen en el planner y en el widget del teléfono. Mientras lo usás se revisan cada 15 minutos. Si Google no responde, seguís viendo lo último que se trajo. Los avisos de esos eventos te los sigue mandando Google, y tampoco entran en el resumen del día.',
       porque: 'así el planner no te pide permiso para entrar a tu cuenta de Google: con esa dirección solo puede leer ese calendario. Si se te escapa, en Google la cambiás con “Restablecer”.' },
@@ -152,16 +155,22 @@ export const temas: Tema[] = [
       porque: 'en el widget chico el iPhone permite un solo toque para todo el cuadro, por eso abre la lista. En el mediano y el grande cada parte tiene el suyo: el círculo marca, el nombre abre esa tarea, + anota varias juntas y el micrófono escucha.' },
     { desde: 5, telefono: 'iphone', titulo: 'Cuándo se actualiza el widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'Lo que cambiás en el planner se guarda al momento, pero el dibujo de la pantalla de inicio puede tardar media hora en mostrarlo. Para verlo ya, tocá el widget: la lista siempre trae lo último, y al cerrarla el widget se vuelve a dibujar.',
       porque: 'el iPhone decide cada cuánto se redibuja un widget para cuidar la batería, y una página no puede apurarlo.' },
-    { desde: 18, telefono: 'android', titulo: 'KWGT: el widget de Android', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-android'), marca('telefono')], texto: 'Es una app gratis para armar widgets. Creás tu fórmula acá, la pegás una vez en KWGT, y tus próximas tareas quedan en la pantalla de inicio. Lo nuevo puede tardar una media hora en verse. Desde el widget solo se mira: al tocarlo se abre el planner. Si no hay internet, puede quedar lo último que mostró o verse vacío.',
+    { desde: 19, telefono: 'android', app: 'afuera', titulo: 'La app de Android', vista: 'perfil', seccion: 'cuenta', en: [marca('app-android'), marca('telefono')], texto: 'Se instala con un archivo, planner.apk, sin pasar por Play Store. Es este mismo planner, con tu cuenta y tus datos, y trae su propio widget, los avisos y la alarma. Anda desde Android 8. Al instalarla, Android te pide permitir apps de ese origen. Para entrar con Google abre un momento el navegador, y después vuelve sola.',
+      porque: 'una página web no puede poner widgets ni alarmas, y una app sí. No está en Play Store porque es para uso personal. Las mejoras del planner le llegan solas; solo hay que instalarla de nuevo si cambia el widget o la alarma.' },
+    { desde: 19, telefono: 'android', app: 'dentro', titulo: 'El widget de la app', vista: 'perfil', seccion: 'cuenta', en: [marca('app-android'), marca('telefono')], texto: 'Tocá “Poner el widget” y elegí dónde. La lista se desliza: el círculo marca algo como hecho, el nombre abre el planner, + anota y el micrófono escucha. Los eventos de Google Calendar van con ◆ y no se marcan. Sin internet muestra lo último que supo, y lo que marques se sube al volver.',
+      porque: 'la app le pregunta a Supabase cada media hora qué cambió en otro dispositivo; más seguido gastaría batería. Usa una clave propia de este teléfono, que se anula al salir de la cuenta.' },
+    { desde: 19, telefono: 'android', app: 'dentro', titulo: 'La alarma de la app', vista: 'sueño', en: [marca('alarma-app'), marca('despertador')], texto: 'Suena a la hora que pusiste acá, sin pasar por Reloj, también con el teléfono en silencio o sin internet. La apagás o pedís 10 minutos más. Tocá “Probar cómo suena” antes de confiar en ella, y los primeros días dejá también la de siempre. Si cambiás la hora desde otro dispositivo, puede tardar una media hora en llegar: abrí la app para apurarla.',
+      porque: 'algunos teléfonos, sobre todo Samsung, duermen las apps que no abrís. Si la alarma o los avisos fallan, buscá Batería en los ajustes de la app Planner y elegí “Sin restricciones”.' },
+    { desde: 18, telefono: 'android', app: 'afuera', titulo: 'KWGT: el widget de Android', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-android'), marca('telefono')], texto: 'Es una app gratis para armar widgets. Creás tu fórmula acá, la pegás una vez en KWGT, y tus próximas tareas quedan en la pantalla de inicio. Lo nuevo puede tardar una media hora en verse. Desde el widget solo se mira: al tocarlo se abre el planner. Si no hay internet, puede quedar lo último que mostró o verse vacío.',
       porque: 'una página web no puede poner widgets en Android, y Scriptable, la que se usa en el iPhone, ahí no existe. KWGT ya es una app y puede mostrar lo que contesta una dirección. La tuya es privada y solo deja leer tus tareas.',
       enlace: { texto: 'Ver KWGT en Google Play', url: 'https://play.google.com/store/apps/details?id=org.kustom.widget' } },
-    { desde: 18, telefono: 'android', titulo: 'Anotar desde el ícono', vista: 'perfil', seccion: 'cuenta', en: [marca('icono-android'), marca('telefono')], texto: 'Con el planner instalado desde Chrome, mantené apretado su ícono: “Anotar” abre directo para escribir y “Hablarle” enciende el micrófono. Si arrastrás uno de los dos a la pantalla de inicio, lo tenés a un toque.',
-      porque: 'un widget de KWGT no puede escribir ni escuchar. Estos botones son del propio planner, así que no hace falta otra app.' },
-    { desde: 18, titulo: 'Ordenar el widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-orden'), marca('widget-android')], texto: 'Por tiempo pone arriba la tarea que falta menos y al final las que no tienen día. Si preferís tu orden, arrastrá las tareas desde ⠿.',
-      porque: 'dentro de un widget no se puede arrastrar, por eso se ordena acá. En el chico del iPhone entran cuatro tareas y en el de Android ocho: las de arriba son las que se ven.' },
+    { desde: 19, telefono: 'android', titulo: 'Anotar desde el ícono', vista: 'perfil', seccion: 'cuenta', en: [marca('icono-android'), marca('telefono')], texto: 'Con el planner instalado, mantené apretado su ícono: “Anotar” abre directo para escribir y “Hablarle” enciende el micrófono. Si arrastrás uno de los dos a la pantalla de inicio, lo tenés a un toque.',
+      porque: 'así no hay que abrirlo y buscar el botón. Los dos son del propio planner: no hace falta otra app.' },
+    { desde: 19, titulo: 'Ordenar el widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-orden'), marca('widget-android'), marca('app-android')], texto: 'Por tiempo pone arriba la tarea que falta menos y al final las que no tienen día. Si preferís tu orden, arrastrá las tareas desde ⠿.',
+      porque: 'dentro de un widget no se puede arrastrar, por eso se ordena acá. En el chico del iPhone entran cuatro tareas y en el de KWGT, ocho: las de arriba son las que se ven.' },
     { desde: 14, telefono: 'iphone', titulo: 'Hablarle al widget', vista: 'perfil', seccion: 'cuenta', en: [marca('widget-que')], texto: 'Tocá el micrófono: está en la lista y también en el widget mediano y grande. Decí lo que quieras anotar, mover o marcar como hecho y tocá Done. Si es algo suelto, sin día ni hora, primero te pregunta si lo anotó bien. Después te muestra la lista, y si entendió mal tocás Corregir, o el micrófono otra vez y decís “no, a las 5”. Si ponés “voz” en el Parameter del chico, al tocarlo escucha directo.',
       porque: 'el iPhone no deja usar el micrófono desde la pantalla de inicio, por eso se abre Scriptable un momento. El dictado es el del iPhone. El widget solo conoce tus actividades: para borrar, para los apartados o para preguntas de otros temas, usá el planner.' },
-    { desde: 18, telefono: 'android', titulo: 'La alarma en Android', vista: 'sueño', en: [marca('alarma-android'), marca('despertador')], texto: 'El planner te dice a qué hora levantarte y cuándo acostarte. La alarma la ponés vos en Reloj, o se la pedís al asistente del teléfono. Si después cambiás la hora en el planner, cambiala también en Reloj.',
+    { desde: 18, telefono: 'android', app: 'afuera', titulo: 'La alarma en Android', vista: 'sueño', en: [marca('alarma-android'), marca('despertador')], texto: 'El planner te dice a qué hora levantarte y cuándo acostarte. La alarma la ponés vos en Reloj, o se la pedís al asistente del teléfono. Si después cambiás la hora en el planner, cambiala también en Reloj.',
       porque: 'Android no deja que una página web ponga alarmas, y Atajos, la app que lo hace en el iPhone, ahí no existe.' },
     { desde: 13, telefono: 'iphone', titulo: 'Atajos: la alarma del iPhone', vista: 'sueño', en: [marca('alarma-iphone'), marca('despertador')], texto: 'Atajos ya viene en el iPhone. Armás uno una sola vez, con los pasos que están acá, y cada noche le pregunta al planner a qué hora te levantás y pone la alarma “Planner” en Reloj. Necesita internet a esa hora: si no hay, queda la alarma que estaba. Hasta que la veas sonar, dejá también la de siempre.',
       porque: 'Apple no deja que una página web ponga alarmas ni haga sonar el teléfono en silencio. Reloj sí, y Atajos puede hablar con los dos. El enlace que usa solo dice tu hora de despertar y puede anotar cuándo dormiste: no muestra nada más.' },
@@ -169,9 +178,9 @@ export const temas: Tema[] = [
       porque: 'así sabés de dónde sale cada una.' },
     { desde: 13, telefono: 'iphone', titulo: 'Siri: pedirle sin abrirlo', vista: 'perfil', seccion: 'cuenta', en: [marca('siri')], texto: 'Decís “Oye Siri, mi agenda” y le pedís al planner lo mismo que a su asistente. Se arma una sola vez en Atajos, una app que ya viene en el iPhone: un atajo escucha lo que decís y se lo pasa al planner por un enlace privado. Necesita internet. Si no contesta, tocá el atajo en la app Atajos para ver qué pasó.',
       porque: 'Apple no deja que una página web hable con Siri, pero un atajo sí puede. Como ese enlace se puede escapar, desde ahí no se borra lo que ya tenías: solo se deshace lo último que pediste.' },
-    { desde: 18, titulo: 'Quién entrega los avisos', vista: 'perfil', seccion: 'avisos', en: [marca('avisos')], texto: {
-      pc: 'Supabase revisa cada minuto qué viene y manda el aviso. Lo entrega Google si usás Chrome o Android, y Apple en el iPhone. Viaja cifrado, así que ellos no pueden leerlo.',
-      cel: 'Supabase revisa cada minuto qué viene y manda el aviso. En el iPhone lo entrega Apple, y en Android, Google. Viaja cifrado, así que no pueden leerlo.' },
+    { desde: 19, titulo: 'Quién entrega los avisos', vista: 'perfil', seccion: 'avisos', en: [marca('avisos')], texto: {
+      pc: 'Supabase revisa cada minuto qué viene y manda el aviso. Lo entrega Google si usás Chrome o Android, y Apple en el iPhone. Viaja cifrado, así que ellos no pueden leerlo. En la app de Android los muestra el propio teléfono, sin internet.',
+      cel: 'Supabase revisa cada minuto qué viene y manda el aviso. En el iPhone lo entrega Apple, y en Android, Google. Viaja cifrado, así que no pueden leerlo. En la app de Android los muestra el propio teléfono, sin internet.' },
       porque: 'el planner cerrado no puede avisarte solo. En el iPhone, Apple lo permite únicamente si lo abrís desde un ícono en la pantalla de inicio.' },
     { desde: 15, titulo: 'Groq: preguntas libres', vista: 'perfil', seccion: 'voz', en: [marca('groq')], texto: 'Es una inteligencia artificial por internet, y responde también cuando preguntás por Siri. Le llegan tu pregunta, las actividades cercanas, un resumen de los apartados que tengas a la vista (sueño, rutinas, comidas y los tuyos, sin los textos), tu objetivo y cómo comés y, si conectaste Google Calendar, esos eventos. Lo que escondas no se le manda. Si no hay Voice Studio, también tu voz, para pasarla a texto.',
       porque: 'el planner entiende solo los pedidos sobre lo que anotás. Para hablar de cualquier otro tema hace falta un modelo grande, y Groq es rápido y tiene un plan gratis.' },
@@ -201,7 +210,7 @@ export const temas: Tema[] = [
     { titulo: 'Aspecto', vista: 'perfil', seccion: 'aspecto', en: ['[role="tabpanel"]'], texto: 'Tema, color, fondo, tipo y tamaño de letra, esquinas y animaciones. Se ve igual en todos tus dispositivos.' },
     { titulo: 'Categorías', solo: 'pc', vista: 'perfil', seccion: 'categorías', en: ['[role="tabpanel"]'], texto: 'Creá las tuyas, cambiales el nombre o el color, o borrá las que no uses.' },
     { titulo: 'Categorías', solo: 'cel', vista: 'perfil', seccion: 'aspecto', en: [marca('categorias')], texto: 'Creá las tuyas, cambiales el nombre o el color, o borrá las que no uses.' },
-    { desde: 12, titulo: 'Tu cuenta', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Tus datos se guardan solos en tu cuenta. Acá cambiás la contraseña o salís. Cada vez que cambia te llega un correo: si no fuiste vos, recuperala desde la pantalla de entrada y después tocá “Cerrar las demás sesiones”. Eso sirve también si perdiste un dispositivo: deja tu cuenta abierta solo acá, y desconecta el widget, Siri y el enlace del calendario. Al salir, tus datos se borran de este dispositivo y siguen en tu cuenta.' },
+    { desde: 12, titulo: 'Tu cuenta', vista: 'perfil', seccion: 'cuenta', en: [marca('cuenta')], texto: 'Tus datos se guardan solos en tu cuenta. Acá cambiás la contraseña o salís. Cada vez que cambia te llega un correo: si no fuiste vos, recuperala desde la pantalla de entrada y después tocá “Cerrar las demás sesiones”. Eso sirve también si perdiste un dispositivo: deja tu cuenta abierta solo acá, y desconecta los widgets, Siri y el enlace del calendario. Al salir, tus datos se borran de este dispositivo y siguen en tu cuenta.' },
     { desde: 13, titulo: 'Recuperar algo borrado', vista: 'perfil', seccion: 'cuenta', en: [marca('copias')], texto: 'Cada noche se guarda una copia sola. Elegí la de un día en que todavía estaba lo que buscás: te muestra qué falta, también apartados, rutinas y platos, y lo traés de vuelta con un toque, sin perder lo demás. También podés volver todo a como estaba. Quedan las últimas 14 y una por mes durante medio año. Con “Descargar copia” te llevás un archivo tuyo.' },
     { desde: 7, titulo: 'Borrar la cuenta', vista: 'perfil', seccion: 'cuenta', en: [marca('borrar-cuenta')], texto: 'Está al final y te pide confirmarlo por escrito. Se cierra enseguida en todos los dispositivos y se borra a los siete días. Si volvés a entrar antes, se cancela y no perdés nada.' },
     { telefono: 'iphone', titulo: 'Widget del iPhone', vista: 'perfil', seccion: 'cuenta', en: [marca('widget')], texto: 'Pone tus tareas en la pantalla de inicio. Al tocarlo se abre la lista completa. Seguí estos pasos una sola vez.' },
@@ -214,13 +223,13 @@ export const temas: Tema[] = [
 export const edicion = Math.max(...temas.flatMap(t => t.pasos.map(p => p.desde ?? 1)))
 
 /** Sin tema, todos. Con `nuevo`, lo que se sumó después de la edición que ya vio. */
-export const pasosDe = (movil: boolean, id?: string, visto = 0, plan?: Pick<Planner, 'apartados'>, tel = telefono) => {
+export const pasosDe = (movil: boolean, id?: string, visto = 0, plan?: Pick<Planner, 'apartados'>, tel = telefono, dentro = enApp) => {
   // De un apartado escondido no se cuenta nada: el recorrido lo tendría que abrir
   const ve = plan && new Set<string>(menuDe(plan).map(a => a.id))
   const texto = (t?: Texto) => typeof t === 'object' ? movil ? t.cel : t.pc : t
   return temas
     .filter(t => !id || id === 'nuevo' || t.id === id)
     .flatMap(t => t.pasos
-      .filter(p => (!ve || !p.vista || ve.has(p.vista)) && (!p.solo || p.solo === (movil ? 'cel' : 'pc')) && (!tel || !p.telefono || p.telefono === tel) && (id !== 'nuevo' || (p.desde ?? 1) > visto))
+      .filter(p => (!ve || !p.vista || ve.has(p.vista)) && (!p.solo || p.solo === (movil ? 'cel' : 'pc')) && (!tel || !p.telefono || p.telefono === tel) && (!tel || !p.app || p.app === (dentro ? 'dentro' : 'afuera')) && (id !== 'nuevo' || (p.desde ?? 1) > visto))
       .map(p => ({ ...p, idTema: t.id, tema: t.nombre, texto: texto(p.texto)!, porque: texto(p.porque) })))
 }

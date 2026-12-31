@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { avisarApp, enApp, estadoApp, ofrecerWidget, type EstadoApp } from './android'
 import { supabaseUrl } from './config'
 import type { Planner } from './datos'
 import { alarmaParaPoner } from './dormir'
@@ -7,8 +8,50 @@ import OrdenWidget from './OrdenWidget'
 import { esAndroid, useInstalar } from './telefono'
 import { anularEnlace, nube } from './useNube'
 
-/** Scriptable, Siri y Atajos son del iPhone. En Android, el ícono abre directo para anotar y KWGT muestra la lista. */
-export default function AjustesAndroid({ plan, cambiar }: { plan: Planner; cambiar: (f: (p: Planner) => Planner, aviso?: string) => void }) {
+type Props = { plan: Planner; cambiar: (f: (p: Planner) => Planner, aviso?: string) => void }
+const cuadro = 'mt-3 rounded-2xl border border-linea bg-panel p-4'
+
+/** Cómo está el teléfono, y otra vez al volver de sus ajustes. */
+function useEstadoApp() {
+  const [estado, setEstado] = useState<EstadoApp>()
+  useEffect(() => {
+    if (!enApp) return
+    let vale = true
+    const mirar = () => { if (!document.hidden) void estadoApp().then(e => { if (vale) setEstado(e) }) }
+    mirar()
+    document.addEventListener('visibilitychange', mirar)
+    return () => { vale = false; document.removeEventListener('visibilitychange', mirar) }
+  }, [])
+  return estado
+}
+
+export default function AjustesAndroid(p: Props) { return enApp ? <EnLaApp {...p} /> : <SinLaApp {...p} /> }
+
+/** Dentro de la app de Android el widget y los atajos ya vienen incluidos. */
+function EnLaApp({ plan, cambiar }: Props) {
+  const estado = useEstadoApp()
+  const [aMano, setAMano] = useState(false)
+  return (
+    <section>
+      <div data-guia="app-android" className={cuadro}>
+        <h3 className="font-bold">Widget con tu lista</h3>
+        <p className="mt-0.5 text-sm text-suave">Muestra lo próximo que tenés. Tocá el círculo para marcar algo como hecho, <b>+</b> para anotar y el micrófono para hablarle.</p>
+        {estado?.widget ? <p className="mt-3">Ya está en tu pantalla de inicio. Mantenelo apretado para moverlo o cambiarle el tamaño.</p>
+          : <button onClick={() => void ofrecerWidget().then(ok => setAMano(!ok))} className="boton-fuerte mt-3">Poner el widget</button>}
+        {aMano && <p role="status" className="mt-2">En la pantalla de inicio, mantené apretado un lugar vacío, tocá <b>Widgets</b>, buscá Planner y arrastralo.</p>}
+        <p className="mt-3 text-sm text-suave">Lo que cambiás en este teléfono se ve enseguida. Lo de otro dispositivo puede tardar una media hora.</p>
+        <OrdenWidget plan={plan} cambiar={cambiar} />
+      </div>
+      <div data-guia="icono-android" className={cuadro}>
+        <h3 className="font-bold">Anotar y hablarle desde el ícono</h3>
+        <p className="mt-0.5 text-sm text-suave">Mantené apretado el ícono del planner: aparecen <b>Anotar</b> y <b>Hablarle</b>. Si arrastrás uno a la pantalla de inicio, lo tenés a un toque.</p>
+      </div>
+    </section>
+  )
+}
+
+/** Scriptable, Siri y Atajos son del iPhone. En un navegador de Android, el ícono abre directo para anotar y KWGT muestra la lista. */
+function SinLaApp({ plan, cambiar }: Props) {
   const instalar = useInstalar()
   const [creado, setCreado] = useState<boolean>() // sin valor = todavía no se sabe
   const [formula, setFormula] = useState('')
@@ -40,9 +83,14 @@ export default function AjustesAndroid({ plan, cambiar }: { plan: Planner; cambi
     setMensaje('Desconectado. Ese widget ya no muestra tus tareas.')
   }
 
-  const cuadro = 'mt-3 rounded-2xl border border-linea bg-panel p-4', pasos = 'mt-3 list-decimal space-y-3 pl-5'
+  const pasos = 'mt-3 list-decimal space-y-3 pl-5'
   return (
     <section>
+      <div data-guia="app-android" className={cuadro}>
+        <h3 className="font-bold">La app del planner</h3>
+        <p className="mt-0.5 text-sm text-suave">Si en el Android instalaste la app con el archivo planner.apk, abrí el planner desde ahí: el widget, los avisos y la alarma ya vienen incluidos, y lo de acá abajo no hace falta.</p>
+      </div>
+
       <div data-guia="icono-android" className={cuadro}>
         <h3 className="font-bold">Anotar y hablarle desde el ícono</h3>
         <p className="mt-0.5 text-sm text-suave">Un toque y ya estás escribiendo o hablando.</p>
@@ -84,9 +132,21 @@ export default function AjustesAndroid({ plan, cambiar }: { plan: Planner; cambi
   )
 }
 
-/** Atajos existe solo en el iPhone. Acá la alarma la pone la persona, con la hora a la vista. */
+/** La app hace sonar la alarma ella misma. En un navegador la pone la persona, con la hora a la vista. */
 export function AlarmaAndroid({ plan, ahora }: { plan: Planner; ahora: Date }) {
+  const estado = useEstadoApp()
   const hora = alarmaParaPoner(plan, ahora)
+  if (enApp) return (
+    <div data-guia="alarma-app" className="mt-3 border-t border-linea pt-3 text-sm">
+      {estado?.alarma === 'sin-permiso' ? <p role="alert">Falta un permiso para que la alarma suene a su hora y se pueda apagar.</p>
+        : estado?.alarma === 'sin-pantalla' ? <p>Suena en este teléfono, pero Android no la deja aparecer sola con la pantalla bloqueada: se apaga desde el aviso.</p>
+          : <p>Suena en este teléfono, también en silencio y sin internet. Tiene que estar prendido.</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        {estado && estado.alarma !== 'lista' && <button onClick={() => avisarApp('permisos')} className="boton-fuerte">Dar el permiso</button>}
+        <button onClick={() => avisarApp('alarma-probar')} className="boton">Probar cómo suena</button>
+      </div>
+    </div>
+  )
   return (
     <p data-guia="alarma-android" className="mt-3 border-t border-linea pt-3 text-sm">
       {esAndroid ? 'Tu Android' : '¿Tenés Android? Ese teléfono'} no deja que el planner ponga la alarma. {hora

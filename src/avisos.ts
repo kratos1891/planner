@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { apagarAvisosApp, avisarApp, enApp, estadoApp, pedirAvisosApp } from './android'
 import { supabaseClave, supabaseUrl } from './config'
 import { esIphone } from './telefono'
 import { nube } from './useNube'
@@ -75,6 +76,7 @@ async function suscribir() {
 
 /** Al abrir la app con una cuenta: mira cómo está y renueva el registro de este dispositivo. */
 export async function revisarAvisos(conSesion: boolean) {
+  if (enApp) return poner((await estadoApp()).avisos)
   if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return poner(esIphone && !instalada ? 'instalar' : 'sin-soporte')
   if (Notification.permission === 'denied') return poner('bloqueados')
   if (!conSesion) return poner('sin-sesion')
@@ -85,6 +87,7 @@ export async function revisarAvisos(conSesion: boolean) {
 
 /** Devuelve el problema, o vacío si quedó activo. El permiso se pide primero: iPhone lo exige pegado al toque. */
 export async function activarAvisos() {
+  if (enApp) { poner((await pedirAvisosApp()).avisos); return '' }
   const permiso = await Notification.requestPermission()
   if (permiso === 'denied') { poner('bloqueados'); return '' }
   if (permiso !== 'granted') return 'Falta tu permiso para mostrar avisos. Tocá Activar de nuevo y elegí Permitir.'
@@ -100,6 +103,7 @@ export async function activarAvisos() {
 }
 
 export async function apagarAvisos() {
+  if (enApp) return poner((await apagarAvisosApp()).avisos)
   try {
     const s = await (await registro()).getSubscription()
     if (s) {
@@ -112,6 +116,7 @@ export async function apagarAvisos() {
 }
 
 export async function probarAviso() {
+  if (enApp) { avisarApp('avisos-probar'); return 'Enviado. Tiene que aparecer enseguida.' }
   try {
     const s = await (await registro()).getSubscription()
     if (!s) throw new Error('sin suscripción')

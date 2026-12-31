@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo en la versión de prueba: la página sale de la misma máquina, y se le puede dar un paquete desde afuera -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application android:usesCleartextTraffic="true" tools:ignore="UnusedAttribute">
+        <receiver android:name=".PruebaReceiver" android:exported="true" tools:ignore="ExportedReceiver" />
+    </application>
+</manifest>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Planner</string>
+    <string name="widget">Tus pendientes</string>
+    <string name="widget_que">Lo próximo que tenés. Tocá el círculo para marcarlo como hecho.</string>
+    <string name="anotar">Anotar</string>
+    <string name="hablar">Hablarle</string>
+    <string name="nada">No queda nada pendiente.</string>
+    <string name="hecha">Marcar como hecha</string>
+</resources>

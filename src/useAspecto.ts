@@ -1,4 +1,5 @@
 import { useLayoutEffect } from 'react'
+import { avisarApp } from './android'
 import type { Perfil } from './perfil'
 
 export function useAspecto(p: Perfil) {
@@ -13,8 +14,9 @@ export function useAspecto(p: Perfil) {
       raiz.dataset.esquinas = p.esquinas
       raiz.dataset.animaciones = p.animaciones ? 'si' : 'no'
       raiz.style.setProperty('--elegido', p.acento)
-      document.querySelector('meta[name=theme-color]')
-        ?.setAttribute('content', getComputedStyle(raiz).getPropertyValue('--color-fondo').trim())
+      const fondo = getComputedStyle(raiz).getPropertyValue('--color-fondo').trim()
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', fondo)
+      avisarApp('fondo', { color: fondo, claro: ['claro', 'arena'].includes(raiz.dataset.tema) })
     }
     aplicar()
     oscuro.addEventListener('change', aplicar)

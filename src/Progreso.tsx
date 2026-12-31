@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { avisarApp, enApp } from './android'
 import { useMovil } from './useMovil'
 import { nombreDia, numeros, semanaDe, sumarDias, textoMinutos, type Planner } from './datos'
 import { estadisticas, semanasSeguidas } from './estadisticas'
@@ -31,6 +32,7 @@ export default function Progreso({ titulo, plan, hoy, cambiar, consejos }: { con
   const compartir = async () => {
     const texto = `Mi semana (${corta(semana[0])} - ${corta(semana[6])}): ${e.hechas} de ${e.total} tareas, ${enHoras(e.minutos)} h${racha ? ` y ${textoRacha(racha).toLowerCase()}` : ''}.`
     try {
+      if (enApp) return avisarApp('compartir', { texto })
       if (navigator.share) return await navigator.share({ text: texto })
       await navigator.clipboard.writeText(texto)
       setAviso('Resumen copiado')
