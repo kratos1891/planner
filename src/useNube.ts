@@ -335,14 +335,14 @@ export function useNube(plan: Planner, alSalir: () => Promise<void>) {
         nube!.from('dispositivos').delete().neq('destino', avisosDeAca),
         nube!.from('widget_claves').delete().not('creada', 'is', null),
         nube!.from('calendario_claves').delete().not('creada', 'is', null),
-        anularEnlace('siri'), anularEnlace('alarma'),
+        anularEnlace('siri'), anularEnlace('alarma'), anularEnlace('lista'),
       ])
       return r.every(x => !x.error)
     },
     /** Pide borrar la cuenta, que se cumple a los siete días, y sale en todos lados. */
     pedirBaja: async (): Promise<'listo' | 'sin-salir' | 'fallo'> => {
       if ((await nube!.rpc('pedir_baja')).error) return 'fallo'
-      await Promise.all([nube!.from('calendario_claves').delete().not('creada', 'is', null), anularEnlace('siri'), anularEnlace('alarma')])
+      await Promise.all([nube!.from('calendario_claves').delete().not('creada', 'is', null), anularEnlace('siri'), anularEnlace('alarma'), anularEnlace('lista')])
       await alSalir()
       alVolver.aviso = 'Tu cuenta se va a borrar en siete días. Si te arrepientes, inicia sesión antes y se cancela.'
       if ((await nube!.auth.signOut({ scope: 'global' })).error) {

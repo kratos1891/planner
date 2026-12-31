@@ -20,7 +20,7 @@ const piezas: Record<string, string | null> = {
   Semana: 'Acomodar arrastrando', Vistas: 'Filtros', Bandeja: 'Anotar sin pensar', Calendario: 'El mes', Progreso: 'Tu semana en números',
   Asistente: 'Hablarle', Preguntar: 'Hablarle', AjustesVoz: 'Voz y respuestas',
   AjustesAvisos: 'Activarlos', ElegirAvisos: 'Cuánto antes',
-  PantallaPerfil: 'Vos', EncuadrarFoto: 'Vos', Aspecto: 'Aspecto', Categorias: 'Categorías', Cuenta: 'Tu cuenta', FormClave: 'Tu cuenta', Copias: 'Recuperar algo borrado', SegundoPaso: 'App de códigos: el segundo paso', AjustesWidget: 'Widget del iPhone', AjustesSiri: 'Siri: pedirle sin abrirlo', OrdenWidget: 'Ordenar el widget',
+  PantallaPerfil: 'Vos', EncuadrarFoto: 'Vos', Aspecto: 'Aspecto', Categorias: 'Categorías', Cuenta: 'Tu cuenta', FormClave: 'Tu cuenta', Copias: 'Recuperar algo borrado', SegundoPaso: 'App de códigos: el segundo paso', AjustesWidget: 'Widget del iPhone', EnElTelefono: 'Widget del iPhone', AjustesAndroid: 'KWGT: el widget de Android', AjustesSiri: 'Siri: pedirle sin abrirlo', OrdenWidget: 'Ordenar el widget',
   Apartados: 'Armar tu menú', Propio: 'Crear un apartado', Interruptor: null, Consejos: 'Recomendaciones',
   Dormir: 'Tus noches', Noche: 'Anotar una noche', Despertador: 'A qué hora despertarte', AjustesAlarma: 'Atajos: la alarma del iPhone',
   Gimnasio: 'Tus rutinas', EditorRutina: 'Tus rutinas', Entrenar: 'Entrenar', Comidas: 'Planear la semana', ElegirComida: 'Planear la semana', Lista: 'Las compras',
@@ -30,7 +30,7 @@ const piezas: Record<string, string | null> = {
 /** Cada servicio externo que usa la app, y cómo empieza el título del paso que dice qué es y por qué está. */
 const servicios: Record<string, string> = {
   'afgxyxxnobldqaxcesei.supabase.co': 'Supabase', 'api.groq.com': 'Groq', 'console.groq.com': 'Groq', 'api.open-meteo.com': 'Open-Meteo',
-  'api.pwnedpasswords.com': 'Have I Been Pwned', 'calendar.google.com': 'Google Calendar', 'apps.apple.com': 'Scriptable', 'kratos1891.github.io': 'GitHub', 'midailyplanner.pages.dev': 'Cloudflare', '127.0.0.1': 'Voice Studio', localhost: 'Voice Studio',
+  'api.pwnedpasswords.com': 'Have I Been Pwned', 'calendar.google.com': 'Google Calendar', 'apps.apple.com': 'Scriptable', 'play.google.com': 'KWGT', 'kratos1891.github.io': 'GitHub', 'midailyplanner.pages.dev': 'Cloudflare', '127.0.0.1': 'Voice Studio', localhost: 'Voice Studio',
   'www.youtube.com': 'YouTube, TikTok y Google Drive', 'www.tiktok.com': 'YouTube, TikTok y Google Drive', 'docs.google.com': 'YouTube, TikTok y Google Drive',
   ...Object.fromEntries(['pmc.ncbi.nlm.nih.gov', 'medlineplus.gov', 'www.qxmd.com', 'www.ocu.org', 'www.who.int', 'nutritionsource.hsph.harvard.edu', 'www.comunidad.madrid', 'www.paho.org', 'www.fda.gov', 'aprendemosjuntos.bbva.com', 'www.ted.com', 'www.consumer.es', 'www.unav.edu'].map(h => [h, 'Guías de salud'])),
   'www.cdc.gov': 'Guías de salud', 'odphp.health.gov': 'Guías de salud', 'pubmed.ncbi.nlm.nih.gov': 'Guías de salud', 'www.gub.uy': 'Guías de salud',
@@ -75,6 +75,14 @@ it('“lo nuevo” muestra solo lo que se sumó después de lo que ya vio', () =
   const nuevos = pasosDe(false, 'nuevo', edicion - 1)
   expect(nuevos.length).toBeGreaterThan(0)
   expect(nuevos.every(p => p.desde === edicion)).toBe(true)
+})
+
+it('en Android no se manda a nadie a Scriptable, Siri ni Atajos, y en el iPhone no se habla de KWGT', () => {
+  const de = (tel: 'iphone' | 'android') => pasosDe(true, undefined, 0, undefined, tel).map(p => p.titulo).join('\n')
+  expect(de('android')).not.toMatch(/Scriptable|Siri|Atajos|iPhone/)
+  expect(de('android')).toMatch(/KWGT/)
+  expect(de('iphone')).not.toMatch(/KWGT|Android/)
+  expect(de('iphone')).toMatch(/Scriptable/)
 })
 
 it('de un apartado escondido no se cuenta nada', () => {

@@ -1,5 +1,5 @@
-/** Los enlaces que abren sin sesión, desde un atajo del iPhone. Cada uno sirve solo para lo suyo. */
-export type Enlace = 'siri' | 'alarma'
+/** Los enlaces que abren sin sesión, desde un atajo del iPhone o el widget de Android. Cada uno sirve solo para lo suyo. */
+export type Enlace = 'siri' | 'alarma' | 'lista'
 
 /** La clave del enlace no se guarda en ningún lado. En la cuenta queda esta fila, con su huella. */
 export const filaDeEnlace = async (tipo: Enlace, clave: string) =>

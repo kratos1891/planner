@@ -37,9 +37,9 @@ export default function AjustesWidget({ plan, cambiar }: { plan: Planner; cambia
 
   const orden = <OrdenWidget plan={plan} cambiar={cambiar} />
   return (
-    <section data-guia="widget" className="mt-8">
+    <section data-guia="widget" className="mt-4">
       <div data-guia="widget-que">
-        <h2 className="mb-1 text-lg font-bold">Widget para el iPhone</h2>
+        <h3 className="mb-1 font-bold">Widget para el iPhone</h3>
         <p className="text-sm text-suave">Tus tareas en la pantalla de inicio. Al tocarlo se abre la lista completa para marcar, editar, escribir o decir una nueva. Lo que cambiás acá puede tardar media hora en verse en el widget; en la lista está al momento.</p>
       </div>
       {/* Con el widget ya puesto, el orden importa más que los pasos para instalarlo */}

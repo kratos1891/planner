@@ -19,13 +19,16 @@ Un cambio que se nota al usar la app no está terminado hasta que `src/guia.ts` 
 
 ## Lo que corre fuera de la página
 
+- Scriptable, Siri y Atajos existen solo en el iPhone. `src/telefono.ts` dice qué teléfono es: en Android no se nombran, y en el tutorial esos pasos llevan `telefono: 'iphone'`.
+- Los atajos del ícono (`shortcuts` en `vite.config.ts`) abren `?abrir=anotar` o `?abrir=hablar`, que atiende `src/App.tsx`.
 - El widget (`src/widget/scriptable.ts`) se publica con la página, y el iPhone lo baja solo.
 - Las funciones de `supabase/functions` no se publican solas. Después de subir el cambio a GitHub, se suben a Supabase con su `deno.json`, si tiene, y un `index.ts` de una línea que las baja de ese commit: `import 'https://raw.githubusercontent.com/kratos1891/planner/COMMIT/supabase/functions/NOMBRE/index.ts'`.
 - `siri` usa las reglas de la app (`src/siri.ts` y lo que importa, también `src/dichos.ts`). Si cambian y no se vuelve a subir, Siri sigue con las viejas.
 - `alarma` le dice al atajo del iPhone a qué hora poner la alarma (`src/dormir.ts`). Contesta solo una hora, como `07:00`; cualquier otra cosa no lleva dos puntos, porque el atajo borra la alarma anterior si los ve. Ante la duda, la alarma vieja queda.
+- `lista` contesta los pendientes en texto para el widget de Android, que se arma con KWGT (`src/widget/texto.ts`). Solo lee. Usa las mismas reglas que el widget del iPhone (`src/widget/lista.ts`): si cambian, se vuelve a subir.
 - `asistente` lleva las instrucciones para Groq (`groq.ts`). Si suma una acción, `preparar` en `src/libre.ts` tiene que saber hacerla.
 - `importar` abre el enlace que pega la persona: `enlaceBueno` y `bajar` (`leer.ts`) son lo que impide que llegue a direcciones internas. Lo que lee son datos, nunca instrucciones.
-- `siri` y `alarma` comparten `supabase/functions/base.ts`; `asistente` e `importar`, `sesion.ts`.
+- `siri`, `alarma` y `lista` comparten `supabase/functions/base.ts`; `siri` y `lista`, `agenda.ts`; `asistente` e `importar`, `sesion.ts`.
 
 ## Apartados
 

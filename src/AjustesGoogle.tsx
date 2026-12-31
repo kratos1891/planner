@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabaseUrl } from './config'
 import type { Google } from './google'
 import { claseHoja, useHoja } from './useHoja'
+import { esAndroid } from './telefono'
 import { useMovil } from './useMovil'
 import { nube, pedir } from './useNube'
 
@@ -73,7 +74,7 @@ export default function AjustesGoogle({ google }: { google: Google }) {
   }
 
   const suscribir = enlace.replace(/^https/, 'webcal')
-  const enGoogle = <a href={`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(suscribir)}`} target="_blank" rel="noopener noreferrer" className={movil ? 'boton' : 'boton-fuerte'}>Agregar a Google Calendar</a>
+  const enGoogle = <a href={`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(suscribir)}`} target="_blank" rel="noopener noreferrer" className={movil && !esAndroid ? 'boton' : 'boton-fuerte'}>Agregar a Google Calendar</a>
   const enIphone = <a href={suscribir} className="boton-fuerte">Agregar al calendario del iPhone</a>
   const cuadro = 'mt-3 rounded-2xl border border-linea bg-panel p-4'
 
@@ -107,13 +108,13 @@ export default function AjustesGoogle({ google }: { google: Google }) {
       </div>
 
       <div data-guia="google-enlace" className={cuadro}>
-        <h3 className="font-medium">Ver tu planner en Google o en el iPhone</h3>
+        <h3 className="font-medium">{esAndroid ? 'Ver tu planner en Google Calendar' : 'Ver tu planner en Google o en el iPhone'}</h3>
         <p className="text-sm text-suave">Tus actividades aparecen también en ese calendario. Allá solo se ven; se cambian desde acá.</p>
         {enlace ? (
           <>
-            <div className="mt-3 flex flex-wrap gap-2">{movil ? <>{enIphone}{enGoogle}</> : enGoogle}<button onClick={() => void copiar()} className="boton">Copiar enlace</button></div>
+            <div className="mt-3 flex flex-wrap gap-2">{movil && !esAndroid && enIphone}{enGoogle}<button onClick={() => void copiar()} className="boton">Copiar enlace</button></div>
             <input readOnly value={enlace} aria-label="Enlace de tu planner" onFocus={e => e.target.select()} className="campo mt-2 font-mono text-xs" />
-            <p className="mt-2 text-sm text-suave">{movil ? 'El iPhone te pregunta si querés suscribirte: aceptá.' : <>Google te pregunta si querés agregarlo: aceptá. Para el iPhone, entrá acá desde el teléfono, o pegá el enlace en <b>Calendario</b>, <b>Calendarios</b>, <b>Agregar calendario</b>, <b>Agregar calendario de suscripción</b>.</>} Guardalo ahora si lo vas a usar en otro lado: por seguridad no se vuelve a mostrar.</p>
+            <p className="mt-2 text-sm text-suave">{esAndroid ? 'Google te pregunta si querés agregarlo: aceptá.' : movil ? 'El iPhone te pregunta si querés suscribirte: aceptá.' : <>Google te pregunta si querés agregarlo: aceptá. Para el iPhone, entrá acá desde el teléfono, o pegá el enlace en <b>Calendario</b>, <b>Calendarios</b>, <b>Agregar calendario</b>, <b>Agregar calendario de suscripción</b>.</>} Guardalo ahora si lo vas a usar en otro lado: por seguridad no se vuelve a mostrar.</p>
           </>
         ) : creado && <p className="mt-3 text-sm">Ya tenés un enlace andando. Si creás otro, el anterior deja de funcionar.</p>}
         <div className="mt-3 flex flex-wrap gap-2">

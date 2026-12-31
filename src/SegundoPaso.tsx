@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { esAndroid } from './telefono'
 import { claseHoja, useHoja } from './useHoja'
 import { useMovil } from './useMovil'
 import { nube, problema } from './useNube'
@@ -74,7 +75,7 @@ function Activar({ cerrar, listo }: { cerrar: () => void; listo: () => void }) {
       {!alta && !fallo && <p role="status" className="mt-3 text-suave">Preparando tu código…</p>}
       {alta && (
         <ol className="mt-3 list-decimal space-y-4 pl-5">
-          <li>{movil ? <>Tocá el botón y elegí tu cuenta en la app de códigos. El iPhone ya trae una: <b>Contraseñas</b>. También sirve Google Authenticator.
+          <li>{movil ? <>Tocá el botón y elegí tu cuenta en la app de códigos. {esAndroid ? 'Si no tenés ninguna, sirve Google Authenticator.' : <>El iPhone ya trae una: <b>Contraseñas</b>. También sirve Google Authenticator.</>}
             <a href={alta.enlace} className="boton-fuerte mt-3 block text-center">Agregar a mi app de códigos</a>
             <details className="mt-2"><summary className="cursor-pointer py-1 text-sm text-suave">Usar otro teléfono</summary>{dibujo}</details></>
             : <>Con la cámara del teléfono, apuntá a este dibujo y tocá lo que aparece. El iPhone lo guarda en su app <b>Contraseñas</b>. También sirve Google Authenticator.{dibujo}</>}

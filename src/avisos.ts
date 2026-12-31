@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { supabaseClave, supabaseUrl } from './config'
+import { esIphone } from './telefono'
 import { nube } from './useNube'
 
 /** Minutos antes de cada actividad. */
@@ -23,7 +24,6 @@ export type EstadoAvisos =
   | 'instalar'     // iPhone: solo funcionan desde el ícono de la pantalla de inicio
   | 'sin-soporte' | 'bloqueados' | 'sin-sesion'
 
-const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const instalada = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 const marca = 'planner-avisos' // este dispositivo los quiere, aunque el navegador haya perdido la suscripción
 

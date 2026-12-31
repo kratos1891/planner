@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import AjustesGoogle from './AjustesGoogle'
-import AjustesSiri from './AjustesSiri'
-import AjustesWidget from './AjustesWidget'
 import Copias from './Copias'
+import EnElTelefono from './EnElTelefono'
 import FormClave from './FormClave'
 import SegundoPaso from './SegundoPaso'
 import { claseHoja, useHoja } from './useHoja'
@@ -88,8 +87,7 @@ export default function Cuenta({ plan, nube, google, entrar, reemplazar, cambiar
         </>
       )}
 
-      {nube.sesion && <AjustesWidget key={cierres} plan={plan} cambiar={cambiar} />}
-      {nube.sesion && <AjustesSiri key={`s${cierres}`} />}
+      {nube.sesion && <EnElTelefono key={cierres} plan={plan} cambiar={cambiar} />}
       {nube.sesion && <AjustesGoogle key={`g${cierres}`} google={google} />}
 
       <h2 className="mt-8 mb-3 text-lg font-bold">Copias de tus datos</h2>

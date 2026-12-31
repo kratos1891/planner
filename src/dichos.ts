@@ -92,7 +92,7 @@ function deAlarma(n: string, t: string, p: Planner, ahora: Date, hoy: string): R
   if (resto && !/^x$/i.test(cual.titulo)) return
   if (pone && !/^(?:despert|levantame|me despiert|que me)/.test(n) && hora! >= '13:00') return
   const dias = cual.dias ?? (cual.cadaDias === 1 || /^todos los dias$/.test(resto) ? [0, 1, 2, 3, 4, 5, 6] : undefined)
-  const reloj = 'Tu iPhone la pone con el atajo del planner; si no lo armaste, está en Sueño.'
+  const reloj = 'En el iPhone la pone el atajo del planner, que se arma en Sueño. En Android, ponela también en Reloj.'
   if (dias) return {
     texto: hora ? `Listo, a ${horaHablada(hora)} esos días. ${reloj}` : 'Listo, esos días no suena.',
     cambio: q => ponerDespertar(q, { alarma: true, despertar: (q.ajustes.sueño?.despertar ?? semanaDeFabrica.map(() => null)).map((x, d) => dias.includes(d) ? hora ?? null : x) }, hoy), aviso: 'Alarma cambiada',

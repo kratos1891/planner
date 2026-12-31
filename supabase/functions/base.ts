@@ -1,4 +1,4 @@
-// Lo que comparten las funciones a las que llama un atajo del iPhone.
+// Lo que comparten las funciones a las que llama un atajo del iPhone o el widget de Android.
 declare const Deno: { env: { get: (nombre: string) => string | undefined } }
 
 export const texto = (cuerpo: string, status = 200) => new Response(cuerpo, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } })

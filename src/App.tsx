@@ -8,6 +8,7 @@ import Cuenta, { textoEstado } from './Cuenta'
 import Entrada from './Entrada'
 import Asistente, { type Mando } from './Asistente'
 import AjustesAlarma from './AjustesAlarma'
+import { AlarmaAndroid } from './AjustesAndroid'
 import AjustesVoz from './AjustesVoz'
 import Apartados from './Apartados'
 import Bandeja from './Bandeja'
@@ -42,8 +43,13 @@ import { useAspecto } from './useAspecto'
 import AjustesAvisos from './AjustesAvisos'
 import { apagarAvisos, revisarAvisos } from './avisos'
 import { useGoogle } from './google'
+import { esAndroid, esIphone } from './telefono'
 import { useNube } from './useNube'
 import { aFecha, alternar, bandeja, borrar, clave, crear, delDia, editar, hacerHoy, nombreDia, semanaDe, seRepite, textoPlan, type Datos, type Ocurrencia, type Pantalla, type Planner } from './datos'
+
+// Desde los atajos del ícono (vite.config.ts). Se saca de la dirección para que recargar no lo repita
+let pedido = new URLSearchParams(location.search).get('abrir')
+if (pedido) history.replaceState(null, '', location.pathname)
 
 export default function App() {
   const { guardado, fallo } = useAlmacen()
@@ -166,8 +172,15 @@ export default function App() {
   // Quien ya entró en este dispositivo sigue viendo sus datos aunque no haya internet. Si la sesión
   // se cerró desde otro lado, no: hay que volver a entrar
   const vencida = nube.disponible && !!guardado.nube && nube.sesion === null
+  const afuera = nube.disponible && !nube.sesion && (entrando || !guardado.nube || nube.cerrada || nube.pasoDos), adentro = !afuera && !nube.recuperando
+  useEffect(() => {
+    if (!adentro || !pedido) return
+    if (pedido === 'hablar') asistente.current?.hablar()
+    else if (pedido === 'anotar') setCargando({ fecha: hoy })
+    pedido = null
+  }, [adentro])
   if (nube.recuperando) return <Entrada nube={nube} />
-  if (nube.disponible && !nube.sesion && (entrando || !guardado.nube || nube.cerrada || nube.pasoDos)) {
+  if (afuera) {
     return nube.sesion === undefined ? null : <Entrada nube={nube} volver={guardado.nube && !nube.cerrada ? () => setEntrando(false) : undefined} />
   }
 
@@ -204,7 +217,7 @@ export default function App() {
         {vista === 'calendario' && <Calendario elegir={elegir} filtro={filtro} filtrar={setFiltro} plan={plan} eventos={google.eventos} google={google.hay} hoy={hoy} cambiar={cambiar} nueva={nueva} abrir={abrir} dia={dia} setDia={setDia} />}
         {vista === 'progreso' && <Progreso titulo={titulo('progreso')} plan={plan} hoy={hoy} cambiar={cambiar} consejos={consejos('progreso', '¿Cómo hago para sostener un hábito?')} />}
         {vista === 'sueño' && <Dormir plan={plan} ahora={ahora} titulo={titulo('sueño')} cambiar={cambiar} consejos={consejos('sueño', '¿Cómo puedo dormir mejor?')}
-          despertador={<Despertador plan={plan} ahora={ahora} cambiar={cambiar}>{nube.sesion && <AjustesAlarma plan={plan} ahora={ahora} />}</Despertador>} />}
+          despertador={<Despertador plan={plan} ahora={ahora} cambiar={cambiar}>{nube.sesion && !esAndroid && <AjustesAlarma plan={plan} ahora={ahora} />}{!esIphone && <AlarmaAndroid plan={plan} ahora={ahora} />}</Despertador>} />}
         {vista === 'gimnasio' && <Gimnasio plan={plan} hoy={hoy} titulo={titulo('gimnasio')} cambiar={cambiar} entrenar={entrenar} enCurso={enCurso} consejos={consejos('gimnasio', '¿Qué ejercicios hago para la espalda?')} />}
         {vista === 'comidas' && <Comidas plan={plan} ahora={ahora} titulo={titulo('comidas')} cambiar={cambiar} consejos={consejos('comidas', '¿Qué cocino con huevos y zapallitos?')} />}
         {vista === 'salud' && <Salud plan={plan} ahora={ahora} titulo={titulo('salud')} cambiar={cambiar} consejos={consejos('salud', '¿Cómo hago para tener más energía?')} />}

@@ -42,7 +42,7 @@ export default function AjustesSiri() {
   return (
     <section className="mt-8">
       <div data-guia="siri">
-        <h2 className="mb-1 text-lg font-bold">Siri</h2>
+        <h3 className="mb-1 font-bold">Siri</h3>
         <p className="text-sm text-suave">Decís “Oye Siri, mi agenda” y le hablás al planner sin abrirlo: “qué tengo mañana”, “dentista el jueves a las 5”, “ya hice gimnasio”. Siri te contesta. Se prepara una sola vez.</p>
       </div>
       <ol className="mt-3 list-decimal space-y-4 rounded-2xl border border-linea bg-panel p-4 pl-9">
