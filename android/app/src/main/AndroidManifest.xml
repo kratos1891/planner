@@ -20,6 +20,7 @@
 
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
 
     <!-- Sin copia en la nube de Google: guarda la sesión y la clave del teléfono -->

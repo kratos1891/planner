@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { enApp } from './android'
 import { ajustar, callar, conectar, decir, direccionStudio, revisarGroq, useAjustesDeVoz, useGroq, type Conexion, type EstadoGroq } from './voz'
 
 const origenes = [...new Set([location.origin, 'https://midailyplanner.pages.dev', 'https://kratos1891.github.io'])]
@@ -120,6 +121,7 @@ export default function AjustesVoz() {
         <p className="mt-4 text-sm text-suave">{a.studio
           ? 'Con Voice Studio conectado, tu voz se procesa en tu PC. Si no responde y Groq está activo, la procesa Groq.'
           : a.groq && groq === 'listo' ? 'Sin Voice Studio, tu voz la pasa a texto Groq y responde la voz del dispositivo.'
+          : enApp ? 'Tu voz la pasa a texto el dictado de Android, que puede enviar el audio a Google.'
           : 'Sin Voice Studio, el dictado es el del navegador, que puede enviar el audio a Google o Apple para pasarlo a texto.'}</p>
       </section>
     </div>

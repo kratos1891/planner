@@ -7,8 +7,8 @@ android {
         applicationId = 'dev.pages.midailyplanner'
         minSdk = 26 // Android 8.0, el del Galaxy J4 de fábrica
         targetSdk = 35
-        versionCode = 1
-        versionName = '1.0'
+        versionCode = 2
+        versionName = '1.1'
         // La página que se abre. Solo a ella se le da acceso al teléfono
         buildConfigField 'String', 'SITIO', '"https://midailyplanner.pages.dev"'
         // La única dirección a la que viaja la clave del teléfono

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { avisarApp, decirApp, enApp } from './android'
+import { avisarApp, decirApp, enApp, oirApp } from './android'
 import { pedirAsistente } from './useNube'
 
 /** Preferencias de este dispositivo: Voice Studio corre en una PC, no en todas. */
@@ -178,8 +178,8 @@ const Reconocimiento = () => {
   const w = window as unknown as Record<string, (new () => Reconocedor) | undefined>
   return enApp ? undefined : w.SpeechRecognition ?? w.webkitSpeechRecognition
 }
-// Dentro de la app de Android el dictado del navegador está, pero no contesta
-export const puedeEscuchar = () => !!Reconocimiento() || ((!!ajustes.studio || conGroq()) && !!navigator.mediaDevices)
+// Dentro de la app de Android el dictado del navegador está, pero no contesta: ahí escucha la app
+export const puedeEscuchar = () => enApp || !!Reconocimiento() || ((!!ajustes.studio || conGroq()) && !!navigator.mediaDevices)
 
 /** `seguro`: si se entendió bien. Si no, conviene mostrarlo antes de hacer nada. */
 export type Oido = { texto: string; seguro: boolean }
@@ -187,7 +187,12 @@ export type Escucha = { oido: Promise<Oido>; terminar: () => void; cancelar: () 
 /** `listo`: el micrófono ya está grabando. Lo que se diga antes se pierde. */
 type AlOir = { pista: string; listo: () => void; parcial: (t: string) => void; pensando: () => void }
 
-export const escuchar = (al: AlOir): Escucha => (ajustes.studio || conGroq()) && navigator.mediaDevices ? grabar(al) : reconocer(al)
+export const escuchar = (al: AlOir): Escucha => (ajustes.studio || conGroq()) && navigator.mediaDevices ? grabar(al) : enApp ? conAndroid(al) : reconocer(al)
+
+function conAndroid(al: AlOir): Escucha {
+  const e = oirApp(al)
+  return { ...e, oido: e.oido.then(({ texto, confianza }) => ({ texto, seguro: confianza > 0.6 })) }
+}
 
 function reconocer({ parcial, listo: empezo }: AlOir): Escucha {
   const R = Reconocimiento()

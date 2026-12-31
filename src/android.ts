@@ -24,7 +24,8 @@ export const vueltaApp = 'dev.pages.midailyplanner://entrar'
 
 let numero = 0
 const esperan = new Map<number, (valor: unknown) => void>()
-const oyentes: { abrir?: (que: string) => void; atras?: () => boolean } = {}
+type Oido = { paso: 'listo' | 'parcial' | 'pensando' | 'fin' | 'error'; texto?: string; confianza?: number; motivo?: string }
+const oyentes: { oido?: (id: number, o: Oido) => void; abrir?: (que: string) => void; atras?: () => boolean } = {}
 export const avisarApp = (que: string, datos: object = {}) => puente?.postMessage(JSON.stringify({ que, ...datos }))
 const preguntar = <T>(que: string, datos: object = {}) => new Promise<T>(ok => {
   esperan.set(++numero, ok as (v: unknown) => void)
@@ -34,6 +35,7 @@ const preguntar = <T>(que: string, datos: object = {}) => new Promise<T>(ok => {
 if (puente) puente.onmessage = e => {
   const m = JSON.parse(e.data) as { que: string; id?: number; valor?: unknown }
   if (m.que === 'respuesta') { esperan.get(m.id!)?.(m.valor); esperan.delete(m.id!) }
+  else if (m.que === 'oido') oyentes.oido?.(m.id!, m.valor as Oido)
   else if (m.que === 'abrir') oyentes.abrir?.(String(m.valor))
   else if (m.que === 'atras' && !atras()) avisarApp('salir-de-la-pantalla')
 }
@@ -52,6 +54,29 @@ export const apagarAvisosApp = () => preguntar<EstadoApp>('avisos-no')
 /** El cartel de Android para poner el widget. Falso: ese teléfono no lo tiene, y se pone a mano. */
 export const ofrecerWidget = () => preguntar<boolean>('widget')
 export const decirApp = (texto: string) => preguntar<boolean>('decir', { texto })
+
+/** El dictado de Android. Si falla, el error lleva el mismo nombre que le pondría un navegador. */
+export function oirApp(al: { listo: () => void; parcial: (t: string) => void; pensando: () => void }) {
+  const id = ++numero
+  let cortado = false, soltar = () => {}
+  const oido = (async () => {
+    // La primera APK no traía dictado: no contestaría nunca
+    if ((await estadoApp()).version < 2) throw new Error('falta-apk')
+    return new Promise<{ texto: string; confianza: number }>((ok, fallo) => {
+      soltar = () => ok({ texto: '', confianza: 1 })
+      if (cortado) return soltar()
+      oyentes.oido = (de, o) => {
+        if (de !== id) return
+        if (o.paso === 'parcial') al.parcial(o.texto ?? '')
+        else if (o.paso === 'fin') ok({ texto: o.texto ?? '', confianza: o.confianza ?? 1 })
+        else if (o.paso === 'error') fallo(new Error(o.motivo))
+        else al[o.paso]()
+      }
+      avisarApp('oir', { id })
+    })
+  })()
+  return { oido, terminar: () => avisarApp('oir-basta'), cancelar: () => { cortado = true; avisarApp('oir-nada'); soltar() } }
+}
 
 /** Botón de volver, y los toques en el widget o en los atajos del ícono. */
 export function useBotonesApp(abrir: (que: string) => void, volver: () => boolean) {

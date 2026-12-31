@@ -13,6 +13,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.view.Gravity;
@@ -40,6 +43,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Locale;
 import org.json.JSONException;
@@ -48,7 +52,7 @@ import org.json.JSONObject;
 /** El planner: la misma página de siempre, y del otro lado del puente (src/android.ts) lo que una página no puede hacer. */
 @SuppressWarnings("deprecation")
 public class MainActivity extends Activity {
-    private static final int MICRO = 1, LUGAR = 2, AVISAR = 3, ARCHIVO = 4, GUARDAR = 5;
+    private static final int MICRO = 1, LUGAR = 2, AVISAR = 3, ARCHIVO = 4, GUARDAR = 5, OIR = 6;
     /** Lo más viejo con lo que la página se ve bien. En Android 8 y 9 el último que hay es el 138. */
     private static final int NAVEGADOR_MINIMO = 111;
 
@@ -61,6 +65,8 @@ public class MainActivity extends Activity {
     private long esperaAviso;
     private boolean encenderAvisos;
     private TextToSpeech voz;
+    private SpeechRecognizer oreja;
+    private long esperaOir;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -247,6 +253,14 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, m.getString("nombre")), GUARDAR); } catch (ActivityNotFoundException e) { /* sin gestor de archivos */ }
                 break;
             case "decir": decir(id, m.getString("texto")); break;
+            case "oir":
+                esperaOir = id;
+                if (!SpeechRecognizer.isRecognitionAvailable(this)) oido("error", "motivo", "sin-dictado");
+                else if (tiene(Manifest.permission.RECORD_AUDIO)) oir(0);
+                else requestPermissions(new String[]{ Manifest.permission.RECORD_AUDIO }, OIR);
+                break;
+            case "oir-basta": if (oreja != null) oreja.stopListening(); break;
+            case "oir-nada": esperaOir = 0; soltarOreja(); break;
             case "callar": if (voz != null) voz.stop(); break;
             case "fondo": fondo(m.getString("color"), m.optBoolean("claro")); break;
             case "salir-de-la-pantalla": moveTaskToBack(true); break;
@@ -289,6 +303,64 @@ public class MainActivity extends Activity {
         if (voz.speak(t, TextToSpeech.QUEUE_FLUSH, null, String.valueOf(id)) != TextToSpeech.SUCCESS) decirle("respuesta", id, false);
     }
 
+    // ---- El dictado de Android, para las cuentas sin Groq ----
+
+    /** No todos los teléfonos tienen el español de acá: se prueba con el siguiente. */
+    private static final String[] IDIOMAS = { "es-UY", "es-US", "es-ES" };
+
+    private void oido(String paso, String dato, Object valor) {
+        if (esperaOir == 0) return;
+        try { decirle("oido", esperaOir, new JSONObject().put("paso", paso).putOpt(dato, valor)); } catch (JSONException e) { /* no pasa */ }
+        if (paso.equals("fin") || paso.equals("error")) { esperaOir = 0; soltarOreja(); }
+    }
+    private void soltarOreja() {
+        if (oreja != null) oreja.destroy();
+        oreja = null;
+    }
+    private static String primero(Bundle b) {
+        ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        return l == null || l.isEmpty() ? "" : l.get(0);
+    }
+    private void oir(int idioma) {
+        soltarOreja();
+        SpeechRecognizer esta = oreja = SpeechRecognizer.createSpeechRecognizer(this);
+        esta.setRecognitionListener(new RecognitionListener() {
+            private boolean mia() { return oreja == esta; }
+            @Override public void onReadyForSpeech(Bundle b) { if (mia()) oido("listo", null, null); }
+            @Override public void onPartialResults(Bundle b) { if (mia() && !primero(b).isEmpty()) oido("parcial", "texto", primero(b)); }
+            @Override public void onEndOfSpeech() { if (mia()) oido("pensando", null, null); }
+            @Override public void onResults(Bundle b) {
+                if (!mia()) return;
+                float[] c = b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
+                JSONObject o = new JSONObject();
+                // Cero o menos es que no lo dice
+                try { o.put("paso", "fin").put("texto", primero(b)).put("confianza", c == null || c.length == 0 || !(c[0] > 0) ? 1 : c[0]); } catch (JSONException e) { /* no pasa */ }
+                decirle("oido", esperaOir, o);
+                esperaOir = 0;
+                soltarOreja();
+            }
+            @Override public void onError(int e) {
+                if (!mia()) return;
+                boolean noHay = e == 12 || e == 13; // ese idioma no está, o falta bajarlo
+                if (noHay && idioma + 1 < IDIOMAS.length) { oir(idioma + 1); return; }
+                if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) oido("fin", "texto", "");
+                else oido("error", "motivo", noHay ? "sin-dictado"
+                    : e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "not-allowed"
+                    : e == SpeechRecognizer.ERROR_AUDIO ? "audio-capture"
+                    : e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ? "network" : "dictado-" + e);
+            }
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float f) {}
+            @Override public void onBufferReceived(byte[] b) {}
+            @Override public void onEvent(int t, Bundle b) {}
+        });
+        esta.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, IDIOMAS[idioma])
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName()));
+    }
+
     // ---- Permisos y archivos ----
 
     private boolean tiene(String permiso) { return checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED; }
@@ -322,6 +394,7 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int que, String[] permisos, int[] r) {
         boolean si = r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED;
         if (que == MICRO && quiereMicro != null) { if (si) quiereMicro.grant(quiereMicro.getResources()); else quiereMicro.deny(); quiereMicro = null; }
+        else if (que == OIR && esperaOir != 0) { if (si) oir(0); else oido("error", "motivo", "not-allowed"); }
         else if (que == LUGAR && quiereLugar != null) { quiereLugar.invoke(BuildConfig.SITIO, si, false); quiereLugar = null; }
         else if (que == AVISAR && encenderAvisos) { encenderAvisos = false; encender(esperaAviso, si); }
     }
@@ -349,12 +422,18 @@ public class MainActivity extends Activity {
         super.onResume();
         if (AlarmaService.sonando) startActivity(new Intent(this, AlarmaActivity.class)); // si no se abrió sola, que se pueda apagar
     }
+    /** Con la app tapada no se sigue escuchando. */
+    @Override protected void onStop() {
+        if (oreja != null) oido("fin", "texto", "");
+        super.onStop();
+    }
     @Override public void onBackPressed() {
         if (web == null || pagina == null) super.onBackPressed();
         else decirle("atras", 0, "");
     }
     @Override protected void onDestroy() {
         if (voz != null) voz.shutdown();
+        soltarOreja();
         if (web != null) { raiz.removeAllViews(); web.destroy(); }
         super.onDestroy();
     }

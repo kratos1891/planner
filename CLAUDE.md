@@ -35,6 +35,7 @@ Un cambio que se nota al usar la app no está terminado hasta que `src/guia.ts` 
 
 - `android/` abre la página publicada y le suma widget, avisos y alarma. Las mejoras de la página le llegan solas; un cambio en `android/` pide armar, firmar e instalar otra APK, con `versionCode` más alto.
 - La página y la app se hablan por `src/android.ts`. Las APK instaladas no se actualizan solas: lo que la página manda tiene que seguir sirviéndole a las viejas.
+- El micrófono: con Groq graba la página; sin Groq escucha el dictado de Android (`oirApp`, desde `versionCode` 2). La cuenta que prueba puede no tener Groq.
 - Las reglas de los avisos están dos veces: `privado.avisos_de` en la base y `avisosDe` en `src/paquete.ts`.
 - La clave de la firma no va en el repositorio. Android solo actualiza la app si la firma es la misma.
 - `.github/workflows/android.yml` la compila y la prueba en Android 8 y 15 (`android/probar.mjs`).
