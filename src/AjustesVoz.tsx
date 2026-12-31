@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ajustar, callar, conectar, decir, direccionStudio, revisarGroq, useAjustesDeVoz, useGroq, type Conexion, type EstadoGroq } from './voz'
 
-const origenes = [...new Set([location.origin, 'https://kratos1891.github.io'])]
+const origenes = [...new Set([location.origin, 'https://midailyplanner.pages.dev', 'https://kratos1891.github.io'])]
 const linea = `OMNIVOICE_ALLOWED_ORIGINS=${origenes.join(',')},http://localhost:3901,http://127.0.0.1:3901,app://voicestudio`
 const comando = `$f="$HOME\\.config\\omnivoice\\env"; New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null; Add-Content $f "\`n${linea}"`
 

@@ -13,7 +13,7 @@ const titulos = pasos.map(p => p.titulo)
 
 /** Cada pantalla o pieza de la app, y el paso que la explica. `null`: no hay nada que explicar. */
 const piezas: Record<string, string | null> = {
-  App: null, main: null, iconos: null, Rescate: null, Ilustracion: null, Entrada: null, Avatar: null, Actualizacion: 'GitHub: la página',
+  App: null, main: null, iconos: null, Rescate: null, Ilustracion: null, Entrada: null, Avatar: null, Actualizacion: 'Cloudflare: la página',
   Navegacion: 'El menú', BarraMovil: 'El menú', Ayuda: 'Volver a esta ayuda', Recorrido: 'Este es tu planner',
   Buscar: 'Buscar', CargaRapida: 'Agregar algo', Editor: 'Escribir con atajos', Repetir: 'Que se repita', Pasos: 'Notas y pasos',
   Hoy: 'Tu día', Fila: 'Tu día', Tarjeta: 'Tu día', Temporizador: 'Enfocarte', BloquesDeHoy: 'Tus horarios', Evento: 'Tus eventos de Google', AjustesGoogle: 'Google Calendar: ver tus eventos', Costado: 'Hábitos', TambienHoy: 'También hoy', Pregunta: 'Cerrar el día',
@@ -30,7 +30,7 @@ const piezas: Record<string, string | null> = {
 /** Cada servicio externo que usa la app, y cómo empieza el título del paso que dice qué es y por qué está. */
 const servicios: Record<string, string> = {
   'afgxyxxnobldqaxcesei.supabase.co': 'Supabase', 'api.groq.com': 'Groq', 'console.groq.com': 'Groq', 'api.open-meteo.com': 'Open-Meteo',
-  'api.pwnedpasswords.com': 'Have I Been Pwned', 'calendar.google.com': 'Google Calendar', 'apps.apple.com': 'Scriptable', 'kratos1891.github.io': 'GitHub', '127.0.0.1': 'Voice Studio', localhost: 'Voice Studio',
+  'api.pwnedpasswords.com': 'Have I Been Pwned', 'calendar.google.com': 'Google Calendar', 'apps.apple.com': 'Scriptable', 'kratos1891.github.io': 'GitHub', 'midailyplanner.pages.dev': 'Cloudflare', '127.0.0.1': 'Voice Studio', localhost: 'Voice Studio',
   'www.youtube.com': 'YouTube, TikTok y Google Drive', 'www.tiktok.com': 'YouTube, TikTok y Google Drive', 'docs.google.com': 'YouTube, TikTok y Google Drive',
   ...Object.fromEntries(['pmc.ncbi.nlm.nih.gov', 'medlineplus.gov', 'www.qxmd.com', 'www.ocu.org', 'www.who.int', 'nutritionsource.hsph.harvard.edu', 'www.comunidad.madrid', 'www.paho.org', 'www.fda.gov', 'aprendemosjuntos.bbva.com', 'www.ted.com', 'www.consumer.es', 'www.unav.edu'].map(h => [h, 'Guías de salud'])),
   'www.cdc.gov': 'Guías de salud', 'odphp.health.gov': 'Guías de salud', 'pubmed.ncbi.nlm.nih.gov': 'Guías de salud', 'www.gub.uy': 'Guías de salud',

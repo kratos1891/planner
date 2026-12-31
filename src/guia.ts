@@ -180,8 +180,11 @@ export const temas: Tema[] = [
         cel: 'Voice Studio, tal como viene, solo acepta conexiones de la misma PC, así que el celular no puede llegar hasta él.' } },
     { desde: 2, titulo: 'Open-Meteo: el clima', vista: 'hoy', en: [marca('clima')], texto: 'Tocá “Ver el clima” y dale permiso a la ubicación. Se redondea a unos 10 km, queda en este dispositivo y solo se usa para pedir el clima.',
       porque: 'el clima lo tiene que dar alguien de afuera, y Open-Meteo es gratis y no pide cuenta.' },
-    { desde: 2, titulo: 'GitHub: la página', vista: 'hoy', texto: 'Ahí están el código del planner y la página que abrís. Cada mejora se publica ahí y se instala sola cuando entrás. Tus tareas no están en GitHub. Si lo abrís desde la dirección de Render es el mismo planner con tu misma cuenta, pero ahí entrás y activás los avisos aparte.',
-      porque: 'publica gratis, y no hay que instalar nada de una tienda ni actualizar a mano.' },
+    { desde: 16, titulo: 'Cloudflare: la página', vista: 'hoy', texto: 'Es donde está publicado el planner: midailyplanner.pages.dev, y writenoxstudio.com te lleva ahí. Cada mejora se publica sola y se instala cuando entrás. Las direcciones de antes, la de GitHub y la de Render, abren el mismo planner con tu misma cuenta, pero en cada dirección se entra aparte. Si activás los avisos en la nueva, apagalos en la vieja para que no te lleguen dos veces.',
+      porque: 'es gratis, abre rápido y le da al planner una dirección propia y fácil de recordar. Si un día no responde, entrá por la de GitHub: tus tareas están en Supabase, no en la página.',
+      enlace: { texto: 'Abrir midailyplanner.pages.dev', url: 'https://midailyplanner.pages.dev/' } },
+    { desde: 16, titulo: 'GitHub: el código', vista: 'hoy', texto: 'Ahí está guardado el código del planner, con cada cambio que se hizo. Cloudflare lo lee de ahí para publicar la página, y solo si pasan todas las pruebas. El widget del iPhone también se actualiza desde GitHub. Tus tareas no están ahí.',
+      porque: 'guarda todas las versiones, así un cambio que sale mal se puede deshacer. Si no responde, el planner sigue abriendo; lo que espera son las mejoras.' },
   ] },
   { id: 'perfil', icono: '🎨', nombre: 'A tu gusto', resumen: 'Foto, colores, categorías y cuenta', pasos: [
     { titulo: 'Vos', vista: 'perfil', seccion: 'vos', en: ['main header'], texto: 'Tocá la foto para cambiarla y el lápiz para cambiar tu nombre. Más abajo podés poner una frase que te acompañe cada día.' },

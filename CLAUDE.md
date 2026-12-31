@@ -1,7 +1,9 @@
 # Planner
 
 App personal de Kratos (React + Vite, datos en Supabase). Los textos y el código están en español rioplatense.
-Cada push a esta rama publica la app, después de pasar `npm test` y `npm run build`.
+Cada push a esta rama publica la app, después de pasar `npm test` y `npm run build`, en dos lugares: https://midailyplanner.pages.dev (Cloudflare Pages, la dirección principal) y https://kratos1891.github.io/planner/ (GitHub Pages, de donde baja el widget).
+writenoxstudio.com redirige a la principal. La de Render (planner-y6a4.onrender.com) se publica a mano.
+Una dirección nueva hay que anotarla en las Redirect URLs de Supabase, si no Google no vuelve a ella.
 
 ## El tutorial se actualiza junto con la app
 
