@@ -63,8 +63,12 @@ export function usePasarAlTelefono(plan: Planner, ahora: Date, deGoogle: () => O
   const minuto = Math.floor(ahora.getTime() / 6e4)
   useEffect(() => {
     if (!enApp || !listo) return
-    const id = setTimeout(() => avisarApp('paquete', { paquete: paqueteDe(plan, new Date(), deGoogle()) }), 400)
-    return () => clearTimeout(id)
+    const pasar = () => avisarApp('paquete', { paquete: paqueteDe(plan, new Date(), deGoogle()) })
+    // Tapada, la página puede estar atrasada: ahí manda lo que la app trae sola. Al taparse se pasa lo último
+    const id = setTimeout(() => { if (!document.hidden) pasar() }, 400)
+    const alTapar = () => { if (document.hidden) pasar() }
+    document.addEventListener('visibilitychange', alTapar)
+    return () => { clearTimeout(id); document.removeEventListener('visibilitychange', alTapar) }
   }, [plan, minuto, listo])
 }
 

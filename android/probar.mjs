@@ -1,6 +1,6 @@
 // Prueba la app en un Android virtual, con la página recién compilada y sin cuenta: nada toca los datos de nadie.
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { readdirSync, writeFileSync } from 'node:fs'
 
 const version = Number(process.argv[2]), app = 'dev.pages.midailyplanner.prueba', clase = 'dev.pages.midailyplanner'
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8 })
@@ -85,14 +85,14 @@ try {
   foto('5-poner-widget')
   ver('ofrece poner el widget', await tocar(/text="(Add to home screen|Add automatically|ADD AUTOMATICALLY|Add)"/i))
   await espera(3)
-  if (version >= 33) sh(`am force-stop com.android.chrome; true`)
   sh('input keyevent 3')
   await espera(4)
+  sh(`am kill ${app}`) // como cuando Android la cierra para hacer lugar: todo lo que sigue anda sin la página
   mandar(paquete())
   await hasta(() => /Dentista/.test(pantalla()), 20)
   foto('6-widget')
   const w = pantalla()
-  ver('el widget muestra las tareas', /Dentista/.test(w) && /Te faltan 2 hoy/.test(w), w.slice(0, 300))
+  ver('el widget muestra las tareas', /Dentista/.test(w) && /Te faltan 2 hoy/.test(w), [...w.matchAll(/ text="([^"]+)"/g)].map(x => x[1]).join(' | '))
   if (version >= 33) {
     await tocar(/content-desc="Marcar como hecha"/)
     ver('el círculo marca y la saca de la lista', await hasta(() => { const x = pantalla(); return !/Dentista/.test(x) && /Te falta 1 hoy/.test(x) }, 15))
@@ -106,7 +106,7 @@ try {
   ver('el aviso llega a su hora', await hasta(() => /Aviso de prueba/.test(sh('dumpsys notification --noredact')), 75))
   const sonando = () => /AlarmaService/.test(sh(`dumpsys activity services ${app}`))
   ver('la alarma suena a su hora', await hasta(sonando, 90))
-  ver('usa el volumen de alarma', await hasta(() => /USAGE_ALARM/.test(sh('dumpsys audio')), 5))
+  ver('usa el volumen de alarma', await hasta(() => /USAGE_ALARM[^\n]*started|started[^\n]*USAGE_ALARM|usage=USAGE_ALARM/.test(sh('dumpsys audio')), 5), sh('dumpsys audio | grep -iE "usage|player" | head -20'))
   ver('se abre sola con el teléfono bloqueado', await hasta(() => /text="Apagar"/i.test(pantalla()), 15))
   foto('8-alarma')
   await tocar(/text="10 minutos más"/)
@@ -119,10 +119,16 @@ try {
   await espera(5)
   adb('wait-for-device')
   await hasta(() => sh('getprop sys.boot_completed').trim() === '1', 180)
-  ver('después de reiniciar la alarma sigue puesta', await hasta(() => new RegExp(`\\*walarm\\*:${app}/|${app}/${clase}.RelojReceiver|RelojReceiver`).test(sh('dumpsys alarm')), 60))
+  ver('después de reiniciar la alarma sigue puesta', await hasta(() => /\*walarm\*:suena/.test(sh('dumpsys alarm')), 60), sh(`dumpsys alarm | grep -A3 ${app} | head -20`))
 } catch (e) { ver('la prueba terminó', false, e.stack) } finally {
   try { foto('9-final'); writeFileSync('capturas/registro.txt', adb('logcat', '-d')) } catch { /* sin teléfono */ }
 }
+// Las capturas también van al registro, en chico
+for (const f of readdirSync('capturas').filter(f => f.endsWith('.png'))) try {
+  const chica = execFileSync('convert', [`capturas/${f}`, '-resize', '360x', '-quality', '55', 'jpg:-'], { maxBuffer: 1e8 }).toString('base64')
+  console.log(`CAPTURA ${f} ${chica}`)
+} catch { /* sin convert */ }
+try { console.log(adb('logcat', '-d').split('\n').filter(l => /midailyplanner|AlarmaService|ForegroundService/.test(l) && /[EW] /.test(l)).slice(-25).join('\n')) } catch { /* nada */ }
 const caidas = (() => { try { return adb('logcat', '-d', '-b', 'crash') } catch { return '' } })()
 ver('la app no se cayó', !caidas.includes(app), caidas.slice(0, 1500))
 process.exit(fallas.length ? 1 : 0)
