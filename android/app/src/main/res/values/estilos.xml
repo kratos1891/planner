@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fondo">#0c1220</color>
+    <color name="panel">#161e30</color>
+    <color name="linea">#2d384b</color>
+    <color name="texto">#eef2fb</color>
+    <color name="suave">#9aa6bd</color>
+    <color name="acento">#8aa2ff</color>
+    <color name="marca">#5b6ef0</color>
+    <color name="icono_fondo">#F8F9FB</color>
+    <style name="Planner" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:statusBarColor">@color/fondo</item>
+        <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="android:colorAccent">@color/acento</item>
+    </style>
+</resources>

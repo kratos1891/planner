@@ -7,6 +7,7 @@ import Categorias from './Categorias'
 import Cuenta, { textoEstado } from './Cuenta'
 import Entrada from './Entrada'
 import Asistente, { type Mando } from './Asistente'
+import { enApp, useBotonesApp, usePasarAlTelefono } from './android'
 import AjustesAlarma from './AjustesAlarma'
 import { AlarmaAndroid } from './AjustesAndroid'
 import AjustesVoz from './AjustesVoz'
@@ -43,6 +44,7 @@ import { useAspecto } from './useAspecto'
 import AjustesAvisos from './AjustesAvisos'
 import { apagarAvisos, revisarAvisos } from './avisos'
 import { useGoogle } from './google'
+import { ajenos } from './widget/lista'
 import { esAndroid, esIphone } from './telefono'
 import { useNube } from './useNube'
 import { aFecha, alternar, bandeja, borrar, clave, crear, delDia, editar, hacerHoy, nombreDia, semanaDe, seRepite, textoPlan, type Datos, type Ocurrencia, type Pantalla, type Planner } from './datos'
@@ -179,6 +181,19 @@ export default function App() {
     else if (pedido === 'anotar') setCargando({ fecha: hoy })
     pedido = null
   }, [adentro])
+  useBotonesApp(que => {
+    pedido = null
+    if (!adentro) { pedido = que; return }
+    if (que === 'hablar') asistente.current?.hablar()
+    else if (que === 'anotar') setCargando({ fecha: hoy })
+    else if (que === 'sueño') ir('sueño')
+  }, () => {
+    const inicio = inicioDe(plan)
+    if (!adentro || vista === inicio) return false
+    ir(inicio)
+    return true
+  })
+  usePasarAlTelefono(plan, ahora, () => ajenos(plan, google.eventos), adentro && (!nube.sesion || nube.estado !== 'sincronizando'))
   if (nube.recuperando) return <Entrada nube={nube} />
   if (afuera) {
     return nube.sesion === undefined ? null : <Entrada nube={nube} volver={guardado.nube && !nube.cerrada ? () => setEntrando(false) : undefined} />

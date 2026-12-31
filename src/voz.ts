@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { avisarApp, decirApp, enApp } from './android'
 import { pedirAsistente } from './useNube'
 
 /** Preferencias de este dispositivo: Voice Studio corre en una PC, no en todas. */
@@ -99,6 +100,7 @@ export function callar() {
   turno++
   parlante.pause()
   window.speechSynthesis?.cancel()
+  avisarApp('callar')
 }
 
 /** iOS solo deja sonar lo que se habilitó durante un toque. */
@@ -107,7 +109,7 @@ export function habilitarSonido() {
   if (s && !s.speaking) s.speak(new SpeechSynthesisUtterance(''))
 }
 
-const conNavegador = (texto: string) => new Promise<void>((listo, fallo) => {
+const conNavegador = (texto: string) => enApp ? decirApp(texto).then(ok => { if (!ok) throw new Error('sin voz') }) : new Promise<void>((listo, fallo) => {
   const s = window.speechSynthesis
   if (!s) return fallo(new Error('sin voz'))
   s.cancel()
@@ -174,8 +176,9 @@ type Reconocedor = {
 }
 const Reconocimiento = () => {
   const w = window as unknown as Record<string, (new () => Reconocedor) | undefined>
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition
+  return enApp ? undefined : w.SpeechRecognition ?? w.webkitSpeechRecognition
 }
+// Dentro de la app de Android el dictado del navegador está, pero no contesta
 export const puedeEscuchar = () => !!Reconocimiento() || ((!!ajustes.studio || conGroq()) && !!navigator.mediaDevices)
 
 /** `seguro`: si se entendió bien. Si no, conviene mostrarlo antes de hacer nada. */

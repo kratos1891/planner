@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' version '8.11.1' }
+
+android {
+    namespace = 'dev.pages.midailyplanner'
+    compileSdk = 35
+    defaultConfig {
+        applicationId = 'dev.pages.midailyplanner'
+        minSdk = 26 // Android 8.0, el del Galaxy J4 de fábrica
+        targetSdk = 35
+        versionCode = 1
+        versionName = '1.0'
+        // La página que se abre. Solo a ella se le da acceso al teléfono
+        buildConfigField 'String', 'SITIO', '"https://midailyplanner.pages.dev"'
+        // La única dirección a la que viaja la clave del teléfono
+        buildConfigField 'String', 'NUBE', '"https://afgxyxxnobldqaxcesei.supabase.co"'
+    }
+    buildFeatures { buildConfig = true }
+    buildTypes {
+        // Sale sin firmar: la firma se pone aparte, porque su clave no puede estar en un repositorio público
+        release { minifyEnabled = false } // la misma que se prueba, sin achicar el código
+        debug {
+            applicationIdSuffix = '.prueba'
+            buildConfigField 'String', 'SITIO', '"http://localhost:4173"'
+        }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    lint { abortOnError = true; checkReleaseBuilds = true; disable 'GradleDependency', 'OldTargetApi', 'AndroidGradlePluginVersion' }
+}
+
+dependencies { implementation 'androidx.webkit:webkit:1.14.0' }
