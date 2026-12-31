@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { enApp } from './android'
+import { enEspanol, nombreDeVoz, vozPara } from './voces'
 import { ajustar, callar, conectar, decir, direccionStudio, revisarGroq, useAjustesDeVoz, useGroq, type Conexion, type EstadoGroq } from './voz'
 
 const origenes = [...new Set([location.origin, 'https://midailyplanner.pages.dev', 'https://kratos1891.github.io'])]
@@ -15,7 +16,21 @@ const textoGroq: Record<EstadoGroq, string> = {
   error: 'No responde. Mientras tanto entiende solo pedidos del planner.',
 }
 
+/** Llegan un rato después de abrir la página. */
+function useVoces() {
+  const s = enApp ? undefined : window.speechSynthesis
+  const [voces, setVoces] = useState(() => enEspanol(s?.getVoices() ?? []))
+  useEffect(() => {
+    const mirar = () => setVoces(enEspanol(s?.getVoices() ?? []))
+    mirar()
+    s?.addEventListener?.('voiceschanged', mirar)
+    return () => s?.removeEventListener?.('voiceschanged', mirar)
+  }, [s])
+  return voces
+}
+
 export default function AjustesVoz() {
+  const voces = useVoces()
   const groq = useGroq()
   const a = useAjustesDeVoz()
   const [direccion, setDireccion] = useState(a.studio || direccionStudio)
@@ -33,6 +48,8 @@ export default function AjustesVoz() {
   }
   useEffect(() => { if (a.studio) void probarConexion(a.studio) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Al elegir suena enseguida, aunque la anterior no haya terminado. */
+  const escucharla = () => decir('Hola, así voy a sonar cuando te cuente tu día.', () => {}, () => {}).catch(() => setMensaje('No se pudo reproducir la voz.'))
   const probar = async () => {
     setOcupado('probar')
     setMensaje('')
@@ -54,6 +71,20 @@ export default function AjustesVoz() {
         ))}
         <p className="text-sm text-suave">Tocá el micrófono, o la tecla V, y hablale. Estos ajustes son de este dispositivo.</p>
       </fieldset>
+
+      <section data-guia="voz-propia">
+        <h2 className="text-lg font-bold">La voz</h2>
+        {enApp ? <p className="mt-1 text-suave">Es la del teléfono. Se cambia en Ajustes de Android, buscando “Texto a voz”. La de Google suele sonar mejor que la de fábrica.</p>
+          : voces.length ? <>
+            <label className="mt-3 block text-sm text-suave">{a.studio ? 'Si Voice Studio no responde, habla' : 'Con qué voz te hablo'}
+              <select value={vozPara(voces, a.propia)?.voiceURI} onChange={e => { ajustar({ propia: e.target.value }); if (!a.studio) void escucharla() }} className="campo mt-1 text-texto">
+                {voces.map(v => <option key={v.voiceURI} value={v.voiceURI}>{nombreDeVoz(v)}</option>)}
+              </select>
+            </label>
+            {!a.studio && <button disabled={!!ocupado} onClick={() => void probar()} className="boton mt-3">{ocupado === 'probar' ? 'Sonando…' : 'Escucharla'}</button>}
+            <p className="mt-2 text-sm text-suave">Son las que trae este navegador, y vale para este dispositivo.{enPc && ' En la PC, las que menos suenan a robot están en Edge: abrí el planner ahí y vas a ver las que dicen “natural”. Son gratis.'}</p>
+          </> : <p className="mt-1 text-suave">Este navegador no trae voces en español.</p>}
+      </section>
 
       <section data-guia="groq">
         <h2 className="text-lg font-bold">Preguntas libres</h2>

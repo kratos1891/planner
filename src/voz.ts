@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { avisarApp, decirApp, enApp, oirApp } from './android'
 import { pedirAsistente } from './useNube'
+import { enFrases, vozPara } from './voces'
 
 /** Preferencias de este dispositivo: Voice Studio corre en una PC, no en todas. */
 export type AjustesDeVoz = {
@@ -8,10 +9,11 @@ export type AjustesDeVoz = {
   hablar: boolean  // responder en voz alta
   studio: string   // dirección de Voice Studio; vacío = la voz del navegador
   voz: string      // id de la voz en Voice Studio
+  propia: string   // la voz elegida de este navegador; vacío = la mejor que haya
   groq: boolean    // preguntas libres y dictado con Groq
 }
 const nombre = 'planner-voz'
-const deFabrica: AjustesDeVoz = { saludar: true, hablar: true, studio: '', voz: 'default', groq: true }
+const deFabrica: AjustesDeVoz = { saludar: true, hablar: true, studio: '', voz: 'default', propia: '', groq: true }
 let ajustes: AjustesDeVoz = (() => {
   try { return { ...deFabrica, ...JSON.parse(localStorage.getItem(nombre) ?? '{}') } } catch { return deFabrica }
 })()
@@ -113,13 +115,17 @@ const conNavegador = (texto: string) => enApp ? decirApp(texto).then(ok => { if 
   const s = window.speechSynthesis
   if (!s) return fallo(new Error('sin voz'))
   s.cancel()
-  const u = new SpeechSynthesisUtterance(texto)
-  const voces = s.getVoices().filter(v => v.lang.startsWith('es'))
-  u.voice = voces.find(v => /UY|AR/.test(v.lang)) ?? voces.find(v => /419|MX|US/.test(v.lang)) ?? voces[0] ?? null
-  u.lang = u.voice?.lang ?? 'es-UY'
-  u.onend = () => listo()
-  u.onerror = e => e.error === 'not-allowed' ? fallo(new DOMException('', 'NotAllowedError')) : listo()
-  s.speak(u)
+  const voz = vozPara(s.getVoices(), ajustes.propia)
+  const frases = enFrases(texto)
+  if (!frases.length) return listo()
+  frases.forEach((frase, i) => {
+    const u = new SpeechSynthesisUtterance(frase)
+    u.voice = voz ?? null
+    u.lang = voz?.lang ?? 'es-UY'
+    if (i === frases.length - 1) u.onend = () => listo()
+    u.onerror = e => e.error === 'not-allowed' ? fallo(new DOMException('', 'NotAllowedError')) : listo()
+    s.speak(u)
+  })
 })
 
 const primerToque = () => new Promise<void>(listo => {
