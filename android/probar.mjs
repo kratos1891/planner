@@ -71,6 +71,16 @@ try {
     ver('volver de Google abre la app con el código', /Status: ok|Warning/.test(sh(`am start -W -a android.intent.action.VIEW -d 'dev.pages.midailyplanner://entrar?code=prueba' ${app}`)))
     await espera(5)
     foto('4-vuelta')
+    // El micrófono, sin Groq: pide permiso, escucha el dictado del teléfono y anota
+    sh(`settings put secure voice_recognition_service ${app}/${clase}.PruebaDictado`)
+    const micro = () => enPagina(`document.querySelector('[data-guia="voz"] button').click()`)
+    await micro()
+    ver('el micrófono pide permiso', await tocar(/text="(While using the app|Only this time)"/i))
+    const anotada = () => enPagina(`JSON.stringify(JSON.parse(localStorage.getItem('planner-v3')).plan.actividades)`)
+    ver('lo que se dicta queda anotado', await hasta(async () => /dentista/i.test(await anotada()), 15), await enPagina('document.querySelector(\'[aria-label="Asistente"]\')?.innerText'))
+    foto('4b-dictado')
+    // Con Groq graba la página
+    ver('la página puede grabar', await enPagina(`navigator.mediaDevices.getUserMedia({ audio: true }).then(m => { const e = m.getAudioTracks()[0].readyState; m.getTracks().forEach(x => x.stop()); return e }, e => e.name + ' ' + e.message)`) === 'live')
     // Con una clave de mentira y sin dirección: marcar queda guardado y no viaja a ningún lado
     await enPagina(`PlannerAndroid.postMessage(JSON.stringify({ que: 'llave', k: 'prueba', url: '' }))`)
     await espera(1)

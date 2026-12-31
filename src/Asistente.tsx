@@ -5,6 +5,7 @@ import type { Pantalla, Planner } from './datos'
 import type { Eventos } from './eventos'
 import { pistaDe } from './pista'
 import { agenda, preparar } from './libre'
+import { enApp } from './android'
 import { Microfono } from './Navegacion'
 import { pedirAsistente } from './useNube'
 import { callar, conGroq, decir, escuchar, habilitarSonido, leerAjustes, puedeEscuchar, revisarGroq, type Escucha } from './voz'
@@ -27,12 +28,17 @@ type Estado = 'quieto' | 'preparando' | 'escuchando' | 'pensando' | 'hablando' |
 const textos: Record<Estado, string> = {
   quieto: '', preparando: 'Preparando el micrófono…', escuchando: 'Te escucho. Hablá tranquilo, espero a que termines.', pensando: 'Un momento…', hablando: 'Hablando', espera: 'Tocá en cualquier lado para escucharlo',
 }
+const sinPermiso = enApp
+  ? 'El planner no tiene permiso para usar el micrófono. Mantené apretado su ícono, tocá la “i” y permitilo en Permisos.'
+  : 'El navegador no tiene permiso para usar el micrófono. Permitilo desde el candado, al lado de la dirección.'
 const problemas: Record<string, string> = {
-  NotAllowedError: 'El navegador no tiene permiso para usar el micrófono. Permitilo desde el candado, al lado de la dirección.',
-  'not-allowed': 'El navegador no tiene permiso para usar el micrófono. Permitilo desde el candado, al lado de la dirección.',
+  NotAllowedError: sinPermiso,
+  'not-allowed': sinPermiso,
   NotFoundError: 'No encuentro un micrófono conectado.',
   'audio-capture': 'No encuentro un micrófono conectado.',
-  network: 'El dictado del navegador necesita internet.',
+  network: 'El dictado necesita internet.',
+  'falta-apk': 'Para hablarle hace falta la versión nueva de la app. Instalala encima de esta, no perdés nada. Mientras tanto, escribime acá abajo.',
+  'sin-dictado': 'Este teléfono no tiene dictado. Instalá o actualizá la app “Google” desde Play Store, o escribime acá abajo.',
   'sin-soporte': 'Este navegador no puede escuchar. Podés escribirme acá abajo.',
 }
 export type Mando = { hablar: () => void; preguntar: (texto: string) => void; cerrar: () => void }

@@ -3,5 +3,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <application android:usesCleartextTraffic="true" tools:ignore="UnusedAttribute">
         <receiver android:name=".PruebaReceiver" android:exported="true" tools:ignore="ExportedReceiver" />
+        <!-- Un dictado de mentira: el Android virtual no tiene a quién oír -->
+        <service android:name=".PruebaDictado" android:exported="true" tools:ignore="ExportedService">
+            <intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter>
+        </service>
     </application>
 </manifest>
