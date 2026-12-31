@@ -1,7 +1,10 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { crear, plannerInicial, repeticionDe, type Repeticion } from './datos'
 import { interpretar, simple } from './frase'
 import { responder } from './reglas'
+
+// Cruza miles de frases: en la máquina de Cloudflare, que es más lenta, los 5 segundos de siempre no alcanzan
+vi.setConfig({ testTimeout: 60_000 })
 
 // La misma tarea se puede decir de muchas maneras. Acá se cruzan todas: cada forma de decir el día y la hora,
 // en cualquier orden, escrita y hablada. Si aparece una que no se entiende, se suma a la lista.
