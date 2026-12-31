@@ -17,7 +17,7 @@ android {
     buildFeatures { buildConfig = true }
     buildTypes {
         // Sale sin firmar: la firma se pone aparte, porque su clave no puede estar en un repositorio público
-        release { minifyEnabled = true; shrinkResources = true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') }
+        release { minifyEnabled = false } // la misma que se prueba, sin achicar el código
         debug {
             applicationIdSuffix = '.prueba'
             buildConfigField 'String', 'SITIO', '"http://localhost:4173"'

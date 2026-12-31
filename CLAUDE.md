@@ -26,9 +26,18 @@ Un cambio que se nota al usar la app no está terminado hasta que `src/guia.ts` 
 - `siri` usa las reglas de la app (`src/siri.ts` y lo que importa, también `src/dichos.ts`). Si cambian y no se vuelve a subir, Siri sigue con las viejas.
 - `alarma` le dice al atajo del iPhone a qué hora poner la alarma (`src/dormir.ts`). Contesta solo una hora, como `07:00`; cualquier otra cosa no lleva dos puntos, porque el atajo borra la alarma anterior si los ve. Ante la duda, la alarma vieja queda.
 - `lista` contesta los pendientes en texto para el widget de Android, que se arma con KWGT (`src/widget/texto.ts`). Solo lee. Usa las mismas reglas que el widget del iPhone (`src/widget/lista.ts`): si cambian, se vuelve a subir.
+- `android` le da a la app de Android la lista, los avisos y las alarmas con el planner cerrado, y guarda lo marcado en su widget. Usa `src/paquete.ts`, `src/dormir.ts` y las reglas del widget: si cambian, se vuelve a subir. Solo con un 401 el teléfono se desconecta.
 - `asistente` lleva las instrucciones para Groq (`groq.ts`). Si suma una acción, `preparar` en `src/libre.ts` tiene que saber hacerla.
 - `importar` abre el enlace que pega la persona: `enlaceBueno` y `bajar` (`leer.ts`) son lo que impide que llegue a direcciones internas. Lo que lee son datos, nunca instrucciones.
-- `siri`, `alarma` y `lista` comparten `supabase/functions/base.ts`; `siri` y `lista`, `agenda.ts`; `asistente` e `importar`, `sesion.ts`.
+- `siri`, `alarma`, `lista` y `android` comparten `supabase/functions/base.ts`; `siri`, `lista` y `android`, `agenda.ts`; `asistente` e `importar`, `sesion.ts`.
+
+## La app de Android
+
+- `android/` abre la página publicada y le suma widget, avisos y alarma. Las mejoras de la página le llegan solas; un cambio en `android/` pide armar, firmar e instalar otra APK, con `versionCode` más alto.
+- La página y la app se hablan por `src/android.ts`. Las APK instaladas no se actualizan solas: lo que la página manda tiene que seguir sirviéndole a las viejas.
+- Las reglas de los avisos están dos veces: `privado.avisos_de` en la base y `avisosDe` en `src/paquete.ts`.
+- La clave de la firma no va en el repositorio. Android solo actualiza la app si la firma es la misma.
+- `.github/workflows/android.yml` la compila y la prueba en Android 8 y 15 (`android/probar.mjs`).
 
 ## Apartados
 
